@@ -284,9 +284,7 @@
   z-index: 30;
   display: flex;
   justify-content: center;
-  /* extra right padding leaves room for platform overlay badges */
   padding: 12px 16px max(env(safe-area-inset-bottom), 12px);
-  padding-right: 180px;
   background: linear-gradient(
     to top,
     rgba(255, 255, 255, 0.45) 0%,
@@ -295,10 +293,16 @@
   pointer-events: none;
 }
 
-@media (max-width: 640px) {
-  .composer-wrap {
-    padding-right: 16px;
-  }
+/* Move the Emergent platform badge to top-right so it never overlaps
+   the composer.  Using !important because the badge sets its own inline
+   bottom/right via the platform's stylesheet. */
+#emergent-badge,
+a#emergent-badge {
+  top: 12px !important;
+  right: 12px !important;
+  bottom: auto !important;
+  left: auto !important;
+  z-index: 100 !important;
 }
 
 .composer {
