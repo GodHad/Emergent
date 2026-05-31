@@ -28,6 +28,7 @@
   text-transform: lowercase;
   font-weight: 400;
   user-select: none;
+  text-align: center;
 }
 
 .chat-feed {
@@ -479,24 +480,26 @@
   width: 44px;
   height: 44px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.65);
-  border: 1px solid rgba(255, 255, 255, 0.6);
+  background: #000;
+  border: 1px solid rgba(0, 0, 0, 0.85);
   display: grid;
   place-items: center;
-  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.18);
   font-size: 22px;
   line-height: 1;
   color: #000;
   padding: 0;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  position: relative;
+  /* black heart emoji on black background — subtle on purpose */
 }
-.send-btn:hover {
+.send-btn:hover:not(:disabled) {
   transform: translateY(-1px);
   transition: transform 160ms ease, box-shadow 160ms ease;
-  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.16);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.18),
+    0 12px 26px rgba(0, 0, 0, 0.32);
 }
-.send-btn:active {
+.send-btn:active:not(:disabled) {
   transform: translateY(0) scale(0.97);
 }
 .send-btn:disabled {
@@ -585,4 +588,104 @@
   color: rgba(0, 0, 0, 0.55);
   font-family: var(--font-sans);
   font-size: 14pt;
+}
+
+/* ---------------------------------------------------------------------------
+   Click-to-flip time card inside bubbles
+--------------------------------------------------------------------------- */
+.bubble {
+  cursor: pointer;
+}
+.bubble.bubble--flipped {
+  cursor: default;
+}
+
+.bubble-times {
+  display: grid;
+  gap: 8px;
+  padding: 14px 6px;
+  text-align: center;
+  align-items: center;
+  justify-items: center;
+  font-family: var(--font-sans);
+  font-size: 14pt;
+  color: #000;
+  line-height: 1.3;
+  animation: flipIn 200ms ease-out both;
+}
+.bubble-times__line {
+  white-space: nowrap;
+}
+.bubble-times__divider {
+  width: min(80%, 320px);
+  height: 1px;
+  background: var(--divider);
+  border: 0;
+}
+
+@keyframes flipIn {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Custom bilingual tooltip for composer buttons
+--------------------------------------------------------------------------- */
+.tip-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.tip-bubble {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 14px;
+  padding: 8px 12px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.16);
+  font-family: var(--font-sans);
+  color: #000;
+  font-size: 12pt;
+  line-height: 1.2;
+  white-space: nowrap;
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms ease, transform 160ms ease;
+  z-index: 40;
+}
+.tip-wrap:hover .tip-bubble,
+.tip-wrap:focus-within .tip-bubble {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+.tip-bubble__divider {
+  width: 80%;
+  height: 1px;
+  background: var(--divider);
+  border: 0;
+  margin: 2px 0;
+}
+.tip-bubble__line {
+  font-size: 11pt;
+}
+
+/* Hide tooltips on touch devices */
+@media (hover: none), (pointer: coarse) {
+  .tip-bubble {
+    display: none;
+  }
 }

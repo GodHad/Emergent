@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { CHAT } from '@/constants/testIds';
 import { AudioPostPlayer } from './AudioPostPlayer';
+import { timeLinesForPost } from '@/lib/formatTimes';
 
 const MediaThumbnail = ({ item, onOpen }) => {
   if (item.kind === 'image') {
@@ -9,7 +10,10 @@ const MediaThumbnail = ({ item, onOpen }) => {
       <button
         type="button"
         className="bubble-media__item"
-        onClick={onOpen}
+        onClick={(e) => {
+          e.stopPropagation();
+          onOpen();
+        }}
         data-testid={CHAT.postMediaOpen}
         aria-label="Open image"
       >
@@ -21,7 +25,10 @@ const MediaThumbnail = ({ item, onOpen }) => {
     <button
       type="button"
       className="bubble-media__item"
-      onClick={onOpen}
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpen();
+      }}
       data-testid={CHAT.postMediaOpen}
       aria-label="Open video"
     >
@@ -32,11 +39,28 @@ const MediaThumbnail = ({ item, onOpen }) => {
 
 export const ChatBubble = ({ post, isMine, isGlowing }) => {
   const [openMedia, setOpenMedia] = useState(null);
+  const [flipped, setFlipped] = useState(false);
+  const timerRef = useRef(null);
+
+  useEffect(() => () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+  }, []);
 
   const text = post.text || '';
   const translation = post.translation || '';
   const hasMedia = Array.isArray(post.media) && post.media.length > 0;
   const hasAudio = !!post.audio;
+
+  const onBubbleClick = (e) => {
+    // Ignore clicks on interactive children (play button, media thumbnails,
+    // close buttons, anchors). Those still do their own thing.
+    if (e.target.closest('button, a, audio, [data-no-flip]')) return;
+    setFlipped(true);
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => setFlipped(false), 5000);
+  };
+
+  const timeLines = flipped ? timeLinesForPost(post) : null;
 
   return (
     <li
@@ -44,32 +68,55 @@ export const ChatBubble = ({ post, isMine, isGlowing }) => {
       data-testid={CHAT.postBubble}
     >
       <article
-        className={`bubble ${isMine ? 'bubble--mine' : 'bubble--theirs'} ${isGlowing ? 'bubble--glow' : ''}`.trim()}
+        className={`bubble ${isMine ? 'bubble--mine' : 'bubble--theirs'} ${isGlowing ? 'bubble--glow' : ''} ${flipped ? 'bubble--flipped' : ''}`.trim()}
+        onClick={onBubbleClick}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onBubbleClick(e);
+          }
+        }}
       >
-        {hasMedia && (
-          <div className="bubble-media">
-            {post.media.map((m, i) => (
-              <MediaThumbnail key={i} item={m} onOpen={() => setOpenMedia(m)} />
-            ))}
+        {flipped ? (
+          <div className="bubble-times" data-testid={CHAT.bubbleTimes}>
+            <span className="bubble-times__line" data-testid={CHAT.bubbleTimeLine}>
+              {timeLines[0]}
+            </span>
+            <hr className="bubble-times__divider" data-testid={CHAT.postDivider} />
+            <span className="bubble-times__line" data-testid={CHAT.bubbleTimeLine}>
+              {timeLines[1]}
+            </span>
           </div>
-        )}
+        ) : (
+          <>
+            {hasMedia && (
+              <div className="bubble-media">
+                {post.media.map((m, i) => (
+                  <MediaThumbnail key={i} item={m} onOpen={() => setOpenMedia(m)} />
+                ))}
+              </div>
+            )}
 
-        {hasAudio && <AudioPostPlayer audio={post.audio} />}
+            {hasAudio && <AudioPostPlayer audio={post.audio} />}
 
-        {text && (
-          <div data-testid={CHAT.postText} className="bubble-original">
-            {text}
-          </div>
-        )}
+            {text && (
+              <div data-testid={CHAT.postText} className="bubble-original">
+                {text}
+              </div>
+            )}
 
-        {text && translation && (
-          <hr className="bubble-divider" data-testid={CHAT.postDivider} />
-        )}
+            {text && translation && (
+              <hr className="bubble-divider" data-testid={CHAT.postDivider} />
+            )}
 
-        {translation && (
-          <div data-testid={CHAT.postTranslation} className="bubble-translation">
-            {translation}
-          </div>
+            {translation && (
+              <div data-testid={CHAT.postTranslation} className="bubble-translation">
+                {translation}
+              </div>
+            )}
+          </>
         )}
       </article>
 

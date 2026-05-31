@@ -38,4 +38,6 @@ export const CHAT = {
   customCursor: 'custom-cursor',
   cursorTrailCanvas: 'cursor-trail-canvas',
   recordingIndicator: 'composer-recording-indicator',
+  bubbleTimes: 'chat-bubble-times',
+  bubbleTimeLine: 'chat-bubble-time-line',
 };

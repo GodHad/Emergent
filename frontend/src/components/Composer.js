@@ -11,6 +11,7 @@ import {
 } from '@/lib/icons';
 import { fileToDataUrl, blobToDataUrl } from '@/lib/fileToDataUrl';
 import { Waveform } from './Waveform';
+import { BilingualTooltip } from './BilingualTooltip';
 import { http } from '@/lib/api';
 
 const MAX_FILE_MB = 12;
@@ -334,16 +335,18 @@ export const Composer = ({ onSent, deviceId }) => {
 
         <div className="composer__row">
           <div className="composer__buttons">
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={onPickFiles}
-              aria-label="Attach image or video"
-              data-testid={CHAT.composerAttach}
-              disabled={sending}
-            >
-              <PaperclipIcon size={20} />
-            </button>
+            <BilingualTooltip en="Image & video" ru="Фото и видео">
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={onPickFiles}
+                aria-label="Attach image or video"
+                data-testid={CHAT.composerAttach}
+                disabled={sending}
+              >
+                <PaperclipIcon size={20} />
+              </button>
+            </BilingualTooltip>
             <input
               ref={fileInputRef}
               type="file"
@@ -353,26 +356,30 @@ export const Composer = ({ onSent, deviceId }) => {
               onChange={onFilesSelected}
               data-testid={CHAT.composerAttachInput}
             />
-            <button
-              type="button"
-              className={`icon-btn ${dictating || (recording && recordModeRef.current === 'dictate') ? 'icon-btn--dictating' : ''}`}
-              onClick={onMicBtnClick}
-              aria-label={recording && recordModeRef.current === 'dictate' ? 'Stop dictation' : 'Voice dictation'}
-              data-testid={CHAT.composerDictate}
-              disabled={sending || dictating || (recording && recordModeRef.current === 'audio')}
-            >
-              <MicIcon size={18} />
-            </button>
-            <button
-              type="button"
-              className={`icon-btn ${recording && recordModeRef.current === 'audio' ? 'icon-btn--recording' : ''}`}
-              onClick={onAudioBtnClick}
-              aria-label={recording && recordModeRef.current === 'audio' ? 'Stop recording' : 'Record audio post'}
-              data-testid={CHAT.composerRecord}
-              disabled={sending || dictating || (recording && recordModeRef.current === 'dictate') || !!recordedAudio}
-            >
-              <AudioWaveIcon size={20} />
-            </button>
+            <BilingualTooltip en="Voice dictation" ru="Голосовой ввод">
+              <button
+                type="button"
+                className={`icon-btn ${dictating || (recording && recordModeRef.current === 'dictate') ? 'icon-btn--dictating' : ''}`}
+                onClick={onMicBtnClick}
+                aria-label={recording && recordModeRef.current === 'dictate' ? 'Stop dictation' : 'Voice dictation'}
+                data-testid={CHAT.composerDictate}
+                disabled={sending || dictating || (recording && recordModeRef.current === 'audio')}
+              >
+                <MicIcon size={18} />
+              </button>
+            </BilingualTooltip>
+            <BilingualTooltip en="Audio post" ru="Аудио сообщение">
+              <button
+                type="button"
+                className={`icon-btn ${recording && recordModeRef.current === 'audio' ? 'icon-btn--recording' : ''}`}
+                onClick={onAudioBtnClick}
+                aria-label={recording && recordModeRef.current === 'audio' ? 'Stop recording' : 'Record audio post'}
+                data-testid={CHAT.composerRecord}
+                disabled={sending || dictating || (recording && recordModeRef.current === 'dictate') || !!recordedAudio}
+              >
+                <AudioWaveIcon size={20} />
+              </button>
+            </BilingualTooltip>
           </div>
 
           <textarea
@@ -387,16 +394,18 @@ export const Composer = ({ onSent, deviceId }) => {
             disabled={sending}
           />
 
-          <button
-            type="submit"
-            className="send-btn"
-            aria-label="Send"
-            data-testid={CHAT.composerSend}
-            disabled={!canSend}
-            title="Send (Enter)"
-          >
-            🖤
-          </button>
+          <BilingualTooltip en="Send" ru="Отправить">
+            <button
+              type="submit"
+              className="send-btn"
+              aria-label="Send"
+              data-testid={CHAT.composerSend}
+              disabled={!canSend}
+              title="Send (Enter)"
+            >
+              🖤
+            </button>
+          </BilingualTooltip>
         </div>
         {recording && (
           <div

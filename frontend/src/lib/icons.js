@@ -3,15 +3,14 @@
 // (with a per-icon unique id so multiple instances coexist).
 import React from 'react';
 
-// Slightly punchier pastels so the icons remain readable on solid-black
-// buttons while staying in the soft-neon rainbow palette family.
+// Punchier "soft neon" stops (saturation bumped per user request).
 const rainbowStops = (
   <>
-    <stop offset="0%" stopColor="#FFB6CD" />
-    <stop offset="22%" stopColor="#D6B8FF" />
-    <stop offset="48%" stopColor="#B8D8FF" />
-    <stop offset="72%" stopColor="#B8F5DA" />
-    <stop offset="100%" stopColor="#FFD6A0" />
+    <stop offset="0%" stopColor="#FF85C0" />
+    <stop offset="22%" stopColor="#B695FF" />
+    <stop offset="48%" stopColor="#7FBDFF" />
+    <stop offset="72%" stopColor="#5BE6B0" />
+    <stop offset="100%" stopColor="#FFC080" />
   </>
 );
 
