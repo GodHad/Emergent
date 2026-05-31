@@ -1,89 +1,491 @@
-from fastapi import FastAPI, APIRouter
-from dotenv import load_dotenv
-from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
-import os
+"""
+dayna ❤ rachel — backend (FastAPI + MongoDB)
+
+No authentication. The site is link-only.
+No end-to-end encryption. Posts are stored and returned as-is.
+A silent `device_id` (client-generated, stored in browser localStorage) is
+attached to each post so the frontend can render right/left alignment.
+
+Features:
+  - GET  /api/posts            list posts oldest -> newest
+  - POST /api/posts            create a post (text / image / video / audio)
+  - POST /api/translate        EN <-> RU auto-detect translation
+  - POST /api/transcribe       Whisper word-level timestamps + translation (audio post)
+  - POST /api/dictate          Whisper plain-text transcription (composer dictation)
+"""
+from __future__ import annotations
+
+import asyncio
+import base64
+import io
 import logging
-from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+import os
 import uuid
 from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, List, Literal, Optional
 
+from dotenv import load_dotenv
+from fastapi import APIRouter, FastAPI, HTTPException
+from motor.motor_asyncio import AsyncIOMotorClient
+from pydantic import BaseModel, ConfigDict, Field
+from starlette.middleware.cors import CORSMiddleware
 
+from emergentintegrations.llm.chat import LlmChat, UserMessage
+from emergentintegrations.llm.openai import OpenAISpeechToText
+
+# ---------------------------------------------------------------------------
+# Environment
+# ---------------------------------------------------------------------------
 ROOT_DIR = Path(__file__).parent
-load_dotenv(ROOT_DIR / '.env')
+load_dotenv(ROOT_DIR / ".env")
 
-# MongoDB connection
-mongo_url = os.environ['MONGO_URL']
-client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+MONGO_URL = os.environ["MONGO_URL"]
+DB_NAME = os.environ["DB_NAME"]
+EMERGENT_LLM_KEY = os.environ.get("EMERGENT_LLM_KEY") or ""
 
-# Create the main app without a prefix
-app = FastAPI()
+if not EMERGENT_LLM_KEY:
+    logging.warning("EMERGENT_LLM_KEY missing — translation/STT will fail until set.")
 
-# Create a router with the /api prefix
-api_router = APIRouter(prefix="/api")
+# ---------------------------------------------------------------------------
+# Mongo
+# ---------------------------------------------------------------------------
+client = AsyncIOMotorClient(MONGO_URL)
+db = client[DB_NAME]
+posts_col = db["posts"]
+
+# ---------------------------------------------------------------------------
+# Logger
+# ---------------------------------------------------------------------------
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+)
+logger = logging.getLogger("dayna-rachel")
+
+# ---------------------------------------------------------------------------
+# Models
+# ---------------------------------------------------------------------------
+PostType = Literal["text", "image", "video", "audio", "mixed"]
 
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
+class MediaItem(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    kind: Literal["image", "video"]
+    mime: str
+    # data_url is a self-contained base64 string  data:<mime>;base64,XXXX
+    data_url: str
+    name: Optional[str] = None
+
+
+class WordTs(BaseModel):
+    word: str
+    start: float
+    end: float
+
+
+class AudioPayload(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    mime: str
+    data_url: str  # data:audio/...;base64,...
+    duration: float
+    language: Optional[str] = None
+    text: str = ""
+    translation: str = ""
+    translated_lang: Optional[str] = None
+    words: List[WordTs] = []
+    translation_words: List[WordTs] = []  # parallel word array for translation
+
+
+class Post(BaseModel):
+    model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    device_id: str
+    type: PostType = "text"
+    text: str = ""               # original text (may be empty for image/video/audio-only)
+    translation: str = ""        # translated text (other language)
+    original_lang: Optional[str] = None  # 'en' or 'ru'
+    translated_lang: Optional[str] = None  # 'en' or 'ru'
+    media: List[MediaItem] = []
+    audio: Optional[AudioPayload] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
 
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
+class PostCreate(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    device_id: str
+    text: str = ""
+    media: List[MediaItem] = []
+    audio: Optional[AudioPayload] = None
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+class TranslateRequest(BaseModel):
+    text: str
 
-# Include the router in the main app
-app.include_router(api_router)
+
+class TranslateResponse(BaseModel):
+    original: str
+    translation: str
+    original_lang: str
+    translated_lang: str
+
+
+class TranscribeRequest(BaseModel):
+    # data:audio/webm;base64,XXXX  OR raw base64 string with mime hint
+    data_url: str
+    mime: Optional[str] = None
+    translate: bool = True  # also produce translation + word-aligned translation
+
+
+class DictateRequest(BaseModel):
+    data_url: str
+    mime: Optional[str] = None
+
+
+class TranscribeResponse(BaseModel):
+    text: str
+    language: str
+    duration: float
+    words: List[WordTs]
+    translation: str = ""
+    translated_lang: Optional[str] = None
+    translation_words: List[WordTs] = []
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+_CYRILLIC = set(range(0x0400, 0x04FF + 1))
+
+
+def detect_lang(text: str) -> str:
+    """Cheap heuristic: any cyrillic chars -> ru, else en."""
+    for ch in text:
+        if ord(ch) in _CYRILLIC:
+            return "ru"
+    return "en"
+
+
+def other_lang(lang: str) -> str:
+    return "ru" if lang == "en" else "en"
+
+
+TRANSLATION_SYSTEM = (
+    "You are a strict translator between English and Russian. "
+    "Given any input text, detect whether it is English or Russian, "
+    "and output ONLY the translation in the OTHER language. "
+    "Do NOT include the original text, do NOT include any quotes, "
+    "do NOT include language labels or commentary. Just the translated text."
+)
+
+
+async def llm_translate(text: str) -> str:
+    if not text.strip():
+        return ""
+    chat = LlmChat(
+        api_key=EMERGENT_LLM_KEY,
+        session_id=f"tx-{uuid.uuid4()}",
+        system_message=TRANSLATION_SYSTEM,
+    ).with_model("gemini", "gemini-2.5-flash")
+    resp = await chat.send_message(UserMessage(text=text))
+    return (resp or "").strip()
+
+
+def _data_url_to_bytes(data_url: str) -> tuple[bytes, str]:
+    """Parse a data: URL, return (bytes, mime).  Also accepts raw base64."""
+    if data_url.startswith("data:"):
+        header, _, b64 = data_url.partition(",")
+        mime = header.split(";")[0][5:] or "audio/webm"
+    else:
+        b64 = data_url
+        mime = "audio/webm"
+    raw = base64.b64decode(b64)
+    return raw, mime
+
+
+def _mime_to_ext(mime: str) -> str:
+    mapping = {
+        "audio/webm": "webm",
+        "audio/ogg": "ogg",
+        "audio/wav": "wav",
+        "audio/x-wav": "wav",
+        "audio/mpeg": "mp3",
+        "audio/mp3": "mp3",
+        "audio/mp4": "mp4",
+        "audio/m4a": "m4a",
+        "audio/x-m4a": "m4a",
+    }
+    return mapping.get(mime.lower(), "webm")
+
+
+class _NamedBytesIO(io.BytesIO):
+    """BytesIO with a `.name` attribute so litellm/openai can infer mime."""
+
+    def __init__(self, data: bytes, name: str) -> None:
+        super().__init__(data)
+        self.name = name
+
+
+async def whisper_transcribe(data_url: str, with_words: bool) -> dict[str, Any]:
+    """Transcribe audio. If with_words=True, request word timestamps."""
+    raw, mime = _data_url_to_bytes(data_url)
+    ext = _mime_to_ext(mime)
+    bio = _NamedBytesIO(raw, name=f"audio-{uuid.uuid4().hex}.{ext}")
+
+    stt = OpenAISpeechToText(api_key=EMERGENT_LLM_KEY)
+    kwargs: dict[str, Any] = {
+        "file": bio,
+        "model": "whisper-1",
+        "response_format": "verbose_json" if with_words else "json",
+        "temperature": 0.0,
+    }
+    if with_words:
+        kwargs["timestamp_granularities"] = ["word"]
+
+    resp = await stt.transcribe(**kwargs)
+
+    text = getattr(resp, "text", "") or ""
+    language = getattr(resp, "language", "") or ""
+    duration = float(getattr(resp, "duration", 0) or 0)
+    raw_words = getattr(resp, "words", None) or []
+    words: list[dict[str, Any]] = []
+    for w in raw_words:
+        if isinstance(w, dict):
+            words.append(
+                {
+                    "word": w.get("word") or w.get("text") or "",
+                    "start": float(w.get("start", 0) or 0),
+                    "end": float(w.get("end", 0) or 0),
+                }
+            )
+        else:
+            words.append(
+                {
+                    "word": getattr(w, "word", None) or getattr(w, "text", "") or "",
+                    "start": float(getattr(w, "start", 0) or 0),
+                    "end": float(getattr(w, "end", 0) or 0),
+                }
+            )
+    return {
+        "text": text.strip(),
+        "language": _whisper_lang_to_code(language),
+        "duration": duration,
+        "words": words,
+    }
+
+
+def _whisper_lang_to_code(lang: str) -> str:
+    if not lang:
+        return ""
+    lang = lang.lower()
+    if lang.startswith("en") or lang == "english":
+        return "en"
+    if lang.startswith("ru") or lang == "russian":
+        return "ru"
+    return lang[:2]
+
+
+async def translate_words(words: list[dict[str, Any]], target_lang: str) -> list[dict[str, Any]]:
+    """Produce a parallel list of translated 'word' objects.
+
+    We translate the whole sentence (best quality), then evenly distribute the
+    resulting words across the source word timestamps. Word-by-word translation
+    is grammatically broken; sentence translation distributed proportionally
+    gives readable synced output.
+    """
+    if not words:
+        return []
+    source_text = " ".join(w["word"].strip() for w in words if w.get("word"))
+    if not source_text.strip():
+        return []
+    translation = await llm_translate(source_text)
+    if not translation.strip():
+        return []
+    tokens = [t for t in translation.split() if t]
+    if not tokens:
+        return []
+    # Distribute tokens across source words proportionally.
+    n_src = len(words)
+    n_tok = len(tokens)
+    out: list[dict[str, Any]] = []
+    # Simple chunking: combine tokens so we end up with one entry per source word.
+    # If we have more tokens than source words, group extras into the last words.
+    if n_tok <= n_src:
+        # Map each token to a source word, leaving some source words empty.
+        # Spread tokens roughly evenly.
+        step = n_src / n_tok
+        used = [""] * n_src
+        for i, tok in enumerate(tokens):
+            idx = min(int(i * step), n_src - 1)
+            used[idx] = (used[idx] + " " + tok).strip() if used[idx] else tok
+        for src, tok in zip(words, used):
+            out.append({"word": tok, "start": src["start"], "end": src["end"]})
+    else:
+        # More tokens than source words: bucket tokens to source words.
+        step = n_tok / n_src
+        cursor = 0.0
+        for i, src in enumerate(words):
+            next_cursor = (i + 1) * step
+            bucket = tokens[int(cursor): int(next_cursor)] if i < n_src - 1 else tokens[int(cursor):]
+            cursor = next_cursor
+            out.append({"word": " ".join(bucket).strip(), "start": src["start"], "end": src["end"]})
+    return out
+
+
+def _post_to_mongo_doc(post: Post) -> dict[str, Any]:
+    doc = post.model_dump(mode="python")
+    doc["created_at"] = post.created_at.isoformat()
+    return doc
+
+
+def _mongo_doc_to_post(doc: dict[str, Any]) -> dict[str, Any]:
+    doc.pop("_id", None)
+    if isinstance(doc.get("created_at"), str):
+        try:
+            doc["created_at"] = datetime.fromisoformat(doc["created_at"])
+        except Exception:  # noqa: BLE001
+            doc["created_at"] = datetime.now(timezone.utc)
+    return doc
+
+
+# ---------------------------------------------------------------------------
+# FastAPI app
+# ---------------------------------------------------------------------------
+app = FastAPI(title="dayna ❤ rachel")
+api = APIRouter(prefix="/api")
+
+
+@api.get("/")
+async def root() -> dict[str, str]:
+    return {"message": "dayna ❤ rachel api online"}
+
+
+@api.get("/posts", response_model=List[Post])
+async def list_posts() -> list[Post]:
+    cursor = posts_col.find({}, {"_id": 0})
+    docs = await cursor.to_list(length=1000)
+    docs.sort(key=lambda d: d.get("created_at", ""))
+    return [Post(**_mongo_doc_to_post(d)) for d in docs]
+
+
+@api.post("/posts", response_model=Post)
+async def create_post(body: PostCreate) -> Post:
+    if not body.text and not body.media and not body.audio:
+        raise HTTPException(status_code=400, detail="Empty post.")
+
+    original_lang = detect_lang(body.text) if body.text.strip() else None
+    translation = ""
+    translated_lang = None
+    if body.text.strip():
+        try:
+            translation = await llm_translate(body.text)
+            translated_lang = other_lang(original_lang or "en")
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("translate failed: %s", exc)
+            translation = ""
+            translated_lang = None
+
+    # Determine post type
+    if body.audio:
+        post_type: PostType = "audio"
+    elif body.media and body.text:
+        post_type = "mixed"
+    elif body.media:
+        post_type = "image" if all(m.kind == "image" for m in body.media) else "video"
+    else:
+        post_type = "text"
+
+    post = Post(
+        device_id=body.device_id,
+        type=post_type,
+        text=body.text,
+        translation=translation,
+        original_lang=original_lang,
+        translated_lang=translated_lang,
+        media=body.media,
+        audio=body.audio,
+    )
+    await posts_col.insert_one(_post_to_mongo_doc(post))
+    return post
+
+
+@api.post("/translate", response_model=TranslateResponse)
+async def api_translate(body: TranslateRequest) -> TranslateResponse:
+    if not body.text.strip():
+        raise HTTPException(status_code=400, detail="Empty text.")
+    src = detect_lang(body.text)
+    tgt = other_lang(src)
+    try:
+        translation = await llm_translate(body.text)
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("translate failed: %s", exc)
+        raise HTTPException(status_code=502, detail="Translation upstream error.") from exc
+    return TranslateResponse(
+        original=body.text,
+        translation=translation,
+        original_lang=src,
+        translated_lang=tgt,
+    )
+
+
+@api.post("/transcribe", response_model=TranscribeResponse)
+async def api_transcribe(body: TranscribeRequest) -> TranscribeResponse:
+    try:
+        result = await whisper_transcribe(body.data_url, with_words=True)
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("whisper failed: %s", exc)
+        raise HTTPException(status_code=502, detail=f"Transcription failed: {exc}") from exc
+
+    translation = ""
+    translated_lang: Optional[str] = None
+    translation_words: list[dict[str, Any]] = []
+    if body.translate and result["text"]:
+        try:
+            translation = await llm_translate(result["text"])
+            translated_lang = other_lang(result["language"] or detect_lang(result["text"]))
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("translate after whisper failed: %s", exc)
+        if result["words"]:
+            try:
+                translation_words = await translate_words(result["words"], translated_lang or "en")
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("translate_words failed: %s", exc)
+
+    return TranscribeResponse(
+        text=result["text"],
+        language=result["language"] or detect_lang(result["text"] or ""),
+        duration=result["duration"],
+        words=[WordTs(**w) for w in result["words"]],
+        translation=translation,
+        translated_lang=translated_lang,
+        translation_words=[WordTs(**w) for w in translation_words],
+    )
+
+
+@api.post("/dictate")
+async def api_dictate(body: DictateRequest) -> dict[str, Any]:
+    try:
+        result = await whisper_transcribe(body.data_url, with_words=False)
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("dictation failed: %s", exc)
+        raise HTTPException(status_code=502, detail=f"Dictation failed: {exc}") from exc
+    return {"text": result["text"], "language": result["language"]}
+
+
+# ---------------------------------------------------------------------------
+# Wire app
+# ---------------------------------------------------------------------------
+app.include_router(api)
 
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+    allow_origins=os.environ.get("CORS_ORIGINS", "*").split(","),
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
 
 @app.on_event("shutdown")
-async def shutdown_db_client():
+async def shutdown_db_client() -> None:
     client.close()

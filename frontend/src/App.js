@@ -1,56 +1,137 @@
-import { useEffect } from "react";
-import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import axios from "axios";
-import { HOME } from "@/constants/testIds";
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import '@/App.css';
+import { Toaster } from '@/components/ui/sonner';
+import { SparkleRainCanvas } from '@/components/SparkleRainCanvas';
+import { CursorTrail } from '@/components/CursorTrail';
+import { ChatBubble } from '@/components/ChatBubble';
+import { Composer } from '@/components/Composer';
+import { http } from '@/lib/api';
+import { getDeviceId } from '@/lib/deviceId';
+import { CHAT } from '@/constants/testIds';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
+function useDeviceId() {
+  const [id] = useState(() => getDeviceId());
+  return id;
+}
 
-const Home = () => {
-  const helloWorldApi = async () => {
-    try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
+function computeGlowingIds(posts) {
+  // Glow the newest contiguous run (ending at the last post) from same device_id.
+  if (!posts || posts.length === 0) return new Set();
+  const last = posts[posts.length - 1];
+  const targetDevice = last.device_id;
+  const ids = new Set();
+  for (let i = posts.length - 1; i >= 0; i -= 1) {
+    if (posts[i].device_id === targetDevice) {
+      ids.add(posts[i].id);
+    } else {
+      break;
     }
-  };
+  }
+  return ids;
+}
+
+function Home() {
+  const [posts, setPosts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const deviceId = useDeviceId();
+  const feedEndRef = useRef(null);
+  const scrolledByUserRef = useRef(false);
 
   useEffect(() => {
-    helloWorldApi();
+    let mounted = true;
+    async function load() {
+      try {
+        const resp = await http.get('/posts');
+        if (!mounted) return;
+        setPosts(resp.data || []);
+      } catch (_e) {
+        if (mounted) setPosts([]);
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    }
+    load();
+    // Light polling for cross-device updates (no websockets in v1).
+    const t = setInterval(load, 8000);
+    return () => {
+      mounted = false;
+      clearInterval(t);
+    };
   }, []);
 
+  useEffect(() => {
+    // Scroll to bottom on new posts unless user explicitly scrolled up.
+    if (!feedEndRef.current) return;
+    const sc = document.scrollingElement || document.documentElement;
+    const nearBottom = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 400;
+    if (nearBottom || !scrolledByUserRef.current) {
+      requestAnimationFrame(() => {
+        feedEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+      });
+    }
+  }, [posts.length]);
+
+  useEffect(() => {
+    function onScroll() {
+      scrolledByUserRef.current = true;
+    }
+    window.addEventListener('wheel', onScroll, { passive: true });
+    window.addEventListener('touchmove', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('wheel', onScroll);
+      window.removeEventListener('touchmove', onScroll);
+    };
+  }, []);
+
+  const glowing = useMemo(() => computeGlowingIds(posts), [posts]);
+
+  const handleSent = (newPost) => {
+    setPosts((prev) => {
+      // dedupe by id
+      if (prev.some((p) => p.id === newPost.id)) return prev;
+      return [...prev, newPost];
+    });
+    scrolledByUserRef.current = false;
+  };
+
   return (
-    <div>
-      <header className="App-header">
-        <a
-          data-testid={HOME.emergentLink}
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
+    <div className="app-shell" data-testid={CHAT.page}>
+      <SparkleRainCanvas />
+      <CursorTrail />
+      <div className="app-page">
+        <h1 className="app-title" data-testid={CHAT.title}>
+          dayna 🖤 rachel
+        </h1>
+        <ul className="chat-feed" data-testid={CHAT.feed}>
+          {loading && posts.length === 0 && (
+            <li className="empty-state" data-testid={CHAT.emptyState}>
+              loading…
+            </li>
+          )}
+          {!loading && posts.length === 0 && (
+            <li className="empty-state" data-testid={CHAT.emptyState}>
+              no posts yet — start the conversation 🖤
+            </li>
+          )}
+          {posts.map((p) => (
+            <ChatBubble
+              key={p.id}
+              post={p}
+              isMine={p.device_id === deviceId}
+              isGlowing={glowing.has(p.id)}
+            />
+          ))}
+          <li ref={feedEndRef} aria-hidden="true" />
+        </ul>
+      </div>
+      <Composer onSent={handleSent} deviceId={deviceId} />
+      <Toaster richColors position="top-center" />
     </div>
   );
-};
+}
 
 function App() {
-  return (
-    <div className="App">
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
-    </div>
-  );
+  return <Home />;
 }
 
 export default App;

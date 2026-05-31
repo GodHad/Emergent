@@ -1,0 +1,421 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
+import { CHAT } from '@/constants/testIds';
+import {
+  PaperclipIcon,
+  MicIcon,
+  AudioWaveIcon,
+  PlayIcon,
+  PauseIcon,
+  CloseIcon,
+} from '@/lib/icons';
+import { fileToDataUrl, blobToDataUrl } from '@/lib/fileToDataUrl';
+import { Waveform } from './Waveform';
+import { http } from '@/lib/api';
+
+const MAX_FILE_MB = 12;
+
+function pickMime(preferred) {
+  if (typeof MediaRecorder === 'undefined') return '';
+  for (const m of preferred) {
+    if (MediaRecorder.isTypeSupported(m)) return m;
+  }
+  return '';
+}
+
+const AUDIO_MIMES = [
+  'audio/webm;codecs=opus',
+  'audio/webm',
+  'audio/ogg;codecs=opus',
+  'audio/ogg',
+  'audio/mp4',
+];
+
+export const Composer = ({ onSent, deviceId }) => {
+  const [text, setText] = useState('');
+  const [media, setMedia] = useState([]); // [{kind, mime, data_url, name}]
+  const [recordedAudio, setRecordedAudio] = useState(null); // {data_url, mime, duration}
+  const [recording, setRecording] = useState(false);
+  const [dictating, setDictating] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [previewPlaying, setPreviewPlaying] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+
+  const fileInputRef = useRef(null);
+  const textareaRef = useRef(null);
+  const recorderRef = useRef(null);
+  const recordStartRef = useRef(0);
+  const recordIntervalRef = useRef(null);
+  const recordModeRef = useRef('audio'); // 'audio' for audio post, 'dictate' for dictation
+  const previewAudioRef = useRef(null);
+
+  // Auto-grow textarea
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(140, el.scrollHeight)}px`;
+  }, [text]);
+
+  const onPickFiles = () => fileInputRef.current?.click();
+
+  const onFilesSelected = async (e) => {
+    const list = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (list.length === 0) return;
+    const accepted = [];
+    for (const f of list) {
+      if (f.size > MAX_FILE_MB * 1024 * 1024) {
+        toast.error(`${f.name} is over ${MAX_FILE_MB}MB`);
+        continue;
+      }
+      const isImage = f.type.startsWith('image/');
+      const isVideo = f.type.startsWith('video/');
+      if (!isImage && !isVideo) {
+        toast.error(`${f.name}: unsupported file type`);
+        continue;
+      }
+      try {
+        const data_url = await fileToDataUrl(f);
+        accepted.push({
+          kind: isImage ? 'image' : 'video',
+          mime: f.type,
+          data_url,
+          name: f.name,
+        });
+      } catch (err) {
+        toast.error(`Failed to read ${f.name}`);
+      }
+    }
+    if (accepted.length) setMedia((prev) => [...prev, ...accepted]);
+  };
+
+  const removeMedia = (idx) => setMedia((prev) => prev.filter((_, i) => i !== idx));
+
+  async function startRecording(mode) {
+    if (recording || dictating) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      toast.error('Microphone not available.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mime = pickMime(AUDIO_MIMES) || '';
+      const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      const chunks = [];
+      rec.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) chunks.push(e.data);
+      };
+      rec.onstop = async () => {
+        const totalMime = rec.mimeType || mime || 'audio/webm';
+        const blob = new Blob(chunks, { type: totalMime });
+        const data_url = await blobToDataUrl(blob);
+        const duration = (Date.now() - recordStartRef.current) / 1000;
+        // Stop the stream
+        stream.getTracks().forEach((t) => t.stop());
+        if (recordModeRef.current === 'audio') {
+          setRecordedAudio({ data_url, mime: totalMime, duration });
+          toast.success('Audio recorded. Press send to publish.');
+        } else {
+          // dictation mode
+          setDictating(true);
+          try {
+            const resp = await http.post('/dictate', { data_url, mime: totalMime });
+            const t = (resp.data?.text || '').trim();
+            if (t) {
+              setText((prev) => (prev ? `${prev} ${t}` : t));
+              toast.success('Dictation transcribed.');
+            } else {
+              toast('No speech detected.');
+            }
+          } catch (err) {
+            toast.error('Dictation failed.');
+          } finally {
+            setDictating(false);
+          }
+        }
+      };
+      recordModeRef.current = mode;
+      recordStartRef.current = Date.now();
+      setRecordSeconds(0);
+      recordIntervalRef.current = window.setInterval(() => {
+        setRecordSeconds(Math.floor((Date.now() - recordStartRef.current) / 1000));
+      }, 250);
+      rec.start();
+      recorderRef.current = rec;
+      setRecording(true);
+    } catch (err) {
+      toast.error('Microphone permission denied.');
+    }
+  }
+
+  function stopRecording() {
+    const rec = recorderRef.current;
+    if (rec && rec.state !== 'inactive') rec.stop();
+    if (recordIntervalRef.current) {
+      clearInterval(recordIntervalRef.current);
+      recordIntervalRef.current = null;
+    }
+    setRecording(false);
+  }
+
+  const onAudioBtnClick = () => {
+    if (recording && recordModeRef.current === 'audio') {
+      stopRecording();
+    } else if (!recording && !dictating) {
+      startRecording('audio');
+    }
+  };
+
+  const onMicBtnClick = () => {
+    if (recording && recordModeRef.current === 'dictate') {
+      stopRecording();
+    } else if (!recording && !dictating) {
+      startRecording('dictate');
+    }
+  };
+
+  const togglePreview = () => {
+    const el = previewAudioRef.current;
+    if (!el) return;
+    if (el.paused) {
+      el.play().catch(() => {});
+      setPreviewPlaying(true);
+    } else {
+      el.pause();
+      setPreviewPlaying(false);
+    }
+  };
+
+  useEffect(() => {
+    const el = previewAudioRef.current;
+    if (!el) return undefined;
+    const onEnd = () => setPreviewPlaying(false);
+    el.addEventListener('ended', onEnd);
+    return () => el.removeEventListener('ended', onEnd);
+  }, [recordedAudio?.data_url]);
+
+  const canSend = !sending && (text.trim() || media.length > 0 || recordedAudio);
+
+  const onSend = async () => {
+    if (!canSend) return;
+    setSending(true);
+    try {
+      let audioPayload = null;
+      if (recordedAudio) {
+        // Transcribe audio + translate
+        try {
+          const tr = await http.post('/transcribe', {
+            data_url: recordedAudio.data_url,
+            mime: recordedAudio.mime,
+            translate: true,
+          });
+          audioPayload = {
+            data_url: recordedAudio.data_url,
+            mime: recordedAudio.mime,
+            duration: recordedAudio.duration,
+            language: tr.data?.language || null,
+            text: tr.data?.text || '',
+            translation: tr.data?.translation || '',
+            translated_lang: tr.data?.translated_lang || null,
+            words: tr.data?.words || [],
+            translation_words: tr.data?.translation_words || [],
+          };
+        } catch (err) {
+          // Fall back to audio without transcript
+          audioPayload = {
+            data_url: recordedAudio.data_url,
+            mime: recordedAudio.mime,
+            duration: recordedAudio.duration,
+            text: '',
+            translation: '',
+            words: [],
+            translation_words: [],
+          };
+          toast.error('Could not transcribe audio (saved without transcript).');
+        }
+      }
+
+      const body = {
+        device_id: deviceId,
+        text: text.trim(),
+        media,
+        audio: audioPayload,
+      };
+
+      const resp = await http.post('/posts', body);
+      onSent?.(resp.data);
+      setText('');
+      setMedia([]);
+      setRecordedAudio(null);
+      setPreviewPlaying(false);
+    } catch (err) {
+      toast.error('Could not send post.');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const onKeyDown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      onSend();
+    }
+  };
+
+  return (
+    <div className="composer-wrap">
+      <form
+        className="composer"
+        data-testid={CHAT.composer}
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSend();
+        }}
+      >
+        {(media.length > 0 || recordedAudio) && (
+          <div className="composer__attachments" data-testid={CHAT.attachmentStrip}>
+            {media.map((m, i) => (
+              <div
+                key={i}
+                className="composer__attachment"
+                data-testid={CHAT.attachmentItem}
+              >
+                {m.kind === 'image' ? (
+                  <img src={m.data_url} alt={m.name || 'preview'} />
+                ) : (
+                  <video src={m.data_url} muted playsInline preload="metadata" />
+                )}
+                <button
+                  type="button"
+                  className="composer__attachment-remove"
+                  onClick={() => removeMedia(i)}
+                  aria-label="Remove attachment"
+                  data-testid={CHAT.attachmentRemove}
+                >
+                  <CloseIcon size={10} />
+                </button>
+              </div>
+            ))}
+
+            {recordedAudio && (
+              <div
+                className="composer__audio-preview"
+                data-testid={CHAT.audioPreview}
+                style={{ minWidth: 220, flex: '0 0 auto' }}
+              >
+                <button
+                  type="button"
+                  className="audio-post__play"
+                  onClick={togglePreview}
+                  aria-label={previewPlaying ? 'Pause preview' : 'Play preview'}
+                  data-testid={CHAT.audioPreviewPlay}
+                >
+                  {previewPlaying ? <PauseIcon size={16} /> : <PlayIcon size={16} />}
+                </button>
+                <Waveform duration={recordedAudio.duration} maxWidth={140} height={20} />
+                <span className="audio-post__duration">{formatDur(recordedAudio.duration)}</span>
+                <button
+                  type="button"
+                  className="composer__audio-preview__discard"
+                  onClick={() => {
+                    setRecordedAudio(null);
+                    setPreviewPlaying(false);
+                  }}
+                  data-testid={CHAT.audioPreviewDiscard}
+                >
+                  Discard
+                </button>
+                <audio ref={previewAudioRef} src={recordedAudio.data_url} preload="metadata" />
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="composer__row">
+          <div className="composer__buttons">
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={onPickFiles}
+              aria-label="Attach image or video"
+              data-testid={CHAT.composerAttach}
+              disabled={sending}
+            >
+              <PaperclipIcon size={20} />
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*,video/*"
+              multiple
+              hidden
+              onChange={onFilesSelected}
+              data-testid={CHAT.composerAttachInput}
+            />
+            <button
+              type="button"
+              className={`icon-btn ${dictating || (recording && recordModeRef.current === 'dictate') ? 'icon-btn--dictating' : ''}`}
+              onClick={onMicBtnClick}
+              aria-label={recording && recordModeRef.current === 'dictate' ? 'Stop dictation' : 'Voice dictation'}
+              data-testid={CHAT.composerDictate}
+              disabled={sending || dictating || (recording && recordModeRef.current === 'audio')}
+            >
+              <MicIcon size={18} />
+            </button>
+            <button
+              type="button"
+              className={`icon-btn ${recording && recordModeRef.current === 'audio' ? 'icon-btn--recording' : ''}`}
+              onClick={onAudioBtnClick}
+              aria-label={recording && recordModeRef.current === 'audio' ? 'Stop recording' : 'Record audio post'}
+              data-testid={CHAT.composerRecord}
+              disabled={sending || dictating || (recording && recordModeRef.current === 'dictate') || !!recordedAudio}
+            >
+              <AudioWaveIcon size={20} />
+            </button>
+          </div>
+
+          <textarea
+            ref={textareaRef}
+            className="composer__input"
+            placeholder={recording ? `recording... ${recordSeconds}s` : dictating ? 'transcribing...' : 'write something…'}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={onKeyDown}
+            rows={1}
+            data-testid={CHAT.composerInput}
+            disabled={sending}
+          />
+
+          <button
+            type="submit"
+            className="send-btn"
+            aria-label="Send"
+            data-testid={CHAT.composerSend}
+            disabled={!canSend}
+            title="Send (Enter)"
+          >
+            🖤
+          </button>
+        </div>
+        {recording && (
+          <div
+            data-testid={CHAT.recordingIndicator}
+            style={{ display: 'none' }}
+            aria-hidden="true"
+          >
+            recording {recordSeconds}s
+          </div>
+        )}
+      </form>
+    </div>
+  );
+};
+
+function formatDur(seconds) {
+  if (!seconds || !Number.isFinite(seconds)) return '0:00';
+  const total = Math.max(0, Math.round(seconds));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${m}:${s.toString().padStart(2, '0')}`;
+}

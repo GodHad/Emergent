@@ -1,0 +1,122 @@
+// Reusable SVG icons rendered with a soft neon rainbow gradient fill.
+// Each icon accepts size + className props. The gradient is defined inline
+// (with a per-icon unique id so multiple instances coexist).
+import React from 'react';
+
+// Slightly punchier pastels so the icons remain readable on solid-black
+// buttons while staying in the soft-neon rainbow palette family.
+const rainbowStops = (
+  <>
+    <stop offset="0%" stopColor="#FFB6CD" />
+    <stop offset="22%" stopColor="#D6B8FF" />
+    <stop offset="48%" stopColor="#B8D8FF" />
+    <stop offset="72%" stopColor="#B8F5DA" />
+    <stop offset="100%" stopColor="#FFD6A0" />
+  </>
+);
+
+let _uid = 0;
+function useUid(prefix) {
+  // Generate a stable-ish id per render; React.useId would be cleaner but
+  // we keep it simple.
+  return React.useMemo(() => `${prefix}-${++_uid}-${Math.random().toString(36).slice(2, 7)}`, [prefix]);
+}
+
+export function PaperclipIcon({ size = 20, className = '' }) {
+  const id = useUid('grad-clip');
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id={id} gradientTransform="rotate(135)">{rainbowStops}</linearGradient>
+      </defs>
+      <path
+        fill="none"
+        stroke={`url(#${id})`}
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M21.44 11.05 12.25 20.24a5.5 5.5 0 1 1-7.78-7.78l9.19-9.19a3.5 3.5 0 1 1 4.95 4.95L9.41 17.42a1.5 1.5 0 1 1-2.12-2.12l8.49-8.49"
+      />
+    </svg>
+  );
+}
+
+export function MicIcon({ size = 20, className = '' }) {
+  const id = useUid('grad-mic');
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id={id} gradientTransform="rotate(135)">{rainbowStops}</linearGradient>
+      </defs>
+      <path fill={`url(#${id})`} d="M12 14a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v5a3 3 0 0 0 3 3Z" />
+      <path
+        fill="none"
+        stroke={`url(#${id})`}
+        strokeWidth="2"
+        strokeLinecap="round"
+        d="M19 11a7 7 0 0 1-14 0M12 18v3M8 21h8"
+      />
+    </svg>
+  );
+}
+
+export function AudioWaveIcon({ size = 20, className = '' }) {
+  const id = useUid('grad-wave');
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id={id} x1="0%" y1="0%" x2="100%" y2="100%">{rainbowStops}</linearGradient>
+      </defs>
+      <g fill={`url(#${id})`}>
+        <rect x="2" y="10" width="2.6" height="4" rx="1.3" />
+        <rect x="6.5" y="7" width="2.6" height="10" rx="1.3" />
+        <rect x="11" y="3" width="2.6" height="18" rx="1.3" />
+        <rect x="15.5" y="6" width="2.6" height="12" rx="1.3" />
+        <rect x="20" y="9" width="2.6" height="6" rx="1.3" />
+      </g>
+    </svg>
+  );
+}
+
+export function PlayIcon({ size = 18, className = '' }) {
+  const id = useUid('grad-play');
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id={id} gradientTransform="rotate(135)">{rainbowStops}</linearGradient>
+      </defs>
+      <path fill={`url(#${id})`} d="M7 5v14l12-7z" />
+    </svg>
+  );
+}
+
+export function PauseIcon({ size = 18, className = '' }) {
+  const id = useUid('grad-pause');
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id={id} gradientTransform="rotate(135)">{rainbowStops}</linearGradient>
+      </defs>
+      <rect x="6" y="5" width="4" height="14" rx="1" fill={`url(#${id})`} />
+      <rect x="14" y="5" width="4" height="14" rx="1" fill={`url(#${id})`} />
+    </svg>
+  );
+}
+
+export function CloseIcon({ size = 12, className = '' }) {
+  const id = useUid('grad-close');
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id={id} gradientTransform="rotate(135)">{rainbowStops}</linearGradient>
+      </defs>
+      <path
+        fill="none"
+        stroke={`url(#${id})`}
+        strokeWidth="3"
+        strokeLinecap="round"
+        d="M6 6l12 12M18 6L6 18"
+      />
+    </svg>
+  );
+}
