@@ -1,0 +1,38 @@
+[
+  {
+    "content": "Phase 1: Get integration playbook for Emergent LLM + Whisper",
+    "status": "completed"
+  },
+  {
+    "content": "Phase 1: Create test_core.py with translation + Whisper word-timestamps tests",
+    "status": "completed"
+  },
+  {
+    "content": "Phase 1: Run tests and fix until all pass",
+    "status": "completed"
+  },
+  {
+    "content": "Phase 2: Get design guidelines from design_agent",
+    "status": "in_progress"
+  },
+  {
+    "content": "Phase 2: Build backend (models, endpoints for posts, translate, transcribe, dictate)",
+    "status": "pending"
+  },
+  {
+    "content": "Phase 2: Build frontend (chat-bubble UI, posting bar, audio player, effects)",
+    "status": "pending"
+  },
+  {
+    "content": "Phase 2: All user stories covered in Development",
+    "status": "pending"
+  },
+  {
+    "content": "Phase 2: End to End Testing using Testing Agent",
+    "status": "pending"
+  },
+  {
+    "content": "Phase 3: Design polish and final regression testing",
+    "status": "pending"
+  }
+]
