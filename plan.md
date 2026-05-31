@@ -1,124 +1,176 @@
-# plan.md
+# plan.md (updated)
 
 ## 1) Objectives
-- Deliver a link-only, no-login, chat-aesthetic posting platform titled **“dayna 🖤 rachel”**.
-- Ensure **no end-to-end/2-way encryption features** (no messaging, no comments, no per-user secrets/keys; simple post+view).
-- Prove the **core AI/media workflow** works before app build: EN↔RU translation + Whisper STT with **word-level timestamps** for synced playback.
-- Ship an MVP with: text/image/video/audio posts, right/left alignment by local device_id, chronological feed (newest at bottom), neon glow for newest contiguous run.
+- Deliver a **link-only, no-login**, chat-aesthetic posting platform titled **“dayna 🖤 rachel”**.
+- Ensure **no end-to-end / 2‑way encryption features**:
+  - No messaging, no comments, no private keys/secrets.
+  - Simple **post + view** behavior (Instagram-like), with URL-only access.
+- Provide a **minimalistic chat-log aesthetic** while functioning as a blog feed:
+  - Chronological order (oldest → newest), newest appears at the **bottom**.
+  - Right side = current browser/device’s posts; left side = other devices.
+- Include bilingual support:
+  - Every text post includes **original + EN↔RU translation** (auto-detect) inside the same bubble with a **25% opacity black divider**.
+- Support rich posts:
+  - Text, image, video, and audio posts.
+  - Audio posts include **word-level timestamp transcription** synced to playback + translation.
+- Visual spec adherence:
+  - Soft neon rainbow gradient background.
+  - Tiny black sparkle rain overlay.
+  - Custom black cursor + sparkle trail (desktop only).
+  - Verdana font, **40pt title**, **21pt bubble text**, all text black.
+  - Bubble background translucent white @ **50% opacity**.
+  - Newest contiguous run of posts glows with neon gradient halo.
+
+**Status update**
+- **Phase 1 (Core POC): COMPLETE** — translation + Whisper (word timestamps) + dictation validated.
+- **Phase 2 (V1 App Development): COMPLETE** — full stack implemented; **testing_agent_v3: 100% pass (23/23)**.
+- **Phase 3 (Polish + Stability): READY** — optional improvements only.
+
+---
 
 ## 2) Implementation Steps
 
 ### Phase 1 — Core POC (Isolation: must pass before app build)
 **Goal:** validate external integrations + required response formats.
 
-1. **Web search (targeted)**
-   - Confirm latest OpenAI/Whisper API support for **word-level timestamps** and required parameters/response shape.
-   - Confirm best practice for aligning displayed words to `audio.currentTime`.
-
-2. **Create `/app/tests/test_core.py`**
-   - Translation test: auto-detect input lang, produce the other lang (EN↔RU) via Emergent LLM.
-   - Whisper STT test (dictation): audio → plain text.
-   - Whisper STT test (audio posts): audio → **words[{word,start,end}]** (or closest supported granularity) + language.
-   - Print/validate:
+✅ **COMPLETED**
+1. **Create `/app/tests/test_core.py`**
+   - Translation test: auto-detect input language and translate to the other language (EN↔RU) via Emergent LLM.
+   - Whisper STT dictation test: audio → plain text.
+   - Whisper STT audio-post test: audio → **word timestamps** `words[{word,start,end}]`.
+   - Validations:
      - non-empty translations
      - timestamps monotonic increasing
-     - coverage across the clip duration
+     - multilingual coverage (EN + RU)
 
-3. **Test data**
-   - Include 1 short EN and 1 short RU sample audio (small files committed or fetched) to verify multilingual behavior.
+2. **POC outcome / key implementation note**
+   - Whisper **word timestamps confirmed** using:
+     - `response_format="verbose_json"`
+     - `timestamp_granularities=["word"]`
+   - (Combining `word` + `segment` granularities was unreliable; fixed by using **word-only**.)
 
-4. **Exit criteria (hard gate)**
-   - Word-timestamp output is reliable enough to drive UI word-highlighting.
-   - Translation returns deterministic EN/RU output with minimal formatting.
-
-**User stories (Phase 1)**
-1. As a developer, I can translate EN text to RU and get a usable result.
-2. As a developer, I can translate RU text to EN and get a usable result.
-3. As a developer, I can transcribe a short EN audio file into text.
-4. As a developer, I can transcribe a short RU audio file into text.
-5. As a developer, I can obtain word-level timestamps suitable for syncing to playback.
+**User stories (Phase 1) — DONE**
+1. Translate EN → RU.
+2. Translate RU → EN.
+3. Transcribe EN audio.
+4. Transcribe RU audio.
+5. Obtain word-level timestamps suitable for playback sync.
 
 ---
 
 ### Phase 2 — V1 App Development (MVP)
 **Goal:** build the full app around the proven POC flows.
 
-1. **Backend (FastAPI + MongoDB)**
-   - Models: `Post` with `device_id`, `type`, `text`, `translation`, `attachments[]`, `audio{base64,mime,duration,words[],translation_words[]}`, `created_at`.
-   - Endpoints:
-     - `GET /api/posts` (oldest→newest)
-     - `POST /api/posts` (create text/image/video/audio)
-     - `POST /api/translate` (EN↔RU autodetect)
-     - `POST /api/transcribe` (Whisper word timestamps + optional translate)
-     - `POST /api/dictate` (Whisper text-only)
-   - Constraints: base64 size limits + server-side validation (mime/type/duration).
+✅ **COMPLETED**
+
+1. **Backend (FastAPI + MongoDB + emergentintegrations)**
+   - Core behavior:
+     - No auth.
+     - No E2EE.
+     - Accepts a client-generated `device_id` (localStorage) for UI alignment.
+   - Models:
+     - `Post` with `device_id`, `type`, `text`, `translation`, `media[]`, `audio{data_url,mime,duration,text,translation,words[],translation_words[]}`, `created_at`.
+   - Endpoints implemented:
+     - `GET /api/` health
+     - `GET /api/posts` (oldest → newest)
+     - `POST /api/posts` create post (text/image/video/audio); auto-translate text
+     - `POST /api/translate` EN↔RU auto-detect translation
+     - `POST /api/transcribe` Whisper **word timestamps** + sentence translation + word-aligned translation
+     - `POST /api/dictate` Whisper plain transcription for dictation
+   - Attachments:
+     - Stored as data URLs (base64) for v1 simplicity.
 
 2. **Frontend (React)**
-   - Single-page layout:
-     - Title: lowercase “dayna 🖤 rachel”, Verdana, 40pt, black.
-     - Feed: chat bubbles Verdana 21pt, black text; bubbles white @ 50% opacity.
-     - Divider: 25% opacity black line between original and translation.
+   - Single-page UI:
+     - Title: “dayna 🖤 rachel” lowercase, Verdana, 40pt, black.
      - Background: soft neon rainbow gradient.
-     - Effects: black sparkle rain + black cursor with sparkle trail.
-   - Posting bar (bottom, 50% translucent white):
-     - Buttons left: 📎 (attach), 🎤 (dictate), 🎵 (audio post)
-     - Right: send bubble with **🖤**
-     - Attachment previews above composer prior to send.
-   - Right/left alignment:
-     - Generate silent `device_id` in `localStorage`.
-     - Render posts from current `device_id` on right; others left.
-   - Glow rule:
-     - Compute newest contiguous run at end of feed with same `device_id`; apply neon gradient glow.
+     - Effects: black sparkle rain canvas overlay; custom black cursor + sparkle trail (desktop only).
+   - Feed:
+     - Chat bubbles with translucent white @ 50% opacity, Verdana 21pt black text.
+     - Each text bubble shows original + divider + translation.
+     - Newest contiguous run glow halo matches background gradient.
+   - Composer:
+     - Fixed bottom bar translucent white @ 50%.
+     - Buttons: 📎 attach, 🎤 dictation, 🎵 audio record, text input, 🖤 send.
+     - Utility buttons are black with neon rainbow gradient icons.
+     - Attachment previews appear above input before send.
+     - Audio recording includes preview + discard before send.
+   - Audio posts:
+     - Inline player with neon waveform, duration.
+     - On play, word-by-word transcript appears synced + translation line beneath.
 
-3. **Audio post UX**
-   - Record via `MediaRecorder` → preview player.
-   - On send: upload audio base64 → backend transcribe+translate → store words.
-   - Playback: highlight/append words in sync with `audio.currentTime`; show translation line under it.
+3. **End-to-end testing (testing_agent_v3)**
+   - ✅ COMPLETE: **23/23 tests passed**
+   - Verified:
+     - Backend endpoints
+     - Translation EN↔RU
+     - Post creation flows
+     - Left/right alignment by device_id
+     - Glow logic for newest contiguous run
+     - Attachments and previews
+     - Audio transcription payloads (words + translation_words)
+     - Presence of sparkle rain + cursor trail
 
-4. **1 round end-to-end testing (testing agent)**
-   - Verify posting, viewing, alignment, translation, attachments, audio playback sync.
-
-**User stories (Phase 2)**
-1. As a visitor with the link, I can scroll a chronological feed where newest posts appear at the bottom.
-2. As a poster, I can submit an English text post and immediately see the Russian translation under it.
-3. As a poster, I can submit a Russian text post and immediately see the English translation under it.
-4. As a poster, I can attach an image/video, preview it, and publish it in a chat bubble.
-5. As a poster, I can record an audio post, preview it, publish it, and play it back with word-synced transcription + translation.
-6. As a poster, I can dictate speech into the composer and get editable text.
-7. As a viewer, I see my device’s posts on the right and other devices’ posts on the left.
+**User stories (Phase 2) — DONE**
+1. View chronological feed; newest at bottom.
+2. Post English text → shows Russian translation.
+3. Post Russian text → shows English translation.
+4. Attach image/video → preview → publish in bubble.
+5. Record audio → preview → publish; playback shows word-synced transcript + translation.
+6. Dictate speech → populates composer text.
+7. Posts align right for current device, left for others.
 
 ---
 
 ### Phase 3 — Polish + Stability
-1. **Design exactness pass**
-   - Tune gradient, glow, bubble opacity, typography, spacing; ensure all text is black Verdana.
-   - Ensure icons are neon-gradient on black buttons; send is 🖤 in a bubble.
+**Goal:** final refinements; ship-ready hardening.
 
-2. **Performance + limits**
-   - Enforce max attachment sizes; graceful UI errors.
-   - Optimize sparkle/cursor effects for smoothness.
+🟡 **READY (OPTIONAL / MINIMAL CHANGES LEFT)**
+1. **Design exactness pass (optional)**
+   - Fine-tune spacing/padding for small phones.
+   - Ensure composer layout never collides with platform overlays/badges.
 
-3. **Audio sync hardening**
-   - Handle pause/seek/replay; keep transcript sync stable.
-   - Fallback: if word timestamps missing, show full transcript.
+2. **UX improvements (optional)**
+   - Add more explicit loading states:
+     - while translating
+     - while transcribing audio
+     - while sending posts
+   - Better error messaging for:
+     - oversize attachments
+     - microphone permission denial
+     - transcription/translation upstream failures
 
-4. **2nd end-to-end testing (testing agent)**
-   - Regression test all core flows + edge cases.
+3. **Performance + limits (optional)**
+   - Enforce server-side size limits for base64 media.
+   - Keep particle effects within performance budget.
 
-**User stories (Phase 3)**
-1. As a viewer, sparkle rain and cursor trail remain smooth while scrolling and posting.
-2. As a viewer, the newest contiguous run glow is correct even after refresh.
-3. As a viewer, audio transcription stays aligned when pausing and seeking.
-4. As a poster, I get clear feedback when an attachment is too large.
-5. As a visitor, the app remains usable and readable on common screen sizes.
+4. **Regression test (optional)**
+   - Re-run testing_agent_v3 after any polish changes.
+
+**User stories (Phase 3) — OPTIONAL**
+1. Effects remain smooth while scrolling/posting.
+2. Glow logic remains correct after refresh and cross-device posts.
+3. Audio transcript stays aligned on pause/seek/replay.
+4. Clear feedback for size limits and recording permissions.
+5. Usable/readable on mobile widths.
+
+---
 
 ## 3) Next Actions
-1. Implement `/app/tests/test_core.py` and run until word-level timestamps + translation are confirmed.
-2. If Whisper timestamps aren’t available as needed, decide on fallback granularity (segment-level) and update UI sync approach.
-3. Build V1 backend + frontend in minimal passes; wire data flow end-to-end.
-4. Run testing agent round 1; fix issues.
+1. **Ship as-is** (Phase 2 complete; tests green).
+2. If desired, implement Phase 3 optional polish:
+   - Improved send/transcribe loading indicators.
+   - Mobile composer spacing tweaks.
+   - Enforced attachment size limits on backend.
+3. Re-run testing_agent_v3 only if Phase 3 changes are made.
+
+---
 
 ## 4) Success Criteria
+✅ **Achieved**
 - Phase 1: POC proves EN↔RU translation and Whisper STT with usable word timestamps.
-- Phase 2: Users can post/view text, image, video, and audio posts; translations always shown; alignment and glow rules correct.
-- Phase 3: Visual spec matches; effects are smooth; audio word-sync is reliable; tests pass with no major regressions.
+- Phase 2: Users can post/view text, image, video, and audio posts; translations always shown; alignment and glow rules correct; sparkle/cursor effects present.
+- End-to-end tests: **100% pass (23/23)**.
+
+🟡 **Optional**
+- Phase 3: Additional polish and hardening, followed by regression testing.
