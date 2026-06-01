@@ -178,30 +178,37 @@ function Home() {
   useEffect(() => {
     let mounted = true;
     let firstLoadDone = false;
+    // Counter for consecutive "this poll returned fewer posts than I have
+    // cached" responses. After two of these in a row (~16s), we trust the
+    // backend and let the cache shrink — this lets genuine wipes propagate
+    // without sacrificing protection against transient network blips.
+    let suspiciousShrinkCount = 0;
     async function load() {
       try {
         const resp = await http.get('/posts');
         if (!mounted) return;
         const fresh = resp.data || [];
-
-        // Read the existing cache for comparison.
         const cached = readCachedPosts() || [];
 
-        // Defensive merge: NEVER shrink the visible feed from a poll.
-        // Many "lost posts" reports stem from a flaky network returning an
-        // empty body which then overwrites the cache.  Instead:
-        //   - if fresh response is shorter than what we have, ignore it
-        //     (probably a transient backend hiccup or partial response).
-        //   - otherwise, replace + write through to cache.
+        // Defensive merge: if the new response is SHORTER than the cache,
+        // be suspicious — most likely cause is a transient network/backend
+        // hiccup that we shouldn't propagate to the UI.  After 2 consecutive
+        // such responses though, trust it (real wipes, real deletions).
         if (fresh.length < cached.length && cached.length > 0) {
-          // Keep showing the cached version. Next poll will hopefully recover.
-          if (posts.length === 0) setPosts(cached); // first-ever paint
-          firstLoadDone = true;
-          return;
+          suspiciousShrinkCount += 1;
+          if (suspiciousShrinkCount < 2) {
+            // Show cached posts the first time we encounter this.
+            if (posts.length === 0) setPosts(cached);
+            firstLoadDone = true;
+            return;
+          }
+          // Two consecutive shrinks — accept the backend's truth.
+        } else {
+          suspiciousShrinkCount = 0;
         }
 
         setPosts(fresh);
-        if (fresh.length > 0) writeCachedPosts(fresh);
+        writeCachedPosts(fresh);
         firstLoadDone = true;
       } catch (_e) {
         // Network/HTTP error: fall back to the cache if we haven't shown
