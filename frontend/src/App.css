@@ -777,23 +777,26 @@ a#emergent-badge {
 --------------------------------------------------------------------------- */
 .bg-stage {
   position: fixed;
-  /* Extend well past every edge so iOS PWA safe-area / home-indicator
-     regions can never reveal anything behind (no purple/white strip). */
-  top: -40px;
-  left: -10px;
-  right: -10px;
-  bottom: -120px;
-  width: calc(100vw + 20px);
-  height: calc(100dvh + 160px);
-  min-height: calc(100vh + 160px); /* fallback for older browsers */
+  /* Massive overshoot in every direction so iOS PWA standalone cannot
+     show a white strip at the home-indicator zone even on the initial
+     paint (when iOS sometimes underestimates the viewport height by the
+     safe-area-inset-bottom amount). */
+  top: -80px;
+  left: -20px;
+  right: -20px;
+  bottom: -300px;
+  width: calc(100vw + 40px);
+  /* 100vh (not 100dvh) — on iOS PWA standalone the URL bar never exists
+     so 100vh is reliable and includes the full device height. */
+  height: calc(100vh + 400px);
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
   isolation: isolate;
-  /* NOTE: do not apply CSS filter here — on iOS Safari (PWA standalone),
+  /* NOTE: do NOT add CSS `filter` here — on iOS Safari (PWA standalone),
      filter on a fixed element with viewport-fit=cover can fail to paint
      into the safe-area-inset-bottom region, exposing the body behind it.
-     Saturation is baked directly into the CSS variable colours instead. */
+     Saturation is baked directly into the gradient hex values instead. */
 }
 
 .bg-stage__floor {

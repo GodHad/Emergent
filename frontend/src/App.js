@@ -42,39 +42,42 @@ function Home() {
   const scrolledByUserRef = useRef(false);
 
   useEffect(() => {
-    // iOS Safari URL-bar auto-hide hack.
+    // iOS viewport-fix hack.
     //
-    // When the app is opened as a Safari bookmark (NOT as a true PWA from
-    // the home screen) iOS shows a bottom toolbar/URL bar.  iOS deliberately
-    // prevents JS from hiding that bar without user interaction, but we can
-    // strongly nudge it by:
-    //   1. Ensuring the document is taller than the viewport (so a scroll
-    //      is actually possible at all).
-    //   2. Firing scrollTo(0, large_y) several times after first paint.
-    //   3. Re-firing on the first user touch, which iOS DOES honour.
+    // Two different but related problems this addresses:
     //
-    // In true PWA standalone mode the bar never exists, so we skip entirely.
+    //  A) Safari bookmark mode: iOS shows a bottom URL bar that the user
+    //     would otherwise have to swipe away.
+    //  B) True PWA standalone mode: on initial paint iOS sometimes
+    //     under-calculates the viewport height by the safe-area-inset-bottom,
+    //     leaving a white strip at the home-indicator zone until the
+    //     first real scroll triggers a viewport recalc.
+    //
+    // Solution for both: programmatically nudge the scroll position after
+    // first paint AND on the first user touch. iOS treats this as a real
+    // scroll event and recalculates the viewport.
     const isStandalone =
       window.matchMedia?.('(display-mode: standalone)').matches ||
       window.navigator?.standalone === true;
-    if (isStandalone) return undefined;
 
-    // 1) Ensure body is taller than viewport so iOS will allow a scroll.
+    // Ensure document is taller than viewport so the scroll has somewhere
+    // to go. We keep this only briefly so it doesn't add a permanent gap.
     const prevMinHeight = document.body.style.minHeight;
     document.body.style.minHeight = `calc(100vh + 120px)`;
 
-    // 2) Try to nudge the URL bar away repeatedly.
     const nudge = () => {
       try {
-        window.scrollTo(0, 80);
-        // Some iOS versions need a second push after layout settles.
+        // Scroll down a bit then back up — this forces iOS to recalculate
+        // the viewport and re-paint the safe-area-inset-bottom region.
+        window.scrollTo(0, 60);
         requestAnimationFrame(() => {
-          window.scrollTo(0, 80);
+          window.scrollTo(0, isStandalone ? 0 : 60);
         });
       } catch (_e) {
         /* no-op */
       }
     };
+
     const timers = [
       setTimeout(nudge, 50),
       setTimeout(nudge, 200),
@@ -82,10 +85,10 @@ function Home() {
       setTimeout(nudge, 1200),
     ];
 
-    // 3) On first real touch (iOS allows scroll then), nudge again
-    //    and restore body height.
+    // Re-fire on the first real user touch (iOS honours scroll then).
     const onFirstTouch = () => {
       nudge();
+      // Restore natural body height now that the white strip is gone.
       document.body.style.minHeight = prevMinHeight;
       window.removeEventListener('touchstart', onFirstTouch);
       window.removeEventListener('click', onFirstTouch);
