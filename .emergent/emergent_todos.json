@@ -1,14 +1,26 @@
 [
   {
-    "content": "Implement cinematic scroll: open at top, smooth 1.5s ease-out scroll to bottom, every launch",
+    "content": "Fix #1: Update notification body to 'N new message(s)' format using unread_count",
     "status": "completed"
   },
   {
-    "content": "Improve notification flow: silent re-subscribe when permission already granted; broader gesture set",
+    "content": "Fix #2: Change composer placeholder 'how are you...' → 'how're you...'",
     "status": "completed"
   },
   {
-    "content": "Tell user to redeploy: production needs VAPID fix + cinematic scroll + new endpoints + deferred translation, all queued for one redeploy",
+    "content": "Fix #3: Make title bar opaque to bubbles while preserving gradient look",
+    "status": "completed"
+  },
+  {
+    "content": "Fix #4: Auto-scroll to bottom only when THIS device sends, not when other side posts",
+    "status": "completed"
+  },
+  {
+    "content": "Fix #5: Add toast feedback on notification button so user sees what happened",
+    "status": "completed"
+  },
+  {
+    "content": "User must redeploy production to push all changes live",
     "status": "in_progress"
   }
 ]

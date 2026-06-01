@@ -389,28 +389,6 @@ def _mongo_doc_to_post(doc: dict[str, Any]) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 # Web Push helpers
 # ---------------------------------------------------------------------------
-def _build_push_body(post: Post) -> str:
-    """Build the one-line preview shown in the notification body.
-
-    No sender name prefix — just the post content (or a generic type-based
-    fallback when there's no text).
-    """
-    if post.text and post.text.strip():
-        preview = post.text.strip().split("\n")[0]
-        if len(preview) > 60:
-            preview = preview[:60].rstrip() + "..."
-        return preview
-    if post.type == "audio":
-        return "audio note 🎤"
-    if post.type == "image":
-        return "new photo 📷"
-    if post.type == "video":
-        return "new video 🎬"
-    if post.type == "mixed":
-        return "new post"
-    return "new post"
-
-
 def _send_one_push_sync(subscription: Dict[str, Any], payload: Dict[str, Any]) -> Optional[int]:
     """Synchronously send one web push.
 
@@ -446,12 +424,12 @@ async def send_push_to_others(post: Post) -> None:
     the payload so the service worker can call `navigator.setAppBadge(n)`.
     Notification format:
         title = "🖤"
-        body  = one-line preview of the post (no sender name).
+        body  = "1 new message" / "N new messages" (uses recipient's unread
+                count, NOT the post content — keeps the banner privacy-soft
+                and lets users see "how many" at a glance).
     """
     if not (VAPID_PUBLIC_KEY and VAPID_INSTANCE):
         return
-
-    body_line = _build_push_body(post)
 
     cursor = push_subs_col.find({"device_id": {"$ne": post.device_id}})
     receivers = await cursor.to_list(length=200)
@@ -466,6 +444,9 @@ async def send_push_to_others(post: Post) -> None:
         await push_subs_col.update_one(
             {"_id": rec["_id"]},
             {"$set": {"unread_count": new_count}},
+        )
+        body_line = (
+            "1 new message" if new_count == 1 else f"{new_count} new messages"
         )
         payload = {
             "title": "🖤",

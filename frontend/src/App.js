@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import '@/App.css';
 import { Toaster } from '@/components/ui/sonner';
 import { SparkleRainCanvas } from '@/components/SparkleRainCanvas';
@@ -98,17 +99,31 @@ function Home() {
   const onEnableNotifications = async () => {
     if (notifBusy) return;
     setNotifBusy(true);
+    let ok = false;
+    let errMessage = null;
     try {
-      await subscribeForPush(deviceId);
-    } catch (_e) {
-      /* iOS shows its own error UI; nothing to do here */
+      ok = await subscribeForPush(deviceId);
+    } catch (e) {
+      errMessage = e?.message || String(e);
     } finally {
       // Re-read whatever the browser ended up with (granted / denied /
       // dismissed-back-to-default) so the pill hides itself if applicable.
-      if (typeof Notification !== 'undefined') {
-        setNotifPermission(Notification.permission || 'default');
-      }
+      const finalPerm =
+        typeof Notification !== 'undefined' ? Notification.permission || 'default' : 'unsupported';
+      setNotifPermission(finalPerm);
       setNotifBusy(false);
+    }
+
+    // Give the user explicit feedback so they know what happened — the
+    // button is otherwise silent and people kept tapping it again.
+    if (ok) {
+      toast.success('notifications enabled 🖤');
+    } else if (typeof Notification !== 'undefined' && Notification.permission === 'denied') {
+      toast.error('notifications blocked — enable in iOS Settings → Notifications');
+    } else if (errMessage) {
+      toast.error(`couldn't enable notifications: ${errMessage}`);
+    } else {
+      toast('notifications not enabled — try tapping again');
     }
   };
 
@@ -445,17 +460,19 @@ function Home() {
       return () => clearTimeout(startTimer);
     }
 
-    // Normal new-post behaviour: stay glued to the bottom unless the
-    // user has scrolled up to read older posts.
-    const sc = document.scrollingElement || document.documentElement;
-    const nearBottom = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 400;
-    if (nearBottom || !scrolledByUserRef.current) {
+    // New post just arrived. Two cases:
+    //   • If THIS device sent it (matching device_id at the tail), always
+    //     fast-scroll to the bottom so the sender sees their message land.
+    //   • If the OTHER device posted, do NOTHING — the user might be
+    //     reading older posts and we don't want to yank them away from it.
+    const newest = posts[posts.length - 1];
+    if (newest && newest.device_id === deviceId) {
       requestAnimationFrame(() => {
         feedEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
       });
     }
     return undefined;
-  }, [posts.length]);
+  }, [posts.length, deviceId]);
 
   useEffect(() => {
     function onScroll() {

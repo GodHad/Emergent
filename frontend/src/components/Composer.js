@@ -20,7 +20,7 @@ const MAX_FILE_MB = 12;
 // randomised between these four phrases.
 const ALT_PLACEHOLDERS = [
   'beautiful...',
-  'how are you...',
+  "how're you...",
   'talk to me...',
   'kisses...',
 ];
