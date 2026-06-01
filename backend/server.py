@@ -718,6 +718,63 @@ async def admin_wipe() -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
+# One-shot surgical cleanup of agent debug posts left on production.
+# Only deletes posts whose device_id is in a hard-coded junk list — these IDs
+# can never match the real `dev_xxxxxxxx_xxxxxxxxxx` format used by the
+# client, so this is safe to run against the live DB. Remove this endpoint
+# after the user confirms cleanup is done.
+# ---------------------------------------------------------------------------
+_AGENT_TEST_DEVICE_IDS = [
+    "debug-prod-text",
+    "debug-text",
+    "debug-img",
+    "diag-1",
+    "diag-2",
+    "diag-3",
+    "diag-4",
+    "diag-5",
+    "smoke-test-device-A",
+    "smoke-test-device-B",
+    "final-test-A",
+    "final-test-B",
+    "test-push-device-1",
+    "test-push-device-2",
+    "timing-test",
+    "mixed-test",
+    "img-only",
+]
+
+
+@api.get("/admin/cleanup-agent-tests/" + _WIPE_SECRET)
+async def admin_cleanup_agent_tests() -> dict[str, Any]:
+    """Remove ONLY posts authored by known agent-debug device IDs.
+
+    Safe: never touches posts whose device_id starts with 'dev_' (the
+    real client-side prefix).
+    """
+    result = await posts_col.delete_many({"device_id": {"$in": _AGENT_TEST_DEVICE_IDS}})
+    return {
+        "ok": True,
+        "deleted": int(result.deleted_count),
+        "matched_device_ids": _AGENT_TEST_DEVICE_IDS,
+        "message": "agent test posts removed 🖤",
+    }
+
+
+# ---------------------------------------------------------------------------
+# Per-post delete (no auth — same threat model as the rest of the app: the
+# link is the secret). Useful for the user to nuke individual posts from
+# their phone if needed.
+# ---------------------------------------------------------------------------
+@api.delete("/posts/{post_id}")
+async def delete_post(post_id: str) -> dict[str, Any]:
+    result = await posts_col.delete_one({"id": post_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Post not found.")
+    return {"ok": True, "deleted": post_id}
+
+
+# ---------------------------------------------------------------------------
 # Wire app
 # ---------------------------------------------------------------------------
 app.include_router(api)
