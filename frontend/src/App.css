@@ -777,7 +777,15 @@ a#emergent-badge {
 .bg-stage__floor {
   position: absolute;
   inset: 0;
-  background: linear-gradient(135deg, #ff7fb8 0%, #b695ff 50%, #7fbdff 100%);
+  /* Radial-composed pastel neon base. Three soft hotspots (pink top-left,
+     purple top-right, blue bottom-centre) sitting on a base diagonal blend,
+     so even with the animated blobs paused there's already a vivid 3-colour
+     radial gradient covering the whole viewport. */
+  background:
+    radial-gradient(ellipse 90% 80% at 18% 14%, #ffb1d6 0%, rgba(255, 177, 214, 0) 62%),
+    radial-gradient(ellipse 95% 85% at 84% 20%, #c9b3ff 0%, rgba(201, 179, 255, 0) 62%),
+    radial-gradient(ellipse 120% 100% at 50% 95%, #9fd1ff 0%, rgba(159, 209, 255, 0) 62%),
+    linear-gradient(135deg, #ff7fb8 0%, #b695ff 50%, #7fbdff 100%);
 }
 
 .bg-stage__blob {

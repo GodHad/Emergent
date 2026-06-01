@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>icon source</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        background: #000; /* fallback so iOS squircle masking has a base */
+      }
+      .icon-stage {
+        width: 100vw;
+        height: 100vh;
+        position: relative;
+        overflow: hidden;
+        /* Three-color radial pastel-neon gradient (matches the app background) */
+        background:
+          radial-gradient(ellipse 90% 80% at 18% 16%, #ffb1d6 0%, rgba(255, 177, 214, 0) 60%),
+          radial-gradient(ellipse 95% 85% at 84% 22%, #c9b3ff 0%, rgba(201, 179, 255, 0) 60%),
+          radial-gradient(ellipse 110% 95% at 50% 92%, #9fd1ff 0%, rgba(159, 209, 255, 0) 60%),
+          linear-gradient(135deg, #ff7fb8 0%, #b695ff 50%, #7fbdff 100%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .heart {
+        width: 58%;
+        height: auto;
+        filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.18));
+      }
+    </style>
+  </head>
+  <body>
+    <div class="icon-stage">
+      <!--
+        Apple-iOS-style 🖤 silhouette (matches the splash screen heart).
+        Hand-tuned path: two very rounded lobes, smooth taper to a soft point,
+        slightly wider than tall — the recognisably "plump" iOS heart shape.
+      -->
+      <svg
+        class="heart"
+        viewBox="0 0 100 90"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+      >
+        <path
+          fill="#000"
+          d="M50 86
+             C 24 78, 4 56, 4 32
+             C 4 16, 15 4, 28 4
+             C 38 4, 46 10, 50 20
+             C 54 10, 62 4, 72 4
+             C 85 4, 96 16, 96 32
+             C 96 56, 76 78, 50 86
+             Z"
+        />
+      </svg>
+    </div>
+  </body>
+</html>
