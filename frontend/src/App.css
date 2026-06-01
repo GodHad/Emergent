@@ -741,20 +741,17 @@ a#emergent-badge {
   }
 
   /* Sticky title that stays pinned at the top while the feed scrolls.
-     The padding-top reserves room for the centered Emergent badge above. */
+     The padding-top reserves room for the centered Emergent badge above.
+     Pure glass effect: no white tint, just a blur + saturation boost so
+     the vivid background colors show through cleanly. */
   .app-title {
     position: sticky;
     top: 0;
     margin: 0 -18px 14px;
     padding: calc(64px + env(safe-area-inset-top, 0px)) 18px 14px;
-    background: linear-gradient(
-      to bottom,
-      rgba(255, 255, 255, 0.55) 0%,
-      rgba(255, 255, 255, 0.42) 75%,
-      rgba(255, 255, 255, 0) 100%
-    );
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    background: transparent;
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
     z-index: 20;
   }
 }

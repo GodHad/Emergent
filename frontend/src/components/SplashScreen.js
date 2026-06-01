@@ -44,19 +44,17 @@ export const SplashScreen = () => {
               <stop offset="100%" stopColor="#7fbdff" />
             </linearGradient>
           </defs>
-          {/* Heart path tuned to closely mirror the rounded silhouette of the
-              iOS ❤️ emoji: two smooth lobes at the top, soft taper to a
-              moderate point at the bottom, slightly wider than tall. */}
+          {/* Geometric heart (option #3) — sharper bottom point, modern
+              minimal silhouette. Matches the home-screen app icon. */}
           <path
             fill="url(#splashHeartGradient)"
-            d="M50 86
-               C 24 78, 4 56, 4 32
-               C 4 16, 15 4, 28 4
-               C 38 4, 46 10, 50 20
-               C 54 10, 62 4, 72 4
-               C 85 4, 96 16, 96 32
-               C 96 56, 76 78, 50 86
-               Z"
+            d="M50 88
+               L 8 46
+               C -2 30, 6 8, 26 6
+               C 38 5, 47 12, 50 24
+               C 53 12, 62 5, 74 6
+               C 94 8, 102 30, 92 46
+               L 50 88 Z"
           />
         </svg>
 
