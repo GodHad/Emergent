@@ -119,7 +119,7 @@ function Home() {
           )}
           {posts.map((p, idx) => {
             const prev = idx > 0 ? posts[idx - 1] : null;
-            const dateChange = prev ? whichDateChanged(prev, p) : null;
+            const dateChange = prev ? whichDateChanged(prev, p) : 'first';
             return (
               <React.Fragment key={p.id}>
                 {dateChange && (

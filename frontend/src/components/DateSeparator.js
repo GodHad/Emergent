@@ -4,18 +4,21 @@ import {
   formatSeparatorMoscow,
 } from '@/lib/formatTimes';
 
-// Thin horizontal rule + 🖤 + 2 location lines (date in each timezone),
-// inserted between two consecutive posts when the date rolls over in
-// either Pittsburgh or Moscow. The location whose date changed is shown
-// on the top line; the other location follows underneath.
+// Date separator. Shows three centered lines (🖤, primary location, other
+// location), with a thin horizontal rule UNDER the text. Used:
+//   • above the very first post in the feed (changedAt === 'first')
+//   • between two posts whenever the date rolls over in either tz
 export const DateSeparator = ({ post, changedAt }) => {
   const date = new Date(post.created_at);
   const pgh = formatSeparatorPittsburgh(date);
   const msk = formatSeparatorMoscow(date);
 
-  // For 'both' (both timezones changed at once), default to Moscow on top
-  // since Moscow is ahead of Pittsburgh and crosses midnight first.
-  const moscowFirst = changedAt === 'moscow' || changedAt === 'both';
+  // Which location is shown on the first text line?
+  //   'moscow'       -> Moscow date changed                -> Moscow first
+  //   'pittsburgh'   -> Pittsburgh date changed            -> Pittsburgh first
+  //   'both'         -> both changed (Moscow leads)        -> Moscow first
+  //   'first'        -> very first post in the feed        -> Moscow first
+  const moscowFirst = changedAt !== 'pittsburgh';
 
   return (
     <li
@@ -23,14 +26,16 @@ export const DateSeparator = ({ post, changedAt }) => {
       role="presentation"
       data-testid="date-separator"
     >
-      <hr className="date-separator__rule" />
-      <div className="date-separator__heart" aria-hidden="true">🖤</div>
+      {changedAt !== 'first' && (
+        <div className="date-separator__heart" aria-hidden="true">🖤</div>
+      )}
       <div className="date-separator__line">
         {moscowFirst ? msk : pgh}
       </div>
       <div className="date-separator__line">
         {moscowFirst ? pgh : msk}
       </div>
+      <hr className="date-separator__rule" />
     </li>
   );
 };

@@ -16,6 +16,20 @@ import { http } from '@/lib/api';
 
 const MAX_FILE_MB = 12;
 
+// 75 % of the time the placeholder is "loving you…", the other 25 % is
+// randomised between these four phrases.
+const ALT_PLACEHOLDERS = [
+  'how are you beautiful...',
+  "what's on your mind...",
+  'talk to me...',
+  'kisses...',
+];
+
+function pickPlaceholder() {
+  if (Math.random() < 0.75) return 'loving you...';
+  return ALT_PLACEHOLDERS[Math.floor(Math.random() * ALT_PLACEHOLDERS.length)];
+}
+
 function pickMime(preferred) {
   if (typeof MediaRecorder === 'undefined') return '';
   for (const m of preferred) {
@@ -41,6 +55,7 @@ export const Composer = ({ onSent, deviceId }) => {
   const [sending, setSending] = useState(false);
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
+  const [placeholder, setPlaceholder] = useState(() => pickPlaceholder());
 
   const fileInputRef = useRef(null);
   const textareaRef = useRef(null);
@@ -250,6 +265,7 @@ export const Composer = ({ onSent, deviceId }) => {
       setMedia([]);
       setRecordedAudio(null);
       setPreviewPlaying(false);
+      setPlaceholder(pickPlaceholder()); // fresh phrase after every send
     } catch (err) {
       toast.error('Could not send post.');
     } finally {
@@ -274,7 +290,7 @@ export const Composer = ({ onSent, deviceId }) => {
           onSend();
         }}
       >
-        {(media.length > 0 || recordedAudio) && (
+        {media.length > 0 && (
           <div className="composer__attachments" data-testid={CHAT.attachmentStrip}>
             {media.map((m, i) => (
               <div
@@ -298,38 +314,6 @@ export const Composer = ({ onSent, deviceId }) => {
                 </button>
               </div>
             ))}
-
-            {recordedAudio && (
-              <div
-                className="composer__audio-preview"
-                data-testid={CHAT.audioPreview}
-                style={{ minWidth: 220, flex: '0 0 auto' }}
-              >
-                <button
-                  type="button"
-                  className="audio-post__play"
-                  onClick={togglePreview}
-                  aria-label={previewPlaying ? 'Pause preview' : 'Play preview'}
-                  data-testid={CHAT.audioPreviewPlay}
-                >
-                  {previewPlaying ? <PauseIcon size={16} /> : <PlayIcon size={16} />}
-                </button>
-                <Waveform duration={recordedAudio.duration} maxWidth={140} height={20} />
-                <span className="audio-post__duration">{formatDur(recordedAudio.duration)}</span>
-                <button
-                  type="button"
-                  className="composer__audio-preview__discard"
-                  onClick={() => {
-                    setRecordedAudio(null);
-                    setPreviewPlaying(false);
-                  }}
-                  data-testid={CHAT.audioPreviewDiscard}
-                >
-                  Discard
-                </button>
-                <audio ref={previewAudioRef} src={recordedAudio.data_url} preload="metadata" />
-              </div>
-            )}
           </div>
         )}
 
@@ -382,17 +366,60 @@ export const Composer = ({ onSent, deviceId }) => {
             </BilingualTooltip>
           </div>
 
-          <textarea
-            ref={textareaRef}
-            className="composer__input"
-            placeholder={recording ? `recording... ${recordSeconds}s` : dictating ? 'transcribing...' : 'write something…'}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={onKeyDown}
-            rows={1}
-            data-testid={CHAT.composerInput}
-            disabled={sending}
-          />
+          {recordedAudio ? (
+            <div
+              className="composer__audio-inline"
+              data-testid={CHAT.audioPreview}
+            >
+              <button
+                type="button"
+                className="composer__audio-inline__play"
+                onClick={togglePreview}
+                aria-label={previewPlaying ? 'Pause preview' : 'Play preview'}
+                data-testid={CHAT.audioPreviewPlay}
+              >
+                {previewPlaying ? <PauseIcon size={16} /> : <PlayIcon size={16} />}
+              </button>
+              <Waveform
+                duration={recordedAudio.duration}
+                maxWidth={420}
+                height={22}
+                className="composer__audio-inline__wave"
+              />
+              <span className="composer__audio-inline__time">
+                {formatDur(recordedAudio.duration)}
+              </span>
+              <button
+                type="button"
+                className="composer__audio-inline__discard"
+                onClick={() => {
+                  setRecordedAudio(null);
+                  setPreviewPlaying(false);
+                }}
+                aria-label="Discard recording"
+                data-testid={CHAT.audioPreviewDiscard}
+              >
+                <span aria-hidden="true">×</span>
+              </button>
+              <audio
+                ref={previewAudioRef}
+                src={recordedAudio.data_url}
+                preload="metadata"
+              />
+            </div>
+          ) : (
+            <textarea
+              ref={textareaRef}
+              className="composer__input"
+              placeholder={recording ? `recording... ${recordSeconds}s` : dictating ? 'transcribing...' : placeholder}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={onKeyDown}
+              rows={1}
+              data-testid={CHAT.composerInput}
+              disabled={sending}
+            />
+          )}
 
           <BilingualTooltip en="Send" ru="Отправить">
             <button

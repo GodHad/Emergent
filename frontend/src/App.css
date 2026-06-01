@@ -370,6 +370,72 @@ a#emergent-badge {
   -webkit-backdrop-filter: blur(8px);
 }
 
+/* Inline audio recording preview that sits in the text-input slot of the
+   composer row when an audio post has been recorded but not yet sent. */
+.composer__audio-inline {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px;
+  background: transparent;
+  color: #000;
+}
+
+.composer__audio-inline__play {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: #000;
+  border: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.18);
+}
+.composer__audio-inline__play:hover {
+  transform: scale(1.04);
+  transition: transform 140ms ease;
+}
+.composer__audio-inline__play:active {
+  transform: scale(0.96);
+}
+
+.composer__audio-inline__wave {
+  flex: 1 1 auto;
+  min-width: 60px;
+}
+
+.composer__audio-inline__time {
+  flex: 0 0 auto;
+  font-family: var(--font-sans);
+  font-size: 12pt;
+  color: rgba(0, 0, 0, 0.75);
+  font-variant-numeric: tabular-nums;
+}
+
+.composer__audio-inline__discard {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: transparent;
+  border: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: rgba(0, 0, 0, 0.6);
+  font-family: var(--font-sans);
+  font-size: 18px;
+  line-height: 1;
+}
+.composer__audio-inline__discard:hover {
+  background: rgba(0, 0, 0, 0.08);
+  color: #000;
+}
+
 .composer__audio-preview__discard {
   margin-left: auto;
   background: transparent;
@@ -670,7 +736,10 @@ a#emergent-badge {
 }
 
 /* ---------------------------------------------------------------------------
-   Date-change separator (between posts when the day rolls over in either tz)
+   Date-change separator (between posts when the day rolls over in either tz,
+   and above the very first post)
+   Layout (top to bottom): 🖤 → primary location line → other location line
+                                                 → thin horizontal rule
 --------------------------------------------------------------------------- */
 .date-separator {
   list-style: none;
@@ -686,15 +755,6 @@ a#emergent-badge {
   color: #000;
 }
 
-.date-separator__rule {
-  width: calc(100% - 64px);
-  margin: 0 32px 6px;
-  height: 1px;
-  background: rgba(0, 0, 0, 0.35);
-  border: 0;
-  justify-self: stretch;
-}
-
 .date-separator__heart {
   font-size: 11pt;
   line-height: 1;
@@ -708,6 +768,15 @@ a#emergent-badge {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.date-separator__rule {
+  width: calc(100% - 64px);
+  margin: 8px 32px 0;
+  height: 1px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 0;
+  justify-self: stretch;
 }
 
 /* ---------------------------------------------------------------------------
