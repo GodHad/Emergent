@@ -1,18 +1,14 @@
 [
   {
-    "content": "Refactor /api/posts to insert immediately and translate in background — never block on LLM",
+    "content": "Implement cinematic scroll: open at top, smooth 1.5s ease-out scroll to bottom, every launch",
     "status": "completed"
   },
   {
-    "content": "Add /api/posts/{id} GET so frontend can poll for translation if needed",
+    "content": "Improve notification flow: silent re-subscribe when permission already granted; broader gesture set",
     "status": "completed"
   },
   {
-    "content": "Verify on preview: post lands in <500ms, translation populates within next poll cycle",
-    "status": "completed"
-  },
-  {
-    "content": "Ask user to redeploy to push fix to production",
+    "content": "Tell user to redeploy: production needs VAPID fix + cinematic scroll + new endpoints + deferred translation, all queued for one redeploy",
     "status": "in_progress"
   }
 ]

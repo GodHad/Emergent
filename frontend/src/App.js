@@ -70,6 +70,10 @@ function Home() {
   const deviceId = useDeviceId();
   const feedEndRef = useRef(null);
   const scrolledByUserRef = useRef(false);
+  // Tracks whether the per-session "cinematic scroll" intro animation
+  // (snap-to-top → smooth fast-forward to bottom) has already played.
+  // It is intentionally NOT persisted — every fresh PWA launch replays it.
+  const cinematicPlayedRef = useRef(false);
 
   useEffect(() => {
     // iOS PWA viewport-fix.
@@ -196,10 +200,29 @@ function Home() {
     onVisible();
     document.addEventListener('visibilitychange', onVisible);
 
-    // Auto-enable push notifications on the user's first tap anywhere —
-    // no button, no prompt, no extra dialog. iOS will show its native
-    // "Allow notifications?" sheet exactly once; user just taps Allow.
+    // SILENT path: if the user already granted permission in a previous
+    // session but the backend never received a working subscription (e.g.
+    // because of the historical VAPID bug), re-subscribe silently on
+    // launch. No iOS sheet is shown because permission is already granted.
+    // This guarantees a fresh subscription record is uploaded every PWA
+    // launch when push is already allowed.
+    if (
+      isPushSupported() &&
+      isStandalonePWA() &&
+      typeof Notification !== 'undefined' &&
+      Notification.permission === 'granted'
+    ) {
+      subscribeForPush(deviceId).catch(() => {});
+    }
+
+    // GESTURE path: if permission is still 'default', wait for the very
+    // first user interaction (iOS requires a real gesture to show the
+    // permission sheet) and then trigger the native iOS "Allow
+    // Notifications?" prompt. No custom popup, no extra dialog.
+    // We listen to a broad set of gestures so any interaction — tap, key,
+    // pointer — counts.
     let firstGestureHandler = null;
+    const gestureEvents = ['touchstart', 'click', 'pointerdown', 'keydown'];
     if (
       isPushSupported() &&
       isStandalonePWA() &&
@@ -207,19 +230,22 @@ function Home() {
       Notification.permission === 'default'
     ) {
       firstGestureHandler = () => {
-        document.removeEventListener('touchstart', firstGestureHandler);
-        document.removeEventListener('click', firstGestureHandler);
+        gestureEvents.forEach((evt) =>
+          document.removeEventListener(evt, firstGestureHandler),
+        );
         subscribeForPush(deviceId).catch(() => {});
       };
-      document.addEventListener('touchstart', firstGestureHandler, { passive: true, once: true });
-      document.addEventListener('click', firstGestureHandler, { once: true });
+      gestureEvents.forEach((evt) =>
+        document.addEventListener(evt, firstGestureHandler, { passive: true, once: true }),
+      );
     }
 
     return () => {
       document.removeEventListener('visibilitychange', onVisible);
       if (firstGestureHandler) {
-        document.removeEventListener('touchstart', firstGestureHandler);
-        document.removeEventListener('click', firstGestureHandler);
+        gestureEvents.forEach((evt) =>
+          document.removeEventListener(evt, firstGestureHandler),
+        );
       }
     };
   }, [deviceId]);
@@ -281,8 +307,67 @@ function Home() {
   }, []);
 
   useEffect(() => {
-    // Scroll to bottom on new posts unless user explicitly scrolled up.
-    if (!feedEndRef.current) return;
+    // Scroll behavior on post-list changes.
+    //
+    // First time the feed has any content this session: play the
+    // "cinematic scroll" — snap to the very top, pause briefly, then
+    // smoothly animate all the way to the bottom over ~1.5 s so the
+    // user sees their history whoosh by before landing on the newest
+    // post. Subsequent post additions just nudge to the bottom if the
+    // user is already near it (the original behaviour).
+    if (!feedEndRef.current) return undefined;
+    if (posts.length === 0) return undefined;
+
+    if (!cinematicPlayedRef.current) {
+      cinematicPlayedRef.current = true;
+      // Reset the "user scrolled up" flag so the cinematic scroll isn't
+      // immediately blocked by previous interactions.
+      scrolledByUserRef.current = false;
+      // Snap to the very top first (instant — no smooth on this).
+      window.scrollTo(0, 0);
+
+      // Allow the layout to settle after a paint frame, then start.
+      const startTimer = setTimeout(() => {
+        const sc = document.scrollingElement || document.documentElement;
+        const startY = window.scrollY || sc.scrollTop || 0;
+        const targetY = Math.max(0, sc.scrollHeight - sc.clientHeight);
+        const distance = targetY - startY;
+        if (distance <= 0) return;
+
+        const duration = 1500; // ms — "cinematic" feel per design.
+        const t0 = performance.now();
+        let cancelled = false;
+
+        // If the user touches or scrolls themselves during the animation,
+        // bail out so we never fight their input.
+        const cancel = () => {
+          cancelled = true;
+        };
+        window.addEventListener('touchstart', cancel, { passive: true, once: true });
+        window.addEventListener('wheel', cancel, { passive: true, once: true });
+
+        const step = (now) => {
+          if (cancelled) return;
+          const elapsed = now - t0;
+          const t = Math.min(1, elapsed / duration);
+          // ease-out cubic: fast start, gentle landing — feels deliberate.
+          const eased = 1 - Math.pow(1 - t, 3);
+          window.scrollTo(0, startY + distance * eased);
+          if (t < 1) {
+            requestAnimationFrame(step);
+          } else {
+            window.removeEventListener('touchstart', cancel);
+            window.removeEventListener('wheel', cancel);
+          }
+        };
+        requestAnimationFrame(step);
+      }, 350);
+
+      return () => clearTimeout(startTimer);
+    }
+
+    // Normal new-post behaviour: stay glued to the bottom unless the
+    // user has scrolled up to read older posts.
     const sc = document.scrollingElement || document.documentElement;
     const nearBottom = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 400;
     if (nearBottom || !scrolledByUserRef.current) {
@@ -290,6 +375,7 @@ function Home() {
         feedEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
       });
     }
+    return undefined;
   }, [posts.length]);
 
   useEffect(() => {
