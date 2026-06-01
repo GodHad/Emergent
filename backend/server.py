@@ -173,6 +173,11 @@ class Post(BaseModel):
     translated_lang: Optional[str] = None  # 'en' or 'ru'
     media: List[MediaItem] = []
     audio: Optional[AudioPayload] = None
+    # Optional human-readable name the sending device chose ("danya" or "rachel").
+    # When set, the receiver's push-notification banner uses it as the title so
+    # the recipient sees who the new message is from. Empty string means the
+    # sender hasn't picked an identity yet and we fall back to the heart glyph.
+    author_name: str = ""
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
@@ -182,6 +187,7 @@ class PostCreate(BaseModel):
     text: str = ""
     media: List[MediaItem] = []
     audio: Optional[AudioPayload] = None
+    author_name: str = ""
 
 
 class TranslateRequest(BaseModel):
@@ -503,8 +509,13 @@ async def send_push_to_others(post: Post) -> None:
         body_line = (
             "1 new message" if new_count == 1 else f"{new_count} new messages"
         )
+        # Sender's chosen identity becomes the BOLD first line of the banner
+        # ("danya" or "rachel"). The receiver instantly knows who the new
+        # message is from. Falls back to the heart glyph when the sender
+        # hasn't picked a name yet.
+        title_line = (post.author_name or "🖤").strip() or "🖤"
         payload = {
-            "title": "🖤",
+            "title": title_line,
             "body": body_line,
             "tag": "danya-rachel-post",
             "badge_count": new_count,
@@ -579,6 +590,7 @@ async def create_post(body: PostCreate, background: BackgroundTasks) -> Post:
         translated_lang=translated_lang,
         media=body.media,
         audio=body.audio,
+        author_name=(body.author_name or "").strip(),
     )
     await posts_col.insert_one(_post_to_mongo_doc(post))
 

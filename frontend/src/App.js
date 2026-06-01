@@ -47,6 +47,27 @@ function useDeviceId() {
   return id;
 }
 
+const IDENTITY_STORAGE_KEY = 'chat_identity_v1';
+
+function readIdentity() {
+  if (typeof window === 'undefined') return null;
+  try {
+    const v = window.localStorage.getItem(IDENTITY_STORAGE_KEY);
+    return v === 'danya' || v === 'rachel' ? v : null;
+  } catch (_e) {
+    return null;
+  }
+}
+
+function writeIdentity(name) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(IDENTITY_STORAGE_KEY, name);
+  } catch (_e) {
+    /* no-op */
+  }
+}
+
 function computeGlowingIds(posts) {
   // Glow the newest contiguous run (ending at the last post) from same device_id.
   if (!posts || posts.length === 0) return new Set();
@@ -87,6 +108,19 @@ function Home() {
     return Notification.permission || 'default';
   });
   const [notifBusy, setNotifBusy] = useState(false);
+
+  // Identity pick — "danya" or "rachel". Once chosen, the picker disappears
+  // forever (persisted in localStorage). The chosen name is sent up with
+  // every POST /api/posts and becomes the bold first line of every push
+  // notification the OTHER device receives.
+  const [identity, setIdentity] = useState(() => readIdentity());
+  const showIdentityPicker =
+    identity == null && typeof window !== 'undefined';
+
+  const onPickIdentity = (name) => {
+    writeIdentity(name);
+    setIdentity(name);
+  };
 
   // The pill should only appear inside the installed iOS PWA (standalone
   // mode) when push is supported and permission is still 'default'.
@@ -489,45 +523,87 @@ function Home() {
     };
   };
 
+  // Helper: is the user currently within `tolerance` px of the bottom?
+  // Used both for the "other side just posted" auto-scroll rule and the
+  // "own post just got its translation populated" rule.
+  const isNearBottom = (tolerance = 200) => {
+    const sc = document.scrollingElement || document.documentElement;
+    return sc.scrollHeight - sc.scrollTop - sc.clientHeight < tolerance;
+  };
+
   useEffect(() => {
-    // Scroll behavior on post-list changes.
+    // Scroll behavior on post-list LENGTH changes.
     //
-    // First time the feed has any content this session: snap-to-top then
-    // play the fast cinematic scroll to the bottom so the user sees their
-    // history briefly whoosh by. After that, only auto-scroll when THIS
-    // device sends — never on the other side's incoming posts.
+    //   • First non-empty render this session → cinematic intro
+    //     (snap to top → fast scroll to bottom).
+    //   • Self-send (last post's device_id matches this device) →
+    //     always fast-scroll to the bottom.
+    //   • Other-side post → only auto-scroll if the user is near the
+    //     bottom already; if they're up reading older messages, leave
+    //     them where they are.
     if (!feedEndRef.current) return undefined;
     if (posts.length === 0) return undefined;
 
     if (!cinematicPlayedRef.current) {
       cinematicPlayedRef.current = true;
       scrolledByUserRef.current = false;
-      // Snap to the very top first (instant).
       window.scrollTo(0, 0);
-      // Give layout one moment to settle, then run the fast scroll.
       const startTimer = setTimeout(() => {
         fastScrollToBottom(true);
       }, 100);
       return () => clearTimeout(startTimer);
     }
 
-    // New post just arrived. Two cases:
-    //   • If THIS device sent it (matching device_id at the tail), always
-    //     fast-scroll to the bottom so the sender sees their message land.
-    //     We disable cancel-on-touch here because the user has JUST tapped
-    //     send — that touch can race the animation start and cancel it
-    //     before the first frame.
-    //   • If the OTHER device posted, do NOTHING — the user might be
-    //     reading older posts and we don't want to yank them away from it.
     const newest = posts[posts.length - 1];
     if (newest && newest.device_id === deviceId) {
-      // Tiny delay so the new bubble has actually been laid out before we
-      // measure scrollHeight; without this the target can be stale.
+      // Tiny delay so the new bubble has actually been laid out before
+      // we measure scrollHeight; without this the target can be stale.
+      const t = setTimeout(() => fastScrollToBottom(false), 30);
+      return () => clearTimeout(t);
+    }
+    if (newest && isNearBottom(200)) {
+      // Other-side post + user already at the bottom — keep glued.
       const t = setTimeout(() => fastScrollToBottom(false), 30);
       return () => clearTimeout(t);
     }
     return undefined;
   }, [posts.length, deviceId]);
+
+  // SEPARATE effect: detect when an OWN post's translation populates
+  // asynchronously (typically ~2–3 s after the post is created). When
+  // that happens the bubble grows downward — if it grew past the visible
+  // area the new translation ends up hidden behind the composer / off
+  // the bottom of the screen. Re-scroll if the user is still near the
+  // bottom. We skip the very first run so we don't auto-scroll on the
+  // cached posts that were already translated long ago.
+  const ownTranslationsRef = useRef(null);
+  useEffect(() => {
+    const snapshot = {};
+    for (const p of posts) {
+      if (p.device_id !== deviceId) continue;
+      snapshot[p.id] = !!(p.translation && p.translation.trim());
+    }
+    const prev = ownTranslationsRef.current;
+    ownTranslationsRef.current = snapshot;
+
+    if (prev == null) return; // first run — just record state, don't scroll.
+
+    let justTranslated = false;
+    for (const id of Object.keys(snapshot)) {
+      if (snapshot[id] && !prev[id]) {
+        justTranslated = true;
+        break;
+      }
+    }
+    if (justTranslated && cinematicPlayedRef.current && isNearBottom(220)) {
+      // Defer a couple frames so the bubble has been re-laid out at its
+      // new (taller) height before we measure scrollHeight.
+      const t = setTimeout(() => fastScrollToBottom(false), 60);
+      return () => clearTimeout(t);
+    }
+    return undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [posts, deviceId]);
 
   useEffect(() => {
     function onScroll() {
@@ -564,6 +640,30 @@ function Home() {
         <h1 className="app-title" data-testid={CHAT.title}>
           danya 🖤 rachel
         </h1>
+        {showIdentityPicker && (
+          <div className="identity-picker" data-testid="identity-picker">
+            <div className="identity-picker__heading">select one:</div>
+            <div className="identity-picker__divider" aria-hidden="true" />
+            <div className="identity-picker__row">
+              <button
+                type="button"
+                className="identity-btn identity-btn--danya"
+                onClick={() => onPickIdentity('danya')}
+                data-testid="identity-btn-danya"
+              >
+                danya
+              </button>
+              <button
+                type="button"
+                className="identity-btn identity-btn--rachel"
+                onClick={() => onPickIdentity('rachel')}
+                data-testid="identity-btn-rachel"
+              >
+                rachel
+              </button>
+            </div>
+          </div>
+        )}
         {showNotifBtn && (
           <button
             type="button"
@@ -607,7 +707,7 @@ function Home() {
           <li ref={feedEndRef} aria-hidden="true" />
         </ul>
       </div>
-      <Composer onSent={handleSent} deviceId={deviceId} />
+      <Composer onSent={handleSent} deviceId={deviceId} identity={identity} />
       <Toaster richColors position="top-center" />
     </div>
   );

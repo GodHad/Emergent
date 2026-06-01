@@ -1,18 +1,26 @@
 [
   {
-    "content": "Derive VAPID public key from private key at runtime — eliminates env var drift root cause of VapidPkHashMismatch",
+    "content": "Conditional auto-scroll for other-side posts when user is near bottom",
     "status": "completed"
   },
   {
-    "content": "Update /api/push/vapid-public-key to return derived key",
+    "content": "Auto-scroll when an own-post's translation populates after the bubble grew",
     "status": "completed"
   },
   {
-    "content": "Log warning if env var doesn't match derived key (so future drift is visible)",
+    "content": "Add danya/rachel identity picker UI with select-one heading + divider above notif pill",
     "status": "completed"
   },
   {
-    "content": "User redeploys production to push fix",
+    "content": "Add halo glow to all 3 disappearing buttons (danya purple, rachel pink, notifications blue)",
+    "status": "completed"
+  },
+  {
+    "content": "Backend: accept author_name on POST and use it as the push notification title (bold first line)",
+    "status": "completed"
+  },
+  {
+    "content": "User redeploys production",
     "status": "in_progress"
   }
 ]
