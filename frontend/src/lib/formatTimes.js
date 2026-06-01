@@ -116,10 +116,17 @@ export function formatSeparatorMoscow(date) {
 // ---------------------------------------------------------------------------
 // Detect when the date changes between two posts (in either timezone).
 // Returns:
-//   • null            — no change
-//   • 'pittsburgh'    — Pittsburgh date changed (Moscow stayed the same)
-//   • 'moscow'        — Moscow date changed (Pittsburgh stayed the same)
-//   • 'both'          — both timezones rolled over to a new date
+//   • null            — no change in either timezone
+//   • 'pittsburgh'    — only Pittsburgh changed, OR both changed and
+//                       Pittsburgh's most-recent midnight is the more recent
+//   • 'moscow'        — only Moscow changed, OR both changed and Moscow's
+//                       most-recent midnight is the more recent
+//
+// "More recent midnight" is defined as: between the two posts, which
+// timezone crossed midnight CLOSEST to the new post's time.  We compute
+// this by comparing minutes-since-midnight in each tz at the new post's
+// timestamp — whichever is smaller has the more recent midnight (because
+// fewer minutes have elapsed since it rolled over).
 // ---------------------------------------------------------------------------
 
 function dateKey(date, tz) {
@@ -131,17 +138,34 @@ function dateKey(date, tz) {
   }).format(date);
 }
 
+function minutesSinceMidnight(date, tz) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: tz,
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(date);
+  const h = Number(parts.find((p) => p.type === 'hour')?.value ?? 0);
+  // iOS rendering of hour: 'numeric' with hour12:false can return "24" for
+  // midnight in some locales — normalise to 0.
+  const hh = h === 24 ? 0 : h;
+  const m = Number(parts.find((p) => p.type === 'minute')?.value ?? 0);
+  return hh * 60 + m;
+}
+
 export function whichDateChanged(prevPost, currPost) {
   const prev = new Date(prevPost.created_at);
   const curr = new Date(currPost.created_at);
-  const pgh1 = dateKey(prev, 'America/New_York');
-  const pgh2 = dateKey(curr, 'America/New_York');
-  const msk1 = dateKey(prev, 'Europe/Moscow');
-  const msk2 = dateKey(curr, 'Europe/Moscow');
-  const pghChanged = pgh1 !== pgh2;
-  const mskChanged = msk1 !== msk2;
-  if (pghChanged && mskChanged) return 'both';
-  if (mskChanged) return 'moscow';
-  if (pghChanged) return 'pittsburgh';
-  return null;
+  const pghChanged = dateKey(prev, 'America/New_York') !== dateKey(curr, 'America/New_York');
+  const mskChanged = dateKey(prev, 'Europe/Moscow') !== dateKey(curr, 'Europe/Moscow');
+  if (!pghChanged && !mskChanged) return null;
+  if (pghChanged && mskChanged) {
+    // Both rolled over — whichever has fewer minutes since midnight at the
+    // new post's time is the one that "just" turned midnight, i.e. the one
+    // that should appear FIRST in the separator.
+    const pghMin = minutesSinceMidnight(curr, 'America/New_York');
+    const mskMin = minutesSinceMidnight(curr, 'Europe/Moscow');
+    return pghMin < mskMin ? 'pittsburgh' : 'moscow';
+  }
+  return mskChanged ? 'moscow' : 'pittsburgh';
 }

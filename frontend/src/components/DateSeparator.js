@@ -13,11 +13,10 @@ export const DateSeparator = ({ post, changedAt }) => {
   const pgh = formatSeparatorPittsburgh(date);
   const msk = formatSeparatorMoscow(date);
 
-  // Which location is shown on the first text line?
-  //   'moscow'       -> Moscow date changed                -> Moscow first
-  //   'pittsburgh'   -> Pittsburgh date changed            -> Pittsburgh first
-  //   'both'         -> both changed (Moscow leads)        -> Moscow first
-  //   'first'        -> very first post in the feed        -> Moscow first
+  // Which location is shown on the FIRST text line (line 2, after the 🖤):
+  //   'moscow'       -> Moscow's midnight was more recent      -> Moscow on top
+  //   'pittsburgh'   -> Pittsburgh's midnight was more recent  -> Pittsburgh on top
+  //   'first'        -> very first post in the feed            -> Moscow on top
   const moscowFirst = changedAt !== 'pittsburgh';
 
   return (
