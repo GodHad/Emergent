@@ -731,16 +731,16 @@ a#emergent-badge {
 
   /* Sticky title that stays pinned at the top while the feed scrolls.
      The padding-top reserves room for the centered Emergent badge above.
-     Pure glass effect: no white tint, just a blur + saturation boost so
-     the vivid background colors show through cleanly. */
+     Pure glass blur — no saturation boost here since the entire bg-stage
+     is already saturated to match (see .bg-stage filter below). */
   .app-title {
     position: sticky;
     top: 0;
     margin: 0 -18px 14px;
     padding: calc(64px + env(safe-area-inset-top, 0px)) 18px 14px;
     background: transparent;
-    backdrop-filter: blur(18px) saturate(160%);
-    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
     z-index: 20;
   }
 
@@ -773,16 +773,26 @@ a#emergent-badge {
 --------------------------------------------------------------------------- */
 .bg-stage {
   position: fixed;
-  inset: 0;
-  /* Dynamic viewport height: covers the full PWA screen on iOS regardless
-     of URL bar / home indicator state, so no white strip appears. */
+  /* Extend slightly beyond every edge so iOS PWA safe-area / home-indicator
+     regions can never reveal whatever is behind (no purple/white strip). */
+  top: -2px;
+  left: 0;
+  right: 0;
+  bottom: -2px;
   width: 100vw;
-  height: 100dvh;
+  /* Dynamic viewport height + a generous overshoot beyond the safe-area-bottom
+     so the gradient always paints right to the device edge in standalone PWA. */
+  height: calc(100dvh + env(safe-area-inset-bottom, 0px) + 4px);
   min-height: 100vh; /* fallback for older browsers */
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
   isolation: isolate;
+  /* Match the sticky-header's vivid look across the whole background. The
+     header uses backdrop-filter: blur(18px) saturate(160%); applying the
+     same saturation here so the colours behind the title and the colours
+     below it are visually identical in brightness and saturation. */
+  filter: saturate(1.6);
 }
 
 .bg-stage__floor {

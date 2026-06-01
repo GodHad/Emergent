@@ -53,9 +53,13 @@ body,
 }
 
 html {
-  /* Solid base colour matching the gradient — prevents any white strip
-     showing through during overscroll / first-paint / safe-area regions. */
-  background: #b695ff;
+  /* Same gradient as <body> so any iOS PWA viewport quirk that exposes
+     the html element behind body still blends seamlessly — no solid
+     coloured strip can show through at the bottom. */
+  background: var(--bg-gradient);
+  background-attachment: scroll;
+  background-size: cover;
+  background-repeat: no-repeat;
 }
 
 body {
