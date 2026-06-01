@@ -65,9 +65,8 @@ export async function getVapidPublicKey() {
  * Subscribe this device for push notifications. Returns true on success.
  *
  * @param {string} deviceId  - persistent client device ID (from lib/deviceId)
- * @param {string} name      - sender display name shown in notifications
  */
-export async function subscribeForPush(deviceId, name) {
+export async function subscribeForPush(deviceId) {
   if (!isPushSupported()) return false;
 
   // 1) Ask the user.
@@ -98,7 +97,7 @@ export async function subscribeForPush(deviceId, name) {
     body: JSON.stringify({
       device_id: deviceId,
       subscription: subscription.toJSON(),
-      name: (name || '').trim(),
+      name: '',
     }),
   });
 

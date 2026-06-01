@@ -46,17 +46,7 @@ export const NotificationButton = ({ deviceId }) => {
     if (busy) return;
     setBusy(true);
     try {
-      // eslint-disable-next-line no-alert
-      const rawName = window.prompt(
-        'what should we call you in notifications?\n(e.g. danya or rachel)',
-        '',
-      );
-      if (rawName === null) {
-        setBusy(false);
-        return;
-      }
-      const name = (rawName || '').trim().slice(0, 40);
-      const ok = await subscribeForPush(deviceId, name);
+      const ok = await subscribeForPush(deviceId);
       setSubscribed(ok);
       setPerm(notificationPermission());
     } finally {

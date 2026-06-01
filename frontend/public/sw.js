@@ -18,10 +18,10 @@ self.addEventListener('push', (event) => {
   try {
     payload = event.data ? event.data.json() : {};
   } catch (e) {
-    payload = { title: 'danya 🖤 rachel', body: 'new post' };
+    payload = { title: '🖤', body: 'new post' };
   }
 
-  const title = payload.title || 'danya 🖤 rachel';
+  const title = payload.title || '🖤';
   const body = payload.body || 'new post';
   const tag = payload.tag || 'danya-rachel-post';
   const badgeCount = Number(payload.badge_count) || 0;

@@ -371,22 +371,25 @@ def _mongo_doc_to_post(doc: dict[str, Any]) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 # Web Push helpers
 # ---------------------------------------------------------------------------
-def _build_push_body(post: Post, sender_name: str) -> str:
-    """Build the human-readable line shown in the push notification body."""
-    name = sender_name.strip()
+def _build_push_body(post: Post) -> str:
+    """Build the one-line preview shown in the notification body.
+
+    No sender name prefix — just the post content (or a generic type-based
+    fallback when there's no text).
+    """
     if post.text and post.text.strip():
         preview = post.text.strip().split("\n")[0]
         if len(preview) > 60:
             preview = preview[:60].rstrip() + "..."
-        return f"{name}: {preview}" if name else preview
+        return preview
     if post.type == "audio":
-        return f"{name} sent an audio note" if name else "new audio note 🎤"
+        return "audio note 🎤"
     if post.type == "image":
-        return f"{name} sent a photo" if name else "new photo 📷"
+        return "new photo 📷"
     if post.type == "video":
-        return f"{name} sent a video" if name else "new video 🎬"
+        return "new video 🎬"
     if post.type == "mixed":
-        return f"{name} sent a post" if name else "new post"
+        return "new post"
     return "new post"
 
 
@@ -411,15 +414,14 @@ async def send_push_to_others(post: Post) -> None:
 
     Increments unread_count for each receiver and includes the new count in
     the payload so the service worker can call `navigator.setAppBadge(n)`.
+    Notification format:
+        title = "🖤"
+        body  = one-line preview of the post (no sender name).
     """
     if not (VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY_PEM):
         return
 
-    # Look up the sender's display name (if they've subscribed for push).
-    sender_doc = await push_subs_col.find_one({"device_id": post.device_id})
-    sender_name = (sender_doc or {}).get("name") or ""
-
-    body_line = _build_push_body(post, sender_name)
+    body_line = _build_push_body(post)
 
     cursor = push_subs_col.find({"device_id": {"$ne": post.device_id}})
     receivers = await cursor.to_list(length=200)
@@ -436,7 +438,7 @@ async def send_push_to_others(post: Post) -> None:
             {"$set": {"unread_count": new_count}},
         )
         payload = {
-            "title": "danya 🖤 rachel",
+            "title": "🖤",
             "body": body_line,
             "tag": "danya-rachel-post",
             "badge_count": new_count,
