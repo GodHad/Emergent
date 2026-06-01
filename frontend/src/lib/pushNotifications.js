@@ -76,8 +76,19 @@ export async function getVapidPublicKey() {
  * a specific toast (e.g. "service worker failed", "subscribe blocked").
  *
  * @param {string} deviceId  - persistent client device ID (from lib/deviceId)
+ * @param {object} [opts]
+ * @param {boolean} [opts.force=false]
+ *   When true (used when the user explicitly taps the "enable notifications"
+ *   pill), the function unsubscribes any existing browser PushSubscription
+ *   FIRST and then creates a fresh one — guaranteeing the new subscription
+ *   is tied to the backend's CURRENT VAPID public key. Without this, an
+ *   existing subscription left over from an earlier (broken) backend
+ *   keypair will keep returning HTTP 400 / 410 from Apple Push Service
+ *   because the cached `applicationServerKey` on the browser side no
+ *   longer matches the JWT signature the backend produces.
  */
-export async function subscribeForPush(deviceId) {
+export async function subscribeForPush(deviceId, opts = {}) {
+  const { force = false } = opts;
   if (!isPushSupported()) {
     throw new Error('push not supported on this device');
   }
@@ -106,22 +117,32 @@ export async function subscribeForPush(deviceId) {
 
   let subscription = await reg.pushManager.getSubscription();
   if (subscription) {
-    // Defensive: if we already had a subscription tied to a stale or
-    // different VAPID public key (e.g. left over from an earlier broken
-    // backend), unsubscribe + resubscribe so the backend always has a
-    // subscription that matches the keypair it currently holds.
-    try {
-      const existingKey = subscription.options?.applicationServerKey;
-      const wantKey = urlBase64ToUint8Array(vapidPublicKey);
-      const stale =
-        !existingKey ||
-        new Uint8Array(existingKey).toString() !== wantKey.toString();
-      if (stale) {
+    if (force) {
+      // Always tear down + re-create the subscription on an explicit user
+      // request, regardless of whether the cached key looks "correct" — the
+      // browser-side comparison is unreliable across browser builds.
+      try {
         await subscription.unsubscribe();
-        subscription = null;
+      } catch (_e) {
+        /* no-op */
       }
-    } catch (_e) {
-      // If comparison fails, fall through and reuse what we have.
+      subscription = null;
+    } else {
+      // Soft path (e.g. silent re-subscribe on launch): only resubscribe
+      // when the cached applicationServerKey definitively doesn't match.
+      try {
+        const existingKey = subscription.options?.applicationServerKey;
+        const wantKey = urlBase64ToUint8Array(vapidPublicKey);
+        const stale =
+          !existingKey ||
+          new Uint8Array(existingKey).toString() !== wantKey.toString();
+        if (stale) {
+          await subscription.unsubscribe();
+          subscription = null;
+        }
+      } catch (_e) {
+        /* If comparison fails, keep whatever we have. */
+      }
     }
   }
   if (!subscription) {

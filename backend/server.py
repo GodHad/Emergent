@@ -24,7 +24,7 @@ import os
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional, Tuple
 
 from dotenv import load_dotenv
 from fastapi import APIRouter, BackgroundTasks, FastAPI, HTTPException
@@ -389,16 +389,21 @@ def _mongo_doc_to_post(doc: dict[str, Any]) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 # Web Push helpers
 # ---------------------------------------------------------------------------
-def _send_one_push_sync(subscription: Dict[str, Any], payload: Dict[str, Any]) -> Optional[int]:
+def _send_one_push_sync(
+    subscription: Dict[str, Any], payload: Dict[str, Any]
+) -> Tuple[Optional[int], Optional[str]]:
     """Synchronously send one web push.
 
-    Returns the upstream HTTP status code on a WebPushException (so the
-    caller can prune 404/410 dead subscriptions), or None on success / on
-    unrecoverable internal errors.
+    Returns a (status_code, reason_text) tuple:
+      • (None, None)              on success.
+      • (status_code, reason_text) when Apple/Mozilla/Google rejected the
+        push — `reason_text` is the JSON `reason` field (e.g. "BadDeviceToken",
+        "VapidPkHashMismatch") or the raw response body if not JSON.
+      • (None, str(error))        for unexpected internal errors.
     """
     if VAPID_INSTANCE is None:
         logger.warning("push send skipped: VAPID key not loaded")
-        return None
+        return None, "vapid key not loaded"
     try:
         webpush(
             subscription_info=subscription,
@@ -406,15 +411,28 @@ def _send_one_push_sync(subscription: Dict[str, Any], payload: Dict[str, Any]) -
             vapid_private_key=VAPID_INSTANCE,
             vapid_claims={"sub": VAPID_CONTACT_EMAIL},
         )
-        return None
+        return None, None
     except WebPushException as exc:
-        # Common case: 410 Gone == subscription expired / unsubscribed.
-        status = getattr(getattr(exc, "response", None), "status_code", None)
-        logger.warning("push send failed (%s): %s", status, exc)
-        return status
+        response = getattr(exc, "response", None)
+        status = getattr(response, "status_code", None)
+        # Try to decode Apple's structured response body for a precise reason.
+        reason: Optional[str] = None
+        if response is not None:
+            try:
+                body = response.json()
+                reason = body.get("reason") or body.get("error") or json.dumps(body)
+            except Exception:  # noqa: BLE001
+                try:
+                    reason = response.text[:200]
+                except Exception:  # noqa: BLE001
+                    reason = None
+        if reason is None:
+            reason = str(exc)
+        logger.warning("push send failed (%s | %s): %s", status, reason, exc)
+        return status, reason
     except Exception as exc:  # noqa: BLE001
         logger.warning("push send unexpected error: %s", exc)
-        return None
+        return None, str(exc)
 
 
 async def send_push_to_others(post: Post) -> None:
@@ -457,7 +475,9 @@ async def send_push_to_others(post: Post) -> None:
             "post_id": post.id,
         }
         # Run the synchronous pywebpush call off the event loop.
-        status = await asyncio.to_thread(_send_one_push_sync, rec["subscription"], payload)
+        status, _reason = await asyncio.to_thread(
+            _send_one_push_sync, rec["subscription"], payload
+        )
         # Prune dead subscriptions (404 = not found, 410 = gone/unsubscribed).
         # Apple/Mozilla/Google all use these codes to signal a permanently
         # dead push token. Keeping them around would just spam logs forever.
@@ -701,15 +721,18 @@ async def push_test(device_id: str) -> dict[str, Any]:
         "badge_count": 0,
         "url": "/",
     }
-    status = await asyncio.to_thread(
+    status, reason = await asyncio.to_thread(
         _send_one_push_sync, doc["subscription"], payload
     )
-    if status is None:
+    if status is None and reason is None:
         return {"ok": True, "message": "test push delivered"}
+    if status is None:
+        return {"ok": False, "error": reason or "internal error"}
     return {
         "ok": False,
-        "error": f"push provider returned HTTP {status}",
+        "error": f"{reason}" if reason else f"push provider returned HTTP {status}",
         "status": status,
+        "reason": reason,
     }
 
 

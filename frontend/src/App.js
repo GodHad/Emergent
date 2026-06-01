@@ -102,12 +102,15 @@ function Home() {
     let ok = false;
     let errMessage = null;
     try {
-      ok = await subscribeForPush(deviceId);
+      // Force a fresh subscription on every explicit user tap. This wipes
+      // any old subscription tied to a stale VAPID key (which would keep
+      // returning HTTP 400 from Apple forever) and creates a brand-new
+      // one signed against the backend's CURRENT key. The user has the
+      // pill in front of them — re-binding is exactly what they want.
+      ok = await subscribeForPush(deviceId, { force: true });
     } catch (e) {
       errMessage = e?.message || String(e);
     } finally {
-      // Re-read whatever the browser ended up with (granted / denied /
-      // dismissed-back-to-default) so the pill hides itself if applicable.
       const finalPerm =
         typeof Notification !== 'undefined' ? Notification.permission || 'default' : 'unsupported';
       setNotifPermission(finalPerm);
@@ -115,32 +118,51 @@ function Home() {
     }
 
     if (ok) {
-      // Fire a real test push so the user gets immediate confirmation
-      // that the END-TO-END pipeline (backend → APS → service worker →
-      // banner) works on their device. If anything is broken along the
-      // way, the response payload tells us exactly which leg failed.
-      try {
-        const r = await fetch(
-          `${process.env.REACT_APP_BACKEND_URL}/api/push/test/${encodeURIComponent(deviceId)}`,
-          { method: 'POST' },
-        );
-        const data = await r.json().catch(() => ({}));
-        if (data.ok) {
-          toast.success('notifications enabled 🖤 — test sent');
-        } else {
-          toast.error(
-            `subscribed, but test push failed: ${data.error || 'unknown error'}`,
+      // Fire a real test push and report what Apple/Mozilla/Google said.
+      let attempt = 0;
+      let testData = null;
+      while (attempt < 2) {
+        attempt += 1;
+        try {
+          const r = await fetch(
+            `${process.env.REACT_APP_BACKEND_URL}/api/push/test/${encodeURIComponent(deviceId)}`,
+            { method: 'POST' },
           );
+          testData = await r.json().catch(() => ({}));
+          if (testData.ok) break;
+          // If APS rejected with 400/410, the subscription is dead — force
+          // a fresh resubscribe and try ONE more time.
+          if ([400, 410].includes(testData.status) && attempt === 1) {
+            try {
+              await subscribeForPush(deviceId, { force: true });
+            } catch (_e) {
+              break;
+            }
+            continue;
+          }
+          break;
+        } catch (e) {
+          testData = { ok: false, error: e?.message || String(e) };
+          break;
         }
-      } catch (e) {
-        toast.error(`subscribed, but test push failed: ${e?.message || e}`);
+      }
+      if (testData?.ok) {
+        toast.success('notifications enabled 🖤 — test sent', { duration: 8000 });
+      } else {
+        const detail = testData?.error || 'unknown error';
+        const status = testData?.status ? ` (HTTP ${testData.status})` : '';
+        toast.error(`subscribed, but test push failed${status}: ${detail}`, {
+          duration: 15000,
+        });
       }
     } else if (typeof Notification !== 'undefined' && Notification.permission === 'denied') {
-      toast.error('notifications blocked — enable in iOS Settings → Notifications');
+      toast.error('notifications blocked — enable in iOS Settings → Notifications', {
+        duration: 12000,
+      });
     } else if (errMessage) {
-      toast.error(`couldn't enable notifications: ${errMessage}`);
+      toast.error(`couldn't enable notifications: ${errMessage}`, { duration: 12000 });
     } else {
-      toast('notifications not enabled — try tapping again');
+      toast('notifications not enabled — try tapping again', { duration: 8000 });
     }
   };
 
