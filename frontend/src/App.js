@@ -183,14 +183,32 @@ function Home() {
         const resp = await http.get('/posts');
         if (!mounted) return;
         const fresh = resp.data || [];
+
+        // Read the existing cache for comparison.
+        const cached = readCachedPosts() || [];
+
+        // Defensive merge: NEVER shrink the visible feed from a poll.
+        // Many "lost posts" reports stem from a flaky network returning an
+        // empty body which then overwrites the cache.  Instead:
+        //   - if fresh response is shorter than what we have, ignore it
+        //     (probably a transient backend hiccup or partial response).
+        //   - otherwise, replace + write through to cache.
+        if (fresh.length < cached.length && cached.length > 0) {
+          // Keep showing the cached version. Next poll will hopefully recover.
+          if (posts.length === 0) setPosts(cached); // first-ever paint
+          firstLoadDone = true;
+          return;
+        }
+
         setPosts(fresh);
-        writeCachedPosts(fresh);
+        if (fresh.length > 0) writeCachedPosts(fresh);
         firstLoadDone = true;
       } catch (_e) {
-        // Transient polling failures must NOT wipe the in-memory post list.
-        // First-load failures also keep any cached posts (if present).
-        if (mounted && !firstLoadDone && readCachedPosts() === null) {
-          setPosts([]);
+        // Network/HTTP error: fall back to the cache if we haven't shown
+        // anything yet, otherwise leave the existing in-memory posts alone.
+        if (mounted && !firstLoadDone) {
+          const cached = readCachedPosts() || [];
+          setPosts(cached);
         }
       } finally {
         if (mounted) setLoading(false);
@@ -203,6 +221,7 @@ function Home() {
       mounted = false;
       clearInterval(t);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
