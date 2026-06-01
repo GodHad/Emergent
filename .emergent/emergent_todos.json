@@ -1,38 +1,26 @@
 [
   {
-    "content": "Phase 1: Get integration playbook for Emergent LLM + Whisper",
+    "content": "Install pywebpush and generate VAPID keys, save to backend/.env",
     "status": "completed"
   },
   {
-    "content": "Phase 1: Create test_core.py with translation + Whisper word-timestamps tests",
+    "content": "Update server.py with push subscription endpoints + new-post push trigger",
     "status": "completed"
   },
   {
-    "content": "Phase 1: Run tests and fix until all pass",
+    "content": "Create service worker (sw.js) for handling push + badge updates",
     "status": "completed"
   },
   {
-    "content": "Phase 2: Get design guidelines from design_agent",
+    "content": "Create push notifications helper lib (frontend)",
     "status": "completed"
   },
   {
-    "content": "Phase 2: Build backend (models, endpoints for posts, translate, transcribe, dictate)",
+    "content": "Add notification permission UI button + name prompt + clear badge on app open",
     "status": "completed"
   },
   {
-    "content": "Phase 2: Build frontend (chat-bubble UI, posting bar, audio player, effects)",
-    "status": "completed"
-  },
-  {
-    "content": "Phase 2: All user stories covered in Development",
-    "status": "completed"
-  },
-  {
-    "content": "Phase 2: End to End Testing using Testing Agent (23/23 passed)",
-    "status": "completed"
-  },
-  {
-    "content": "Phase 3: Design polish and final regression testing (optional)",
-    "status": "pending"
+    "content": "Test backend endpoints via curl + verify SW registration in browser",
+    "status": "in_progress"
   }
 ]

@@ -31,6 +31,39 @@
   text-align: center;
 }
 
+/* "Enable notifications" pill — shown only inside the installed PWA when
+   the user hasn't yet granted notification permission. */
+.notif-btn {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: -4px auto 12px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-size: 11pt;
+  font-weight: 400;
+  color: #000;
+  background: rgba(255, 255, 255, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  cursor: pointer;
+  transition: transform 180ms ease, background 180ms ease;
+  user-select: none;
+}
+.notif-btn:hover { background: rgba(255, 255, 255, 0.6); }
+.notif-btn:active { transform: scale(0.97); }
+.notif-btn:focus-visible {
+  outline: 2px solid rgba(0, 0, 0, 0.4);
+  outline-offset: 2px;
+}
+.notif-btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
 .chat-feed {
   list-style: none;
   padding: 0;

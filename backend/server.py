@@ -18,17 +18,19 @@ from __future__ import annotations
 import asyncio
 import base64
 import io
+import json
 import logging
 import os
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from dotenv import load_dotenv
-from fastapi import APIRouter, FastAPI, HTTPException
+from fastapi import APIRouter, BackgroundTasks, FastAPI, HTTPException
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, ConfigDict, Field
+from pywebpush import WebPushException, webpush
 from starlette.middleware.cors import CORSMiddleware
 
 from emergentintegrations.llm.chat import LlmChat, UserMessage
@@ -43,9 +45,16 @@ load_dotenv(ROOT_DIR / ".env")
 MONGO_URL = os.environ["MONGO_URL"]
 DB_NAME = os.environ["DB_NAME"]
 EMERGENT_LLM_KEY = os.environ.get("EMERGENT_LLM_KEY") or ""
+VAPID_PUBLIC_KEY = os.environ.get("VAPID_PUBLIC_KEY", "").strip()
+VAPID_PRIVATE_KEY_PEM = os.environ.get("VAPID_PRIVATE_KEY_PEM", "").strip()
+VAPID_CONTACT_EMAIL = (
+    os.environ.get("VAPID_CONTACT_EMAIL") or "mailto:hi@danya-rachel.app"
+)
 
 if not EMERGENT_LLM_KEY:
     logging.warning("EMERGENT_LLM_KEY missing — translation/STT will fail until set.")
+if not VAPID_PUBLIC_KEY or not VAPID_PRIVATE_KEY_PEM:
+    logging.warning("VAPID keys missing — push notifications will be no-op.")
 
 # ---------------------------------------------------------------------------
 # Mongo
@@ -53,6 +62,7 @@ if not EMERGENT_LLM_KEY:
 client = AsyncIOMotorClient(MONGO_URL)
 db = client[DB_NAME]
 posts_col = db["posts"]
+push_subs_col = db["push_subscriptions"]
 
 # ---------------------------------------------------------------------------
 # Logger
@@ -150,6 +160,16 @@ class TranscribeResponse(BaseModel):
     translation: str = ""
     translated_lang: Optional[str] = None
     translation_words: List[WordTs] = []
+
+
+# --- Push notifications --------------------------------------------------
+class PushSubscribeRequest(BaseModel):
+    """Browser-generated PushSubscription JSON shipped to the server."""
+
+    model_config = ConfigDict(extra="ignore")
+    device_id: str
+    subscription: Dict[str, Any]  # endpoint + keys (p256dh, auth)
+    name: str = ""  # display name used in notification body
 
 
 # ---------------------------------------------------------------------------
@@ -349,6 +369,85 @@ def _mongo_doc_to_post(doc: dict[str, Any]) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
+# Web Push helpers
+# ---------------------------------------------------------------------------
+def _build_push_body(post: Post, sender_name: str) -> str:
+    """Build the human-readable line shown in the push notification body."""
+    name = sender_name.strip()
+    if post.text and post.text.strip():
+        preview = post.text.strip().split("\n")[0]
+        if len(preview) > 60:
+            preview = preview[:60].rstrip() + "..."
+        return f"{name}: {preview}" if name else preview
+    if post.type == "audio":
+        return f"{name} sent an audio note" if name else "new audio note 🎤"
+    if post.type == "image":
+        return f"{name} sent a photo" if name else "new photo 📷"
+    if post.type == "video":
+        return f"{name} sent a video" if name else "new video 🎬"
+    if post.type == "mixed":
+        return f"{name} sent a post" if name else "new post"
+    return "new post"
+
+
+def _send_one_push_sync(subscription: Dict[str, Any], payload: Dict[str, Any]) -> None:
+    """Synchronously send one web push; logs and swallows failures."""
+    try:
+        webpush(
+            subscription_info=subscription,
+            data=json.dumps(payload),
+            vapid_private_key=VAPID_PRIVATE_KEY_PEM,
+            vapid_claims={"sub": VAPID_CONTACT_EMAIL},
+        )
+    except WebPushException as exc:
+        # Common case: 410 Gone == subscription expired / unsubscribed.
+        logger.warning("push send failed: %s", exc)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("push send unexpected error: %s", exc)
+
+
+async def send_push_to_others(post: Post) -> None:
+    """Notify every subscribed device EXCEPT the sender of a brand-new post.
+
+    Increments unread_count for each receiver and includes the new count in
+    the payload so the service worker can call `navigator.setAppBadge(n)`.
+    """
+    if not (VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY_PEM):
+        return
+
+    # Look up the sender's display name (if they've subscribed for push).
+    sender_doc = await push_subs_col.find_one({"device_id": post.device_id})
+    sender_name = (sender_doc or {}).get("name") or ""
+
+    body_line = _build_push_body(post, sender_name)
+
+    cursor = push_subs_col.find({"device_id": {"$ne": post.device_id}})
+    receivers = await cursor.to_list(length=200)
+    if not receivers:
+        return
+
+    for rec in receivers:
+        try:
+            new_count = int(rec.get("unread_count", 0)) + 1
+        except (TypeError, ValueError):
+            new_count = 1
+        await push_subs_col.update_one(
+            {"_id": rec["_id"]},
+            {"$set": {"unread_count": new_count}},
+        )
+        payload = {
+            "title": "danya 🖤 rachel",
+            "body": body_line,
+            "tag": "danya-rachel-post",
+            "badge_count": new_count,
+            "url": "/",
+            "post_id": post.id,
+        }
+        # Run the synchronous pywebpush call off the event loop.
+        await asyncio.to_thread(_send_one_push_sync, rec["subscription"], payload)
+
+
+# ---------------------------------------------------------------------------
 # FastAPI app
 # ---------------------------------------------------------------------------
 app = FastAPI(title="dayna ❤ rachel")
@@ -369,7 +468,7 @@ async def list_posts() -> list[Post]:
 
 
 @api.post("/posts", response_model=Post)
-async def create_post(body: PostCreate) -> Post:
+async def create_post(body: PostCreate, background: BackgroundTasks) -> Post:
     if not body.text and not body.media and not body.audio:
         raise HTTPException(status_code=400, detail="Empty post.")
 
@@ -406,6 +505,10 @@ async def create_post(body: PostCreate) -> Post:
         audio=body.audio,
     )
     await posts_col.insert_one(_post_to_mongo_doc(post))
+
+    # Fire-and-forget push notification to every OTHER subscribed device.
+    background.add_task(send_push_to_others, post)
+
     return post
 
 
@@ -470,6 +573,63 @@ async def api_dictate(body: DictateRequest) -> dict[str, Any]:
         logger.exception("dictation failed: %s", exc)
         raise HTTPException(status_code=502, detail=f"Dictation failed: {exc}") from exc
     return {"text": result["text"], "language": result["language"]}
+
+
+# ---------------------------------------------------------------------------
+# Push notifications API
+# ---------------------------------------------------------------------------
+@api.get("/push/vapid-public-key")
+async def get_vapid_public_key() -> dict[str, str]:
+    """Frontend needs this to call PushManager.subscribe()."""
+    return {"key": VAPID_PUBLIC_KEY}
+
+
+@api.post("/push/subscribe")
+async def subscribe_push(body: PushSubscribeRequest) -> dict[str, Any]:
+    """Store / update a device's PushSubscription + display name."""
+    now_iso = datetime.now(timezone.utc).isoformat()
+    await push_subs_col.update_one(
+        {"device_id": body.device_id},
+        {
+            "$set": {
+                "device_id": body.device_id,
+                "subscription": body.subscription,
+                "name": body.name.strip()[:40],
+                "updated_at": now_iso,
+            },
+            "$setOnInsert": {
+                "unread_count": 0,
+                "created_at": now_iso,
+            },
+        },
+        upsert=True,
+    )
+    return {"ok": True}
+
+
+@api.post("/push/unsubscribe/{device_id}")
+async def unsubscribe_push(device_id: str) -> dict[str, Any]:
+    """Remove a device's subscription."""
+    result = await push_subs_col.delete_one({"device_id": device_id})
+    return {"ok": True, "removed": int(result.deleted_count)}
+
+
+@api.post("/push/clear-badge/{device_id}")
+async def clear_badge(device_id: str) -> dict[str, Any]:
+    """Reset unread_count to 0 for a device (call when app is opened)."""
+    await push_subs_col.update_one(
+        {"device_id": device_id},
+        {"$set": {"unread_count": 0}},
+    )
+    return {"ok": True}
+
+
+@api.get("/push/unread/{device_id}")
+async def get_unread(device_id: str) -> dict[str, int]:
+    """Get the current unread count for a device."""
+    doc = await push_subs_col.find_one({"device_id": device_id})
+    count = int((doc or {}).get("unread_count", 0))
+    return {"unread": count}
 
 
 # ---------------------------------------------------------------------------

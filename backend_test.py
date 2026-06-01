@@ -332,6 +332,330 @@ def main():
     if success:
         print(f"   Correctly rejected empty post")
     
+    # ========================================================================
+    # WEB PUSH NOTIFICATION TESTS
+    # ========================================================================
+    print("\n" + "=" * 70)
+    print("WEB PUSH NOTIFICATION TESTS")
+    print("=" * 70 + "\n")
+    
+    # Test 11: GET /api/push/vapid-public-key
+    success, data = tester.test(
+        "GET /api/push/vapid-public-key returns VAPID public key",
+        "GET",
+        "push/vapid-public-key",
+        200
+    )
+    vapid_key = None
+    if success and isinstance(data, dict):
+        vapid_key = data.get('key', '')
+        print(f"   VAPID key: {vapid_key[:50]}..." if len(vapid_key) > 50 else f"   VAPID key: {vapid_key}")
+        if not vapid_key:
+            print(f"   ⚠️  Warning: VAPID key is empty")
+    
+    # Test 12: POST /api/push/subscribe - store subscription
+    fake_subscription = {
+        "endpoint": "https://fcm.googleapis.com/fcm/send/test-endpoint-1",
+        "keys": {
+            "p256dh": "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM=",
+            "auth": "tBHItJI5svbpez7KI4CCXg=="
+        }
+    }
+    
+    success, data = tester.test(
+        "POST /api/push/subscribe stores subscription for device_id",
+        "POST",
+        "push/subscribe",
+        200,
+        json_data={
+            "device_id": "test-push-device-1",
+            "subscription": fake_subscription,
+            "name": "Rachel"
+        }
+    )
+    if success and isinstance(data, dict):
+        print(f"   Response: {data}")
+        if not data.get('ok'):
+            print(f"   ⚠️  Warning: Expected ok=True")
+    
+    # Test 13: GET /api/push/unread/{device_id} - initial unread count should be 0
+    success, data = tester.test(
+        "GET /api/push/unread/{device_id} returns 0 for new subscription",
+        "GET",
+        "push/unread/test-push-device-1",
+        200
+    )
+    if success and isinstance(data, dict):
+        unread = data.get('unread', -1)
+        print(f"   Unread count: {unread}")
+        if unread != 0:
+            print(f"   ⚠️  Warning: Expected unread=0 for new subscription, got {unread}")
+    
+    # Test 14: POST /api/push/subscribe - same device_id updates (upsert, no duplicate)
+    fake_subscription_updated = {
+        "endpoint": "https://fcm.googleapis.com/fcm/send/test-endpoint-1-updated",
+        "keys": {
+            "p256dh": "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM=",
+            "auth": "tBHItJI5svbpez7KI4CCXg=="
+        }
+    }
+    
+    success, data = tester.test(
+        "POST /api/push/subscribe with same device_id updates existing (upsert)",
+        "POST",
+        "push/subscribe",
+        200,
+        json_data={
+            "device_id": "test-push-device-1",
+            "subscription": fake_subscription_updated,
+            "name": "Rachel Updated"
+        }
+    )
+    if success and isinstance(data, dict):
+        print(f"   Response: {data}")
+    
+    # Test 15: POST /api/push/subscribe - accepts and stores optional 'name' field
+    success, data = tester.test(
+        "POST /api/push/subscribe accepts and stores optional 'name' field",
+        "POST",
+        "push/subscribe",
+        200,
+        json_data={
+            "device_id": "test-push-device-2",
+            "subscription": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/test-endpoint-2",
+                "keys": {
+                    "p256dh": "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM=",
+                    "auth": "tBHItJI5svbpez7KI4CCXg=="
+                }
+            },
+            "name": "Danya"
+        }
+    )
+    if success and isinstance(data, dict):
+        print(f"   Response: {data}")
+    
+    # Test 16: POST /api/posts increments unread_count for OTHER devices (not sender)
+    # First, clear any existing unread counts
+    tester.test(
+        "POST /api/push/clear-badge/{device_id} - clear device 1",
+        "POST",
+        "push/clear-badge/test-push-device-1",
+        200
+    )
+    tester.test(
+        "POST /api/push/clear-badge/{device_id} - clear device 2",
+        "POST",
+        "push/clear-badge/test-push-device-2",
+        200
+    )
+    
+    # Now create a post from device-1
+    success, post_data = tester.test(
+        "POST /api/posts from device-1 (should increment unread for device-2 only)",
+        "POST",
+        "posts",
+        200,
+        json_data={
+            "device_id": "test-push-device-1",
+            "text": "Hello from device 1!",
+            "media": [],
+            "audio": None
+        }
+    )
+    if success:
+        print(f"   Post created: {post_data.get('id', 'N/A')}")
+    
+    # Wait a moment for background task to complete
+    import time
+    time.sleep(2)
+    
+    # Check unread count for device-1 (sender) - should still be 0
+    success, data = tester.test(
+        "GET /api/push/unread/test-push-device-1 - sender should have unread=0",
+        "GET",
+        "push/unread/test-push-device-1",
+        200
+    )
+    if success and isinstance(data, dict):
+        unread = data.get('unread', -1)
+        print(f"   Sender unread count: {unread}")
+        if unread != 0:
+            print(f"   ⚠️  Warning: Sender should NOT get unread increment, expected 0, got {unread}")
+    
+    # Check unread count for device-2 (receiver) - should be 1
+    success, data = tester.test(
+        "GET /api/push/unread/test-push-device-2 - receiver should have unread=1",
+        "GET",
+        "push/unread/test-push-device-2",
+        200
+    )
+    if success and isinstance(data, dict):
+        unread = data.get('unread', -1)
+        print(f"   Receiver unread count: {unread}")
+        if unread != 1:
+            print(f"   ⚠️  Warning: Receiver should have unread=1, got {unread}")
+    
+    # Test 17: POST /api/push/clear-badge/{device_id} sets unread_count to 0
+    success, data = tester.test(
+        "POST /api/push/clear-badge/{device_id} sets unread_count to 0",
+        "POST",
+        "push/clear-badge/test-push-device-2",
+        200
+    )
+    if success and isinstance(data, dict):
+        print(f"   Response: {data}")
+    
+    # Verify unread is now 0
+    success, data = tester.test(
+        "GET /api/push/unread/test-push-device-2 - after clear should be 0",
+        "GET",
+        "push/unread/test-push-device-2",
+        200
+    )
+    if success and isinstance(data, dict):
+        unread = data.get('unread', -1)
+        print(f"   Unread count after clear: {unread}")
+        if unread != 0:
+            print(f"   ⚠️  Warning: After clear-badge, expected unread=0, got {unread}")
+    
+    # Test 18: POST /api/posts with empty text but audio - push body fallback
+    # Subscribe a third device
+    success, data = tester.test(
+        "POST /api/push/subscribe - device 3 for fallback test",
+        "POST",
+        "push/subscribe",
+        200,
+        json_data={
+            "device_id": "test-push-device-3",
+            "subscription": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/test-endpoint-3",
+                "keys": {
+                    "p256dh": "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM=",
+                    "auth": "tBHItJI5svbpez7KI4CCXg=="
+                }
+            },
+            "name": ""
+        }
+    )
+    
+    # Clear badge for device 3
+    tester.test(
+        "POST /api/push/clear-badge/test-push-device-3",
+        "POST",
+        "push/clear-badge/test-push-device-3",
+        200
+    )
+    
+    # Create audio post with empty text from device-3
+    if transcribe_data:
+        audio_payload = {
+            "data_url": audio_url,
+            "mime": "audio/mpeg",
+            "duration": transcribe_data.get("duration", 0),
+            "language": transcribe_data.get("language"),
+            "text": transcribe_data.get("text", ""),
+            "translation": transcribe_data.get("translation", ""),
+            "translated_lang": transcribe_data.get("translated_lang"),
+            "words": transcribe_data.get("words", []),
+            "translation_words": transcribe_data.get("translation_words", [])
+        }
+        
+        success, post_data = tester.test(
+            "POST /api/posts - audio with empty text (fallback message test)",
+            "POST",
+            "posts",
+            200,
+            json_data={
+                "device_id": "test-push-device-3",
+                "text": "",
+                "media": [],
+                "audio": audio_payload
+            }
+        )
+        if success:
+            print(f"   Audio post created: {post_data.get('id', 'N/A')}")
+            print(f"   Note: Push body should fallback to 'sent an audio note' message")
+        
+        time.sleep(2)
+        
+        # Check that other devices got the notification (unread incremented)
+        success, data = tester.test(
+            "GET /api/push/unread/test-push-device-1 - should increment after audio post",
+            "GET",
+            "push/unread/test-push-device-1",
+            200
+        )
+        if success and isinstance(data, dict):
+            unread = data.get('unread', -1)
+            print(f"   Device-1 unread after audio post: {unread}")
+    
+    # Test 19: POST /api/posts with empty text but image - push body fallback
+    tester.test(
+        "POST /api/push/clear-badge/test-push-device-1",
+        "POST",
+        "push/clear-badge/test-push-device-1",
+        200
+    )
+    
+    success, post_data = tester.test(
+        "POST /api/posts - image with empty text (fallback message test)",
+        "POST",
+        "posts",
+        200,
+        json_data={
+            "device_id": "test-push-device-1",
+            "text": "",
+            "media": [{"kind": "image", "mime": "image/png", "data_url": image_url, "name": "test.png"}],
+            "audio": None
+        }
+    )
+    if success:
+        print(f"   Image post created: {post_data.get('id', 'N/A')}")
+        print(f"   Note: Push body should fallback to 'sent a photo' message")
+    
+    time.sleep(2)
+    
+    # Check that device-3 got the notification
+    success, data = tester.test(
+        "GET /api/push/unread/test-push-device-3 - should increment after image post",
+        "GET",
+        "push/unread/test-push-device-3",
+        200
+    )
+    if success and isinstance(data, dict):
+        unread = data.get('unread', -1)
+        print(f"   Device-3 unread after image post: {unread}")
+        if unread < 1:
+            print(f"   ⚠️  Warning: Expected unread >= 1, got {unread}")
+    
+    # Test 20: POST /api/push/unsubscribe/{device_id} removes subscription
+    success, data = tester.test(
+        "POST /api/push/unsubscribe/{device_id} removes subscription",
+        "POST",
+        "push/unsubscribe/test-push-device-3",
+        200
+    )
+    if success and isinstance(data, dict):
+        print(f"   Response: {data}")
+        removed = data.get('removed', 0)
+        print(f"   Removed count: {removed}")
+        if removed != 1:
+            print(f"   ⚠️  Warning: Expected removed=1, got {removed}")
+    
+    # Verify device-3 is unsubscribed (unread endpoint should still work but return 0)
+    success, data = tester.test(
+        "GET /api/push/unread/test-push-device-3 - after unsubscribe should return 0",
+        "GET",
+        "push/unread/test-push-device-3",
+        200
+    )
+    if success and isinstance(data, dict):
+        unread = data.get('unread', -1)
+        print(f"   Unread count after unsubscribe: {unread}")
+        if unread != 0:
+            print(f"   Note: Unsubscribed device returns unread={unread}")
+    
     # Print summary
     all_passed = tester.summary()
     

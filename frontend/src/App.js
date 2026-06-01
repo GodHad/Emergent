@@ -8,9 +8,11 @@ import { SplashScreen } from '@/components/SplashScreen';
 import { ChatBubble } from '@/components/ChatBubble';
 import { Composer } from '@/components/Composer';
 import { DateSeparator } from '@/components/DateSeparator';
+import { NotificationButton } from '@/components/NotificationButton';
 import { http } from '@/lib/api';
 import { getDeviceId } from '@/lib/deviceId';
 import { whichDateChanged } from '@/lib/formatTimes';
+import { clearBadge, registerServiceWorker } from '@/lib/pushNotifications';
 import { CHAT } from '@/constants/testIds';
 
 function useDeviceId() {
@@ -99,6 +101,26 @@ function Home() {
     };
   }, []);
 
+  // Register the service worker on mount and clear any pending badge.
+  // The SW handles incoming push notifications and OS badge updates.
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    registerServiceWorker().catch(() => {});
+
+    // Whenever the app becomes visible (open from background or tab switch),
+    // clear the unread badge for this device.
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        clearBadge(deviceId).catch(() => {});
+      }
+    };
+    onVisible(); // also clear on first mount
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [deviceId]);
+
   useEffect(() => {
     let mounted = true;
     async function load() {
@@ -166,6 +188,7 @@ function Home() {
         <h1 className="app-title" data-testid={CHAT.title}>
           danya 🖤 rachel
         </h1>
+        <NotificationButton deviceId={deviceId} />
         <ul className="chat-feed" data-testid={CHAT.feed}>
           {loading && posts.length === 0 && (
             <li className="empty-state" data-testid={CHAT.emptyState}>
