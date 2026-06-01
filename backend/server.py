@@ -514,16 +514,13 @@ async def create_post(body: PostCreate, background: BackgroundTasks) -> Post:
         raise HTTPException(status_code=400, detail="Empty post.")
 
     original_lang = detect_lang(body.text) if body.text.strip() else None
-    translation = ""
-    translated_lang = None
-    if body.text.strip():
-        try:
-            translation = await llm_translate(body.text)
-            translated_lang = other_lang(original_lang or "en")
-        except Exception as exc:  # noqa: BLE001
-            logger.exception("translate failed: %s", exc)
-            translation = ""
-            translated_lang = None
+    # Translation is intentionally NOT awaited here — the LLM call can take
+    # 5–30 s under load and frequently caused the front-end to show
+    # "Could not send post" when an ingress/proxy timeout was hit before
+    # the response made it back. We persist the post immediately with an
+    # empty translation, then fill it in via a background task. The feed
+    # poll (every 8 s) will pick up the translation a moment later.
+    translated_lang = other_lang(original_lang) if original_lang else None
 
     # Determine post type
     if body.audio:
@@ -539,7 +536,7 @@ async def create_post(body: PostCreate, background: BackgroundTasks) -> Post:
         device_id=body.device_id,
         type=post_type,
         text=body.text,
-        translation=translation,
+        translation="",  # filled in by translate_post_background
         original_lang=original_lang,
         translated_lang=translated_lang,
         media=body.media,
@@ -547,10 +544,38 @@ async def create_post(body: PostCreate, background: BackgroundTasks) -> Post:
     )
     await posts_col.insert_one(_post_to_mongo_doc(post))
 
+    # Fire-and-forget translation (only for text-bearing posts; audio posts
+    # already carry their own translation from /api/transcribe).
+    if body.text.strip():
+        background.add_task(translate_post_background, post.id, body.text)
+
     # Fire-and-forget push notification to every OTHER subscribed device.
     background.add_task(send_push_to_others, post)
 
     return post
+
+
+async def translate_post_background(post_id: str, text: str) -> None:
+    """Translate a post asynchronously and write the result back to Mongo.
+
+    Called as a FastAPI BackgroundTask after the post has already been
+    returned to the client. Any error here is logged but never propagated
+    — the post stays in the feed without a translation.
+    """
+    try:
+        translation = await llm_translate(text)
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("background translate failed for %s: %s", post_id, exc)
+        return
+    if not translation:
+        return
+    try:
+        await posts_col.update_one(
+            {"id": post_id},
+            {"$set": {"translation": translation}},
+        )
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("background translate db update failed for %s: %s", post_id, exc)
 
 
 @api.post("/translate", response_model=TranslateResponse)

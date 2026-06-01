@@ -1,22 +1,18 @@
 [
   {
-    "content": "Fix VAPID key loading in server.py to use Vapid01.from_raw() so pywebpush accepts it",
+    "content": "Refactor /api/posts to insert immediately and translate in background — never block on LLM",
     "status": "completed"
   },
   {
-    "content": "Verify push send no longer throws 'Invalid EC key' / ASN.1 error",
+    "content": "Add /api/posts/{id} GET so frontend can poll for translation if needed",
     "status": "completed"
   },
   {
-    "content": "Restart backend and run a smoke test creating a post that triggers push delivery",
+    "content": "Verify on preview: post lands in <500ms, translation populates within next poll cycle",
     "status": "completed"
   },
   {
-    "content": "Confirm no regressions to existing /api/posts, /api/translate, /api/transcribe",
-    "status": "completed"
-  },
-  {
-    "content": "Bonus: auto-prune dead (404/410) push subscriptions to keep DB clean",
-    "status": "completed"
+    "content": "Ask user to redeploy to push fix to production",
+    "status": "in_progress"
   }
 ]
