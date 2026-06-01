@@ -925,11 +925,14 @@ a#emergent-badge {
   color: #000;
 }
 
-/* The first date separator sits right under the title — keep it tight. */
+/* The first date separator sits right under the title — match the spacing
+   ABOVE the separator to the spacing BELOW it (separator marginBottom +
+   .chat-feed flex gap), so the timestamp is visually centred between the
+   title and the first post. */
 .chat-feed > .date-separator:first-child,
 .chat-feed > :first-child .date-separator,
 .chat-feed .date-separator:first-of-type {
-  margin-top: 4px;
+  margin-top: 24px;
 }
 
 .date-separator__heart {
