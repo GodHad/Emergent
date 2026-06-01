@@ -743,6 +743,26 @@ a#emergent-badge {
     -webkit-backdrop-filter: blur(18px) saturate(160%);
     z-index: 20;
   }
+
+  /* In the installed PWA, chat bubbles and the composer input both shrink
+     by 3pt — matches what the user wants reading at phone-arm distance. */
+  .bubble {
+    font-size: 18pt;
+  }
+  .composer__input {
+    font-size: 18pt;
+  }
+}
+
+/* Narrow-phone PWA — reduce one more notch (these stack on top of the
+   standalone block above and the existing 640-down rules below). */
+@media (display-mode: standalone) and (max-width: 640px) {
+  .bubble {
+    font-size: 15pt;
+  }
+  .composer__input {
+    font-size: 14pt;
+  }
 }
 
 /* ---------------------------------------------------------------------------
