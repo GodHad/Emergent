@@ -8,12 +8,38 @@ import { SplashScreen } from '@/components/SplashScreen';
 import { ChatBubble } from '@/components/ChatBubble';
 import { Composer } from '@/components/Composer';
 import { DateSeparator } from '@/components/DateSeparator';
-import { NotificationButton } from '@/components/NotificationButton';
 import { http } from '@/lib/api';
 import { getDeviceId } from '@/lib/deviceId';
 import { whichDateChanged } from '@/lib/formatTimes';
-import { clearBadge, registerServiceWorker } from '@/lib/pushNotifications';
+import {
+  clearBadge,
+  registerServiceWorker,
+  isPushSupported,
+  isStandalonePWA,
+  subscribeForPush,
+} from '@/lib/pushNotifications';
 import { CHAT } from '@/constants/testIds';
+
+const POSTS_CACHE_KEY = 'danya-rachel-posts-cache-v1';
+
+function readCachedPosts() {
+  try {
+    const raw = localStorage.getItem(POSTS_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : null;
+  } catch (_e) {
+    return null;
+  }
+}
+
+function writeCachedPosts(posts) {
+  try {
+    localStorage.setItem(POSTS_CACHE_KEY, JSON.stringify(posts));
+  } catch (_e) {
+    /* quota or disabled storage — ignore */
+  }
+}
 
 function useDeviceId() {
   const [id] = useState(() => getDeviceId());
@@ -37,8 +63,10 @@ function computeGlowingIds(posts) {
 }
 
 function Home() {
-  const [posts, setPosts] = useState([]);
-  const [loading, setLoading] = useState(true);
+  // Lazy-init from localStorage so the feed shows INSTANTLY on every launch,
+  // long before the first network fetch resolves.
+  const [posts, setPosts] = useState(() => readCachedPosts() || []);
+  const [loading, setLoading] = useState(() => readCachedPosts() === null);
   const deviceId = useDeviceId();
   const feedEndRef = useRef(null);
   const scrolledByUserRef = useRef(false);
@@ -103,6 +131,8 @@ function Home() {
 
   // Register the service worker on mount and clear any pending badge.
   // The SW handles incoming push notifications and OS badge updates.
+  // Also auto-requests notification permission on the user's first gesture
+  // (iOS only allows permission prompts during a real user-initiated event).
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
     registerServiceWorker().catch(() => {});
@@ -114,22 +144,54 @@ function Home() {
         clearBadge(deviceId).catch(() => {});
       }
     };
-    onVisible(); // also clear on first mount
+    onVisible();
     document.addEventListener('visibilitychange', onVisible);
+
+    // Auto-enable push notifications on the user's first tap anywhere —
+    // no button, no prompt, no extra dialog. iOS will show its native
+    // "Allow notifications?" sheet exactly once; user just taps Allow.
+    let firstGestureHandler = null;
+    if (
+      isPushSupported() &&
+      isStandalonePWA() &&
+      typeof Notification !== 'undefined' &&
+      Notification.permission === 'default'
+    ) {
+      firstGestureHandler = () => {
+        document.removeEventListener('touchstart', firstGestureHandler);
+        document.removeEventListener('click', firstGestureHandler);
+        subscribeForPush(deviceId).catch(() => {});
+      };
+      document.addEventListener('touchstart', firstGestureHandler, { passive: true, once: true });
+      document.addEventListener('click', firstGestureHandler, { once: true });
+    }
+
     return () => {
       document.removeEventListener('visibilitychange', onVisible);
+      if (firstGestureHandler) {
+        document.removeEventListener('touchstart', firstGestureHandler);
+        document.removeEventListener('click', firstGestureHandler);
+      }
     };
   }, [deviceId]);
 
   useEffect(() => {
     let mounted = true;
+    let firstLoadDone = false;
     async function load() {
       try {
         const resp = await http.get('/posts');
         if (!mounted) return;
-        setPosts(resp.data || []);
+        const fresh = resp.data || [];
+        setPosts(fresh);
+        writeCachedPosts(fresh);
+        firstLoadDone = true;
       } catch (_e) {
-        if (mounted) setPosts([]);
+        // Transient polling failures must NOT wipe the in-memory post list.
+        // First-load failures also keep any cached posts (if present).
+        if (mounted && !firstLoadDone && readCachedPosts() === null) {
+          setPosts([]);
+        }
       } finally {
         if (mounted) setLoading(false);
       }
@@ -173,7 +235,9 @@ function Home() {
     setPosts((prev) => {
       // dedupe by id
       if (prev.some((p) => p.id === newPost.id)) return prev;
-      return [...prev, newPost];
+      const next = [...prev, newPost];
+      writeCachedPosts(next);
+      return next;
     });
     scrolledByUserRef.current = false;
   };
@@ -188,7 +252,6 @@ function Home() {
         <h1 className="app-title" data-testid={CHAT.title}>
           danya 🖤 rachel
         </h1>
-        <NotificationButton deviceId={deviceId} />
         <ul className="chat-feed" data-testid={CHAT.feed}>
           {loading && posts.length === 0 && (
             <li className="empty-state" data-testid={CHAT.emptyState}>
