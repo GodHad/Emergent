@@ -1,14 +1,16 @@
 import React from 'react';
 
-// Dynamic 3-color background — pink / purple / blue. Each color lives in
-// a large, heavily-blurred radial blob that drifts slowly and independently.
-// Because the blobs are bigger than the viewport and overlap heavily, the
-// motion reads as a single living gradient rather than as 3 separate shapes.
+// Static pastel neon gradient — pink / purple / blue.
+//
+// The previous version layered 3 huge slowly-drifting blurred blobs on top
+// of this base layer to create a "breathing" gradient. The user preferred
+// the calmer, fully-static look that the title bar uses (the same colours
+// without the motion), so we now render only the static floor — the
+// title-bar `::before` and this floor share the exact same gradient stack,
+// which guarantees the title strip blends seamlessly with the rest of the
+// page background regardless of scroll position.
 export const BackgroundGradient = () => (
   <div className="bg-stage" aria-hidden="true" data-testid="background-gradient">
     <div className="bg-stage__floor" />
-    <div className="bg-stage__blob bg-stage__blob--pink" />
-    <div className="bg-stage__blob bg-stage__blob--purple" />
-    <div className="bg-stage__blob bg-stage__blob--blue" />
   </div>
 );

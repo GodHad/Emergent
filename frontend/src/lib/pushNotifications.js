@@ -64,25 +64,58 @@ export async function getVapidPublicKey() {
 /**
  * Subscribe this device for push notifications. Returns true on success.
  *
+ * Throws a descriptive Error if anything fails, so the caller can surface
+ * a specific toast (e.g. "service worker failed", "subscribe blocked").
+ *
  * @param {string} deviceId  - persistent client device ID (from lib/deviceId)
  */
 export async function subscribeForPush(deviceId) {
-  if (!isPushSupported()) return false;
+  if (!isPushSupported()) {
+    throw new Error('push not supported on this device');
+  }
 
-  // 1) Ask the user.
+  // 1) Ask the user. iOS shows its native sheet here on first call.
   const perm = await Notification.requestPermission();
-  if (perm !== 'granted') return false;
+  if (perm !== 'granted') {
+    // Permission either denied or dismissed. Caller decides how to surface.
+    return false;
+  }
 
   // 2) Register / get the service worker.
   const reg = await registerServiceWorker();
-  if (!reg) return false;
+  if (!reg) {
+    throw new Error('service worker registration failed');
+  }
 
   // Wait for SW to be active.
   await navigator.serviceWorker.ready;
 
   // 3) Subscribe with VAPID.
   const vapidPublicKey = await getVapidPublicKey();
+  if (!vapidPublicKey) {
+    throw new Error('vapid key not available');
+  }
+
   let subscription = await reg.pushManager.getSubscription();
+  if (subscription) {
+    // Defensive: if we already had a subscription tied to a stale or
+    // different VAPID public key (e.g. left over from an earlier broken
+    // backend), unsubscribe + resubscribe so the backend always has a
+    // subscription that matches the keypair it currently holds.
+    try {
+      const existingKey = subscription.options?.applicationServerKey;
+      const wantKey = urlBase64ToUint8Array(vapidPublicKey);
+      const stale =
+        !existingKey ||
+        new Uint8Array(existingKey).toString() !== wantKey.toString();
+      if (stale) {
+        await subscription.unsubscribe();
+        subscription = null;
+      }
+    } catch (_e) {
+      // If comparison fails, fall through and reuse what we have.
+    }
+  }
   if (!subscription) {
     subscription = await reg.pushManager.subscribe({
       userVisibleOnly: true,
@@ -91,7 +124,7 @@ export async function subscribeForPush(deviceId) {
   }
 
   // 4) Send subscription up to the backend so it can target this device.
-  await fetch(`${BACKEND_URL}/api/push/subscribe`, {
+  const resp = await fetch(`${BACKEND_URL}/api/push/subscribe`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -100,6 +133,9 @@ export async function subscribeForPush(deviceId) {
       name: '',
     }),
   });
+  if (!resp.ok) {
+    throw new Error(`backend rejected subscription: HTTP ${resp.status}`);
+  }
 
   return true;
 }

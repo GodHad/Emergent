@@ -679,6 +679,40 @@ async def get_unread(device_id: str) -> dict[str, int]:
     return {"unread": count}
 
 
+@api.post("/push/test/{device_id}")
+async def push_test(device_id: str) -> dict[str, Any]:
+    """Fire a test push notification at a specific device immediately.
+
+    Used by the "enable notifications" button so the user gets visible
+    confirmation that the end-to-end push pipeline is wired up correctly
+    on their phone. Returns the upstream status code (None / 200 / 400 /
+    410 etc.) so the front-end can show a precise error if something
+    went wrong.
+    """
+    if not VAPID_INSTANCE:
+        return {"ok": False, "error": "vapid key not loaded on backend"}
+    doc = await push_subs_col.find_one({"device_id": device_id})
+    if not doc or not doc.get("subscription"):
+        return {"ok": False, "error": "no subscription for this device"}
+    payload = {
+        "title": "🖤",
+        "body": "notifications are working ✨",
+        "tag": "danya-rachel-test",
+        "badge_count": 0,
+        "url": "/",
+    }
+    status = await asyncio.to_thread(
+        _send_one_push_sync, doc["subscription"], payload
+    )
+    if status is None:
+        return {"ok": True, "message": "test push delivered"}
+    return {
+        "ok": False,
+        "error": f"push provider returned HTTP {status}",
+        "status": status,
+    }
+
+
 # ---------------------------------------------------------------------------
 # One-shot admin wipe (TEMPORARY — remove after first prod wipe is done)
 # Secret-token in the path makes this effectively unguessable. There is no

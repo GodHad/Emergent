@@ -1,26 +1,22 @@
 [
   {
-    "content": "Fix #1: Update notification body to 'N new message(s)' format using unread_count",
+    "content": "Composer 'moves around when scrolling' — disable spurious visualViewport.scroll listener that wobbled --kb-offset",
     "status": "completed"
   },
   {
-    "content": "Fix #2: Change composer placeholder 'how are you...' → 'how're you...'",
+    "content": "Gradient mismatch: align bg-stage and title gradients (remove blobs, normalize coords)",
     "status": "completed"
   },
   {
-    "content": "Fix #3: Make title bar opaque to bubbles while preserving gradient look",
+    "content": "Auto-scroll on open + self-send: use shared fast-scroll fn, raw window.scrollTo (not scrollIntoView), tiny delay",
     "status": "completed"
   },
   {
-    "content": "Fix #4: Auto-scroll to bottom only when THIS device sends, not when other side posts",
+    "content": "Notifications not working: stale-subscription detection + immediate end-to-end test push for diagnostic feedback",
     "status": "completed"
   },
   {
-    "content": "Fix #5: Add toast feedback on notification button so user sees what happened",
-    "status": "completed"
-  },
-  {
-    "content": "User must redeploy production to push all changes live",
+    "content": "User must redeploy",
     "status": "in_progress"
   }
 ]

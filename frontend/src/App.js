@@ -114,10 +114,27 @@ function Home() {
       setNotifBusy(false);
     }
 
-    // Give the user explicit feedback so they know what happened — the
-    // button is otherwise silent and people kept tapping it again.
     if (ok) {
-      toast.success('notifications enabled 🖤');
+      // Fire a real test push so the user gets immediate confirmation
+      // that the END-TO-END pipeline (backend → APS → service worker →
+      // banner) works on their device. If anything is broken along the
+      // way, the response payload tells us exactly which leg failed.
+      try {
+        const r = await fetch(
+          `${process.env.REACT_APP_BACKEND_URL}/api/push/test/${encodeURIComponent(deviceId)}`,
+          { method: 'POST' },
+        );
+        const data = await r.json().catch(() => ({}));
+        if (data.ok) {
+          toast.success('notifications enabled 🖤 — test sent');
+        } else {
+          toast.error(
+            `subscribed, but test push failed: ${data.error || 'unknown error'}`,
+          );
+        }
+      } catch (e) {
+        toast.error(`subscribed, but test push failed: ${e?.message || e}`);
+      }
     } else if (typeof Notification !== 'undefined' && Notification.permission === 'denied') {
       toast.error('notifications blocked — enable in iOS Settings → Notifications');
     } else if (errMessage) {
@@ -211,7 +228,12 @@ function Home() {
 
     update();
     vv.addEventListener('resize', update);
-    vv.addEventListener('scroll', update);
+    // Intentionally NOT listening to vv.scroll — on iOS PWA standalone the
+    // visualViewport reports tiny scroll fluctuations during normal page
+    // scrolling (a few px of overscroll springiness). That was causing
+    // `--kb-offset` to wobble on every scroll tick, which combined with
+    // the `transition: bottom 220ms` on .composer-wrap meant the composer
+    // visibly bounced around as the user scrolled the feed.
     // Also re-evaluate when an input gains/loses focus so we don't wait
     // for the resize event (which can lag the keyboard animation slightly).
     const onFocusEvent = () => {
@@ -227,7 +249,6 @@ function Home() {
 
     return () => {
       vv.removeEventListener('resize', update);
-      vv.removeEventListener('scroll', update);
       document.removeEventListener('focusin', onFocusEvent, true);
       document.removeEventListener('focusout', onFocusEvent, true);
       root.style.setProperty('--kb-offset', '0px');
@@ -400,76 +421,88 @@ function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Reusable "fast scroll to bottom" — 250 ms ease-out cubic on window.scrollY.
+  // Used both for the initial cinematic intro AND every time THIS device
+  // sends a new message. Returns a cleanup function the effect can call.
+  const fastScrollToBottom = (allowCancel = true) => {
+    const sc = document.scrollingElement || document.documentElement;
+    const startY = window.scrollY || sc.scrollTop || 0;
+    const targetY = Math.max(0, sc.scrollHeight - sc.clientHeight);
+    const distance = targetY - startY;
+    if (distance <= 0) return () => {};
+
+    const duration = 250;
+    const t0 = performance.now();
+    let cancelled = false;
+
+    const cancel = () => {
+      cancelled = true;
+    };
+    if (allowCancel) {
+      window.addEventListener('touchstart', cancel, { passive: true, once: true });
+      window.addEventListener('wheel', cancel, { passive: true, once: true });
+    }
+
+    const step = (now) => {
+      if (cancelled) return;
+      const elapsed = now - t0;
+      const t = Math.min(1, elapsed / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      window.scrollTo(0, startY + distance * eased);
+      if (t < 1) {
+        requestAnimationFrame(step);
+      } else if (allowCancel) {
+        window.removeEventListener('touchstart', cancel);
+        window.removeEventListener('wheel', cancel);
+      }
+    };
+    requestAnimationFrame(step);
+
+    return () => {
+      cancel();
+      if (allowCancel) {
+        window.removeEventListener('touchstart', cancel);
+        window.removeEventListener('wheel', cancel);
+      }
+    };
+  };
+
   useEffect(() => {
     // Scroll behavior on post-list changes.
     //
-    // First time the feed has any content this session: play the
-    // "cinematic scroll" — snap to the very top, pause briefly, then
-    // smoothly animate all the way to the bottom over ~1.5 s so the
-    // user sees their history whoosh by before landing on the newest
-    // post. Subsequent post additions just nudge to the bottom if the
-    // user is already near it (the original behaviour).
+    // First time the feed has any content this session: snap-to-top then
+    // play the fast cinematic scroll to the bottom so the user sees their
+    // history briefly whoosh by. After that, only auto-scroll when THIS
+    // device sends — never on the other side's incoming posts.
     if (!feedEndRef.current) return undefined;
     if (posts.length === 0) return undefined;
 
     if (!cinematicPlayedRef.current) {
       cinematicPlayedRef.current = true;
-      // Reset the "user scrolled up" flag so the cinematic scroll isn't
-      // immediately blocked by previous interactions.
       scrolledByUserRef.current = false;
-      // Snap to the very top first (instant — no smooth on this).
+      // Snap to the very top first (instant).
       window.scrollTo(0, 0);
-
-      // Allow the layout to settle after a paint frame, then start.
+      // Give layout one moment to settle, then run the fast scroll.
       const startTimer = setTimeout(() => {
-        const sc = document.scrollingElement || document.documentElement;
-        const startY = window.scrollY || sc.scrollTop || 0;
-        const targetY = Math.max(0, sc.scrollHeight - sc.clientHeight);
-        const distance = targetY - startY;
-        if (distance <= 0) return;
-
-        const duration = 250; // ms — fastest "snap with a whoosh" feel.
-        const t0 = performance.now();
-        let cancelled = false;
-
-        // If the user touches or scrolls themselves during the animation,
-        // bail out so we never fight their input.
-        const cancel = () => {
-          cancelled = true;
-        };
-        window.addEventListener('touchstart', cancel, { passive: true, once: true });
-        window.addEventListener('wheel', cancel, { passive: true, once: true });
-
-        const step = (now) => {
-          if (cancelled) return;
-          const elapsed = now - t0;
-          const t = Math.min(1, elapsed / duration);
-          // ease-out cubic: fast start, gentle landing — feels deliberate.
-          const eased = 1 - Math.pow(1 - t, 3);
-          window.scrollTo(0, startY + distance * eased);
-          if (t < 1) {
-            requestAnimationFrame(step);
-          } else {
-            window.removeEventListener('touchstart', cancel);
-            window.removeEventListener('wheel', cancel);
-          }
-        };
-        requestAnimationFrame(step);
+        fastScrollToBottom(true);
       }, 100);
-
       return () => clearTimeout(startTimer);
     }
 
     // New post just arrived. Two cases:
     //   • If THIS device sent it (matching device_id at the tail), always
     //     fast-scroll to the bottom so the sender sees their message land.
+    //     We disable cancel-on-touch here because the user has JUST tapped
+    //     send — that touch can race the animation start and cancel it
+    //     before the first frame.
     //   • If the OTHER device posted, do NOTHING — the user might be
     //     reading older posts and we don't want to yank them away from it.
     const newest = posts[posts.length - 1];
     if (newest && newest.device_id === deviceId) {
-      requestAnimationFrame(() => {
-        feedEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-      });
+      // Tiny delay so the new bubble has actually been laid out before we
+      // measure scrollHeight; without this the target can be stale.
+      const t = setTimeout(() => fastScrollToBottom(false), 30);
+      return () => clearTimeout(t);
     }
     return undefined;
   }, [posts.length, deviceId]);
