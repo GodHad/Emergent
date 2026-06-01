@@ -45,20 +45,34 @@
 html,
 body,
 #root {
+  /* Use the dynamic viewport so iOS Safari + PWA standalone fits perfectly
+     (the URL bar / home indicator never leaves an unfilled white strip). */
+  min-height: 100dvh;
   height: 100%;
   margin: 0;
+}
+
+html {
+  /* Solid base colour matching the gradient — prevents any white strip
+     showing through during overscroll / first-paint / safe-area regions. */
+  background: #b695ff;
 }
 
 body {
   font-family: var(--font-sans);
   color: var(--text);
+  /* Solid pastel base + the static gradient fallback. The animated
+     <BackgroundGradient /> sits on top of this with z-index: 0.  Importantly
+     we do NOT use background-attachment: fixed here — on iOS Safari that
+     can cause a white strip at the bottom in PWA standalone mode. */
   background: var(--bg-gradient);
-  background-attachment: fixed;
   background-size: cover;
   background-repeat: no-repeat;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
+  /* Prevent rubber-band overscroll revealing the body background. */
+  overscroll-behavior: none;
 }
 
 code {

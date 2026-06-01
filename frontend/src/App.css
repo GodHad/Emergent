@@ -285,11 +285,10 @@
   display: flex;
   justify-content: center;
   padding: 12px 16px max(env(safe-area-inset-bottom), 12px);
-  background: linear-gradient(
-    to top,
-    rgba(255, 255, 255, 0.45) 0%,
-    rgba(255, 255, 255, 0) 100%
-  );
+  /* No white tint here — the composer pill itself already has its own
+     translucent backdrop. Keeping this transparent prevents a "white box"
+     reading at the bottom of the screen on iOS PWA standalone mode. */
+  background: transparent;
   pointer-events: none;
 }
 
@@ -755,6 +754,11 @@ a#emergent-badge {
 .bg-stage {
   position: fixed;
   inset: 0;
+  /* Dynamic viewport height: covers the full PWA screen on iOS regardless
+     of URL bar / home indicator state, so no white strip appears. */
+  width: 100vw;
+  height: 100dvh;
+  min-height: 100vh; /* fallback for older browsers */
   z-index: 0;
   overflow: hidden;
   pointer-events: none;

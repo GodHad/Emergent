@@ -177,6 +177,21 @@
 
 - **Splash screen redesigned (COMPLETED)**: Removed the "danya & rachel" title text from the splash. Heart now positioned just above vertical middle (~47% center), credits text pinned near the very bottom (~96% bottom). Heart matches the home-screen icon's geometric silhouette. CSS layout uses flex-column with `padding-top: 38vh` to position the heart and `margin-top: auto` on credits to push them to the bottom. Respects iOS safe-area insets.
 
+- **iOS PWA "white box at bottom" fix (COMPLETED)**: User reported a white strip at the bottom on the deployed PWA that they had to scroll to dismiss. Root cause was a combination of:
+  1. `html, body, #root { height: 100% }` not handling iOS dynamic viewport correctly,
+  2. Default white body background showing through any safe-area / overscroll region,
+  3. `background-attachment: fixed` on `body` (known iOS Safari PWA bug),
+  4. `.composer-wrap` having a `linear-gradient(to top, rgba(255,255,255,0.45), …)` white tint backdrop that read as "whitish" at the bottom.
+
+  Fix applied in `index.css` + `App.css`:
+  - `html, body, #root` now use `min-height: 100dvh` instead of `height: 100%`.
+  - `html` background set to a vivid pastel purple (`#b695ff`) matching the gradient, so any safe-area region shows the right colour.
+  - Removed `background-attachment: fixed` from body.
+  - Added `overscroll-behavior: none` to body to prevent rubber-band overscroll.
+  - `.composer-wrap` background set to `transparent` (the composer pill has its own backdrop).
+  - `.bg-stage` explicitly uses `height: 100dvh` with `min-height: 100vh` fallback so the animated gradient layer covers the entire PWA viewport.
+  Visual verification at iPhone 390×844 confirms: full pink→purple→blue gradient flows seamlessly to the bottom edge, composer pill sits cleanly on top of it, no white strip anywhere.
+
 - **Radial-composed pastel-neon background (COMPLETED)**: `.bg-stage__floor` upgraded from a single linear gradient to a stack of three radial gradients (pink top-left, purple top-right, blue bottom-center) sitting on top of the existing diagonal base. Combined with the existing animated blob layer, the page now has a vivid radial-composed pastel neon background even when motion is paused.
 
 - **One-shot admin wipe endpoint (TEMPORARY — REMOVE AFTER FIRST PROD USE)**: `GET /api/admin/wipe/danya-loves-rachel-clean-slate-2026-xyz789` deletes all posts. Used to give the production database a clean slate. The secret-token path makes it effectively unguessable. Should be removed from `server.py` after the user confirms the prod wipe has happened.
