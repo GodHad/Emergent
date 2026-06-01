@@ -169,3 +169,12 @@ export function whichDateChanged(prevPost, currPost) {
   }
   return mskChanged ? 'moscow' : 'pittsburgh';
 }
+
+// Same most-recent-midnight rule applied to a SINGLE post (used for the very
+// first separator in the feed, where there is no previous post to compare).
+export function mostRecentMidnight(post) {
+  const date = new Date(post.created_at);
+  const pghMin = minutesSinceMidnight(date, 'America/New_York');
+  const mskMin = minutesSinceMidnight(date, 'Europe/Moscow');
+  return pghMin < mskMin ? 'pittsburgh' : 'moscow';
+}

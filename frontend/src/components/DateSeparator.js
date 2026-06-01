@@ -2,6 +2,7 @@ import React from 'react';
 import {
   formatSeparatorPittsburgh,
   formatSeparatorMoscow,
+  mostRecentMidnight,
 } from '@/lib/formatTimes';
 
 // Date separator. Shows three centered lines (🖤, primary location, other
@@ -16,8 +17,10 @@ export const DateSeparator = ({ post, changedAt }) => {
   // Which location is shown on the FIRST text line (line 2, after the 🖤):
   //   'moscow'       -> Moscow's midnight was more recent      -> Moscow on top
   //   'pittsburgh'   -> Pittsburgh's midnight was more recent  -> Pittsburgh on top
-  //   'first'        -> very first post in the feed            -> Moscow on top
-  const moscowFirst = changedAt !== 'pittsburgh';
+  //   'first'        -> very first post in the feed; apply the same
+  //                     most-recent-midnight rule based on the post itself.
+  const effective = changedAt === 'first' ? mostRecentMidnight(post) : changedAt;
+  const moscowFirst = effective !== 'pittsburgh';
 
   return (
     <li
