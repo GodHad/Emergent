@@ -25,6 +25,7 @@
   letter-spacing: -0.02em;
   color: #000;
   margin: 6px 0 14px;
+  text-transform: lowercase;
   font-weight: 400;
   user-select: none;
   text-align: center;
@@ -660,7 +661,9 @@ a#emergent-badge {
 }
 
 /* ---------------------------------------------------------------------------
-   Splash screen (shown for 2 s on first launch, then disappears instantly)
+   Splash screen (PWA-only; shown for 5 s on first launch, then disappears)
+   Layout: gradient heart on TOP, title beneath, credits beneath — the whole
+   thing centred together as one block.
 --------------------------------------------------------------------------- */
 .splash {
   position: fixed;
@@ -670,34 +673,39 @@ a#emergent-badge {
   color: #fff;
   font-family: var(--font-sans);
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 6vh 6vw;
+  padding: 4vh 6vw;
+}
+
+.splash__stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(14px, 3vh, 24px);
+  max-width: 100%;
+}
+
+.splash__heart {
+  width: clamp(180px, 55vw, 320px);
+  height: auto;
+  display: block;
 }
 
 .splash__title {
   font-size: clamp(28px, 7vw, 56px);
   font-weight: 400;
   letter-spacing: -0.02em;
-  margin-bottom: clamp(20px, 4vh, 36px);
   white-space: nowrap;
   color: #fff;
-}
-
-.splash__heart {
-  width: clamp(160px, 50vw, 320px);
-  height: auto;
-  margin-bottom: clamp(20px, 4vh, 36px);
-  display: block;
+  line-height: 1.1;
 }
 
 .splash__credits {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0;
   color: #fff;
   font-size: clamp(10px, 2.5vw, 14px);
   line-height: 1.55;
@@ -709,6 +717,27 @@ a#emergent-badge {
 
 .splash__gap {
   height: clamp(10px, 2.5vw, 14px);
+}
+
+/* ---------------------------------------------------------------------------
+   Emergent platform badge — when the app is launched as an installed PWA
+   (standalone mode), the badge sits centered above the title instead of the
+   top-right corner. In a normal browser it stays where it was (top-right).
+--------------------------------------------------------------------------- */
+@media (display-mode: standalone) {
+  #emergent-badge,
+  a#emergent-badge {
+    top: max(env(safe-area-inset-top), 12px) !important;
+    left: 50% !important;
+    right: auto !important;
+    bottom: auto !important;
+    transform: translateX(-50%) !important;
+  }
+
+  /* push the title down a touch so the centered badge above it doesn't crowd */
+  .app-title {
+    margin-top: 56px;
+  }
 }
 
 /* ---------------------------------------------------------------------------

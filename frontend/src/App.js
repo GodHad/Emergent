@@ -106,7 +106,7 @@ function Home() {
       <CursorTrail />
       <div className="app-page">
         <h1 className="app-title" data-testid={CHAT.title}>
-          Danya 🖤 rachel
+          danya 🖤 rachel
         </h1>
         <ul className="chat-feed" data-testid={CHAT.feed}>
           {loading && posts.length === 0 && (
