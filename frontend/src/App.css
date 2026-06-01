@@ -662,8 +662,8 @@ a#emergent-badge {
 
 /* ---------------------------------------------------------------------------
    Splash screen (PWA-only; shown for 5 s on first launch, then disappears)
-   Layout: gradient heart on TOP, title beneath, credits beneath — the whole
-   thing centred together as one block.
+   New layout: heart sits just above the vertical middle of the screen,
+   credits text sits near the very bottom. No title text.
 --------------------------------------------------------------------------- */
 .splash {
   position: fixed;
@@ -673,33 +673,21 @@ a#emergent-badge {
   color: #fff;
   font-family: var(--font-sans);
   display: flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 4vh 6vw;
-}
-
-.splash__stack {
-  display: flex;
   flex-direction: column;
   align-items: center;
-  gap: clamp(14px, 3vh, 24px);
-  max-width: 100%;
+  text-align: center;
+  /* Top padding pushes the heart down to "just above the middle" of the
+     screen. Bottom padding pins the credits near the very bottom while
+     still respecting the iOS home indicator safe area. */
+  padding:
+    calc(38vh + env(safe-area-inset-top, 0px)) 6vw
+    calc(4vh + env(safe-area-inset-bottom, 0px));
 }
 
 .splash__heart {
-  width: clamp(180px, 55vw, 320px);
+  width: clamp(140px, 42vw, 240px);
   height: auto;
   display: block;
-}
-
-.splash__title {
-  font-size: clamp(28px, 7vw, 56px);
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-  color: #fff;
-  line-height: 1.1;
 }
 
 .splash__credits {
@@ -709,6 +697,8 @@ a#emergent-badge {
   color: #fff;
   font-size: clamp(10px, 2.5vw, 14px);
   line-height: 1.55;
+  /* Push to the very bottom of the splash regardless of heart size. */
+  margin-top: auto;
 }
 
 .splash__line {
