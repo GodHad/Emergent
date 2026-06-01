@@ -9,18 +9,23 @@
   --font-sans: Verdana, Geneva, Tahoma, sans-serif;
   --text: #000000;
 
-  --bg-1: #ffa6f0;
-  --bg-2: #e3baff;
-  --bg-3: #9fecff;
-  --bg-4: #72ffdc;
-  --bg-5: #fff0a0;
+  /* Background uses the exact halo palette, but goes in the OPPOSITE
+     direction (yellow at top-left → pink at bottom-right). Adjacent stops
+     are sequential hues so midpoint blends stay vivid — never grey. */
+  --bg-1: #ffc080;   /* yellow / peach    — top-left  */
+  --bg-2: #5be6b0;   /* mint                          */
+  --bg-3: #7fbdff;   /* blue                          */
+  --bg-4: #b695ff;   /* purple                        */
+  --bg-5: #ff85c0;   /* pink             — bottom-right */
 
-  --bg-gradient:
-    radial-gradient(1200px 800px at 15% 10%, rgba(255, 166, 240, 0.95) 0%, rgba(255, 166, 240, 0.35) 45%, rgba(255, 166, 240, 0) 70%),
-    radial-gradient(1000px 700px at 85% 20%, rgba(227, 186, 255, 0.95) 0%, rgba(227, 186, 255, 0.35) 45%, rgba(227, 186, 255, 0) 70%),
-    radial-gradient(1100px 800px at 30% 85%, rgba(159, 236, 255, 0.95) 0%, rgba(159, 236, 255, 0.35) 45%, rgba(159, 236, 255, 0) 70%),
-    radial-gradient(900px 700px at 80% 80%, rgba(114, 255, 220, 0.95) 0%, rgba(114, 255, 220, 0.35) 45%, rgba(114, 255, 220, 0) 70%),
-    linear-gradient(135deg, #ffa6f0 0%, #e3baff 22%, #9fecff 48%, #72ffdc 72%, #fff0a0 100%);
+  --bg-gradient: linear-gradient(
+    135deg,
+    #ffc080 0%,
+    #5be6b0 25%,
+    #7fbdff 50%,
+    #b695ff 75%,
+    #ff85c0 100%
+  );
 
   --bubble-bg: rgba(255, 255, 255, 0.5);
   --composer-bg: rgba(255, 255, 255, 0.5);
