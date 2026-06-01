@@ -473,6 +473,25 @@ async def api_dictate(body: DictateRequest) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
+# One-shot admin wipe (TEMPORARY — remove after first prod wipe is done)
+# Secret-token in the path makes this effectively unguessable. There is no
+# authentication on this app, so we cannot use cookies/headers easily from a
+# phone browser.  Hitting this URL once from any device clears all posts.
+# ---------------------------------------------------------------------------
+_WIPE_SECRET = "danya-loves-rachel-clean-slate-2026-xyz789"
+
+
+@api.get("/admin/wipe/" + _WIPE_SECRET)
+async def admin_wipe() -> dict[str, Any]:
+    result = await posts_col.delete_many({})
+    return {
+        "ok": True,
+        "deleted": int(result.deleted_count),
+        "message": "all posts removed. clean slate ready 🖤",
+    }
+
+
+# ---------------------------------------------------------------------------
 # Wire app
 # ---------------------------------------------------------------------------
 app.include_router(api)
