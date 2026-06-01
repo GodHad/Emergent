@@ -19,8 +19,8 @@ const MAX_FILE_MB = 12;
 // 75 % of the time the placeholder is "loving you…", the other 25 % is
 // randomised between these four phrases.
 const ALT_PLACEHOLDERS = [
-  'how are you beautiful...',
-  "what's on your mind...",
+  'beautiful...',
+  'how are you...',
   'talk to me...',
   'kisses...',
 ];
