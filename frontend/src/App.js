@@ -3,6 +3,7 @@ import '@/App.css';
 import { Toaster } from '@/components/ui/sonner';
 import { SparkleRainCanvas } from '@/components/SparkleRainCanvas';
 import { CursorTrail } from '@/components/CursorTrail';
+import { AnimatedGradient } from '@/components/AnimatedGradient';
 import { ChatBubble } from '@/components/ChatBubble';
 import { Composer } from '@/components/Composer';
 import { http } from '@/lib/api';
@@ -96,6 +97,7 @@ function Home() {
 
   return (
     <div className="app-shell" data-testid={CHAT.page}>
+      <AnimatedGradient />
       <SparkleRainCanvas />
       <CursorTrail />
       <div className="app-page">
