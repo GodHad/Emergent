@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>heart shape options</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        padding: 0;
+        background: #0a0a0a;
+        font-family: -apple-system, BlinkMacSystemFont, Verdana, sans-serif;
+        color: #fff;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 24px;
+        padding: 24px;
+        max-width: 1400px;
+        margin: 0 auto;
+      }
+      .tile {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        align-items: center;
+      }
+      .icon {
+        width: 100%;
+        aspect-ratio: 1 / 1;
+        border-radius: 22.5%;
+        overflow: hidden;
+        position: relative;
+        background:
+          radial-gradient(ellipse 90% 80% at 18% 14%, #ffb1d6 0%, rgba(255, 177, 214, 0) 62%),
+          radial-gradient(ellipse 95% 85% at 84% 20%, #c9b3ff 0%, rgba(201, 179, 255, 0) 62%),
+          radial-gradient(ellipse 120% 100% at 50% 95%, #9fd1ff 0%, rgba(159, 209, 255, 0) 62%),
+          linear-gradient(135deg, #ff7fb8 0%, #b695ff 50%, #7fbdff 100%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+      }
+      .icon svg {
+        width: 58%;
+        height: auto;
+        filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.18));
+      }
+      .label {
+        font-size: 14px;
+        text-align: center;
+        opacity: 0.9;
+        line-height: 1.3;
+      }
+      .label strong { display: block; font-size: 16px; margin-bottom: 2px; }
+      h1 {
+        text-align: center;
+        font-weight: 400;
+        font-size: 22px;
+        margin: 24px 0 0;
+        opacity: 0.85;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>heart shape options — pick your favorite</h1>
+    <div class="grid">
+
+      <!-- Option 1: Current Apple iOS plump heart -->
+      <div class="tile">
+        <div class="icon">
+          <svg viewBox="0 0 100 90" xmlns="http://www.w3.org/2000/svg">
+            <path fill="#000"
+              d="M50 86
+                 C 24 78, 4 56, 4 32
+                 C 4 16, 15 4, 28 4
+                 C 38 4, 46 10, 50 20
+                 C 54 10, 62 4, 72 4
+                 C 85 4, 96 16, 96 32
+                 C 96 56, 76 78, 50 86 Z"/>
+          </svg>
+        </div>
+        <div class="label"><strong>1. apple ios (current)</strong>plump, rounded, soft point</div>
+      </div>
+
+      <!-- Option 2: Classic balloon heart — extra-rounded almost circular lobes -->
+      <div class="tile">
+        <div class="icon">
+          <svg viewBox="0 0 100 90" xmlns="http://www.w3.org/2000/svg">
+            <path fill="#000"
+              d="M50 84
+                 C 18 76, 2 54, 2 28
+                 C 2 12, 14 0, 28 0
+                 C 40 0, 48 8, 50 18
+                 C 52 8, 60 0, 72 0
+                 C 86 0, 98 12, 98 28
+                 C 98 54, 82 76, 50 84 Z"/>
+          </svg>
+        </div>
+        <div class="label"><strong>2. balloon</strong>extra plump, almost circular</div>
+      </div>
+
+      <!-- Option 3: Sharp / geometric heart -->
+      <div class="tile">
+        <div class="icon">
+          <svg viewBox="0 0 100 90" xmlns="http://www.w3.org/2000/svg">
+            <path fill="#000"
+              d="M50 88
+                 L 8 46
+                 C -2 30, 6 8, 26 6
+                 C 38 5, 47 12, 50 24
+                 C 53 12, 62 5, 74 6
+                 C 94 8, 102 30, 92 46
+                 L 50 88 Z"/>
+          </svg>
+        </div>
+        <div class="label"><strong>3. geometric</strong>sharper point, modern minimal</div>
+      </div>
+
+      <!-- Option 4: Tall / elegant heart -->
+      <div class="tile">
+        <div class="icon">
+          <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+            <path fill="#000"
+              d="M50 96
+                 C 28 88, 8 70, 6 44
+                 C 5 24, 18 8, 32 8
+                 C 42 8, 48 14, 50 22
+                 C 52 14, 58 8, 68 8
+                 C 82 8, 95 24, 94 44
+                 C 92 70, 72 88, 50 96 Z"/>
+          </svg>
+        </div>
+        <div class="label"><strong>4. tall &amp; elegant</strong>slightly taller than wide</div>
+      </div>
+
+      <!-- Option 5: Card suit heart (♥) — wider, classic playing-card shape -->
+      <div class="tile">
+        <div class="icon">
+          <svg viewBox="0 0 100 90" xmlns="http://www.w3.org/2000/svg">
+            <path fill="#000"
+              d="M50 84
+                 C 38 70, 18 56, 8 42
+                 C -2 28, 4 8, 22 8
+                 C 36 8, 46 18, 50 30
+                 C 54 18, 64 8, 78 8
+                 C 96 8, 102 28, 92 42
+                 C 82 56, 62 70, 50 84 Z"/>
+          </svg>
+        </div>
+        <div class="label"><strong>5. card suit ♥</strong>wider, playing-card style</div>
+      </div>
+
+      <!-- Option 6: Pixel / chunky / 8-bit style -->
+      <div class="tile">
+        <div class="icon">
+          <svg viewBox="0 0 11 10" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
+            <g fill="#000">
+              <rect x="1" y="1" width="3" height="1"/>
+              <rect x="7" y="1" width="3" height="1"/>
+              <rect x="0" y="2" width="5" height="1"/>
+              <rect x="6" y="2" width="5" height="1"/>
+              <rect x="0" y="3" width="11" height="1"/>
+              <rect x="0" y="4" width="11" height="1"/>
+              <rect x="1" y="5" width="9" height="1"/>
+              <rect x="2" y="6" width="7" height="1"/>
+              <rect x="3" y="7" width="5" height="1"/>
+              <rect x="4" y="8" width="3" height="1"/>
+              <rect x="5" y="9" width="1" height="1"/>
+            </g>
+          </svg>
+        </div>
+        <div class="label"><strong>6. pixel / 8-bit</strong>retro chunky vibe</div>
+      </div>
+
+    </div>
+  </body>
+</html>
