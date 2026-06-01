@@ -42,6 +42,29 @@ function Home() {
   const scrolledByUserRef = useRef(false);
 
   useEffect(() => {
+    // iOS Safari URL-bar auto-hide hack.
+    // When the app is launched as a regular Safari bookmark (NOT as a true
+    // PWA from the home screen), iOS shows a bottom toolbar/URL bar that
+    // can only be hidden by the user manually scrolling.  Programmatically
+    // scrolling a few pixels down on load nudges iOS to collapse that bar.
+    // Skipped entirely in true PWA standalone mode where the bar never exists.
+    const isStandalone =
+      window.matchMedia?.('(display-mode: standalone)').matches ||
+      window.navigator?.standalone === true;
+    if (isStandalone) return;
+
+    // Run after first paint so the page has real scrollable content.
+    const t = setTimeout(() => {
+      try {
+        window.scrollTo(0, 1);
+      } catch (_e) {
+        /* no-op */
+      }
+    }, 150);
+    return () => clearTimeout(t);
+  }, []);
+
+  useEffect(() => {
     let mounted = true;
     async function load() {
       try {
