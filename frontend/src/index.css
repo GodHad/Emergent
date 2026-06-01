@@ -9,10 +9,11 @@
   --font-sans: Verdana, Geneva, Tahoma, sans-serif;
   --text: #000000;
 
-  /* Soft radial blobs of the current vivid neon palette, arranged so yellow
-     sits at the top-left and pink at the bottom-right, with mint, blue,
-     and purple blooming in between. Each blob is large and softly faded,
-     so the result is organic and dreamy — never a straight diagonal stripe. */
+  /* 9-stop linear gradient where every intermediate stop is hand-picked
+     to be a vivid neon hue (yellow-green, cyan, periwinkle, magenta) —
+     so the gradient NEVER passes through a desaturated/grey midpoint.
+     Plus one soft white center highlight to break the diagonal-stripe
+     feel without darkening anything. */
   --bg-1: #ffc080;   /* yellow / peach — top-left  */
   --bg-2: #5be6b0;   /* mint                       */
   --bg-3: #7fbdff;   /* blue                       */
@@ -20,12 +21,19 @@
   --bg-5: #ff85c0;   /* pink — bottom-right        */
 
   --bg-gradient:
-    radial-gradient(1300px 950px at 8% 10%, rgba(255, 192, 128, 0.95) 0%, rgba(255, 192, 128, 0.45) 40%, rgba(255, 192, 128, 0) 72%),
-    radial-gradient(1100px 850px at 88% 22%, rgba(91, 230, 176, 0.9) 0%, rgba(91, 230, 176, 0.4) 40%, rgba(91, 230, 176, 0) 72%),
-    radial-gradient(1200px 900px at 22% 68%, rgba(127, 189, 255, 0.9) 0%, rgba(127, 189, 255, 0.4) 40%, rgba(127, 189, 255, 0) 72%),
-    radial-gradient(1000px 800px at 70% 55%, rgba(182, 149, 255, 0.88) 0%, rgba(182, 149, 255, 0.4) 40%, rgba(182, 149, 255, 0) 72%),
-    radial-gradient(1200px 950px at 95% 95%, rgba(255, 133, 192, 0.95) 0%, rgba(255, 133, 192, 0.45) 40%, rgba(255, 133, 192, 0) 72%),
-    linear-gradient(135deg, #ffc080 0%, #5be6b0 28%, #7fbdff 52%, #b695ff 76%, #ff85c0 100%);
+    radial-gradient(ellipse 950px 750px at 50% 50%, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 65%),
+    linear-gradient(
+      135deg,
+      #ffc080 0%,
+      #b5e575 13%,
+      #5be6b0 25%,
+      #66ddd1 38%,
+      #7fbdff 50%,
+      #91a4ff 63%,
+      #b695ff 75%,
+      #dd8dec 88%,
+      #ff85c0 100%
+    );
 
   --bubble-bg: rgba(255, 255, 255, 0.5);
   --composer-bg: rgba(255, 255, 255, 0.5);
