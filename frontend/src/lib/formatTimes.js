@@ -11,10 +11,9 @@
 //
 //   2) Date-change separator   (inserted between posts when the day rolls
 //      over in either tz):
-//        "Pittsburgh: 5:02pm (17:02) Sun, May, 31, 2026"
-//        "Moscow: 12:02 AM (00:02) Пн, Июн, 1, 2026"
-//      Pittsburgh uses lowercase am/pm with no space.
-//      Moscow uses uppercase AM/PM with a space.
+//        "Pittsburgh: 5:02 PM (17:02) Sun, May, 31, 2026"
+//        "Moscow:     12:02 AM (00:02) Пн, Июн, 1, 2026"
+//      Both lines use uppercase AM/PM with a space, identical format.
 //      Moscow date parts are written in 3-letter Russian abbreviations,
 //      but the word "Moscow" itself stays in English (per spec).
 
@@ -98,13 +97,12 @@ export function timeLinesForPost(post) {
 // ---------------------------------------------------------------------------
 
 export function formatSeparatorPittsburgh(date) {
-  // "Pittsburgh: 5:02pm (17:02) Sun, May, 31, 2026"
+  // "Pittsburgh: 5:02 PM (17:02) Sun, May, 31, 2026"
+  // Uppercase AM/PM with a space (matches Moscow line for consistency).
   const tz = 'America/New_York';
   const { h12, h24 } = timeStrings(date, tz);
-  // Pittsburgh wants lowercase am/pm with no space.
-  const h12lower = h12.replace(' ', '').toLowerCase();
   const { weekday, month, day, year } = dateParts(date, tz);
-  return `Pittsburgh: ${h12lower} (${h24}) ${EN_DAYS[weekday]}, ${EN_MONTHS[month]}, ${day}, ${year}`;
+  return `Pittsburgh: ${h12} (${h24}) ${EN_DAYS[weekday]}, ${EN_MONTHS[month]}, ${day}, ${year}`;
 }
 
 export function formatSeparatorMoscow(date) {
