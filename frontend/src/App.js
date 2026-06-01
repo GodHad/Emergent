@@ -131,35 +131,49 @@ function Home() {
 
   // Lift the composer above the iOS keyboard when it appears.
   //
-  // iOS Safari/PWA places fixed-positioned elements at the bottom of the
-  // LAYOUT viewport — when the keyboard slides up, that bottom is now
-  // underneath the keyboard so the composer becomes hidden.  We listen to
-  // visualViewport (whose height SHRINKS when the keyboard is up) and write
-  // the keyboard height into a CSS variable that .composer-wrap reads.
+  // Strategy: track the MAXIMUM visualViewport height we've ever seen as
+  // our "screen height" baseline. The difference between that baseline and
+  // the current visualViewport height ≈ keyboard height. This is more
+  // reliable than `window.innerHeight - visualViewport.height` which on
+  // iOS PWA standalone often reports 0 (because the layout viewport also
+  // shrinks when the keyboard is up).
   useEffect(() => {
     if (typeof window === 'undefined' || !window.visualViewport) return undefined;
 
     const root = document.documentElement;
+    const vv = window.visualViewport;
+    let maxHeight = vv.height;
 
     const update = () => {
-      // Difference between layout-viewport height and visual-viewport
-      // height ≈ keyboard height (plus iOS bottom-bar in Safari mode).
-      const offset = Math.max(
-        0,
-        Math.round(window.innerHeight - window.visualViewport.height),
-      );
-      // Only set the variable if the keyboard is meaningfully visible —
-      // < 80 px is noise (system bars / safe areas).
-      root.style.setProperty('--kb-offset', `${offset > 80 ? offset : 0}px`);
+      // Whenever we see a TALLER visual viewport, that's a new max (i.e.
+      // the keyboard just collapsed and we now know the real screen size).
+      if (vv.height > maxHeight) maxHeight = vv.height;
+      const kb = Math.max(0, Math.round(maxHeight - vv.height));
+      // Treat anything under 80 px as noise (system bars / safe areas).
+      root.style.setProperty('--kb-offset', `${kb > 80 ? kb : 0}px`);
     };
 
     update();
-    window.visualViewport.addEventListener('resize', update);
-    window.visualViewport.addEventListener('scroll', update);
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    // Also re-evaluate when an input gains/loses focus so we don't wait
+    // for the resize event (which can lag the keyboard animation slightly).
+    const onFocusEvent = () => {
+      // Defer one frame so the visualViewport reports its updated height.
+      requestAnimationFrame(() => {
+        setTimeout(update, 50);
+        setTimeout(update, 250);
+        setTimeout(update, 500);
+      });
+    };
+    document.addEventListener('focusin', onFocusEvent, true);
+    document.addEventListener('focusout', onFocusEvent, true);
 
     return () => {
-      window.visualViewport.removeEventListener('resize', update);
-      window.visualViewport.removeEventListener('scroll', update);
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+      document.removeEventListener('focusin', onFocusEvent, true);
+      document.removeEventListener('focusout', onFocusEvent, true);
       root.style.setProperty('--kb-offset', '0px');
     };
   }, []);

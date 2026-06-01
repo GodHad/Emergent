@@ -415,6 +415,21 @@ export const Composer = ({ onSent, deviceId }) => {
               value={text}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={onKeyDown}
+              onFocus={(e) => {
+                // iOS PWA safety net: when the keyboard appears, make sure
+                // the textarea remains visible by asking the browser to
+                // scroll it into view. visualViewport-based composer
+                // lifting (in App.js) is the primary mechanism; this is a
+                // backup in case visualViewport isn't reporting correctly.
+                const el = e.currentTarget;
+                setTimeout(() => {
+                  try {
+                    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                  } catch (_e) {
+                    /* no-op */
+                  }
+                }, 320);
+              }}
               rows={1}
               data-testid={CHAT.composerInput}
               disabled={sending}
