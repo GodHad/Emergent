@@ -42,6 +42,64 @@ function Home() {
   const scrolledByUserRef = useRef(false);
 
   useEffect(() => {
+    // iOS PWA viewport-fix.
+    //
+    // ONLY runs inside the installed PWA (standalone mode) — never on the
+    // regular browser/website version.  Performs ONE clean scroll-and-back
+    // per viewport-change event (initial load + keyboard show/hide), which
+    // is just enough to force iOS to repaint the safe-area-inset-bottom
+    // region without firing repeated scrolls that would interrupt the user.
+    const isStandalone =
+      window.matchMedia?.('(display-mode: standalone)').matches ||
+      window.navigator?.standalone === true;
+    if (!isStandalone) return undefined;
+
+    // Quiet 80 px of slack at the bottom so the programmatic scroll always
+    // has somewhere to go (invisible to the user, hidden under the composer).
+    const prevMinHeight = document.body.style.minHeight;
+    document.body.style.minHeight = `calc(100vh + 80px)`;
+
+    const nudge = () => {
+      try {
+        window.scrollTo(0, 60);
+        requestAnimationFrame(() => {
+          window.scrollTo(0, 0);
+        });
+      } catch (_e) {
+        /* no-op */
+      }
+    };
+
+    // ONE scroll shortly after first paint.
+    const initialTimer = setTimeout(nudge, 300);
+
+    // ONE scroll after each viewport change (keyboard show/hide, rotation),
+    // debounced so it fires exactly once per event.
+    let resizeTimer = null;
+    const onViewportChange = () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(nudge, 250);
+    };
+
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', onViewportChange);
+    } else {
+      window.addEventListener('resize', onViewportChange);
+    }
+
+    return () => {
+      clearTimeout(initialTimer);
+      clearTimeout(resizeTimer);
+      if (window.visualViewport) {
+        window.visualViewport.removeEventListener('resize', onViewportChange);
+      } else {
+        window.removeEventListener('resize', onViewportChange);
+      }
+      document.body.style.minHeight = prevMinHeight;
+    };
+  }, []);
+
+  useEffect(() => {
     let mounted = true;
     async function load() {
       try {
