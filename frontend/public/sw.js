@@ -1,23 +1,51 @@
 // Service worker for danya 🖤 rachel
 // Handles incoming push notifications, sets the iOS PWA badge counter,
 // and brings the app to the foreground when a notification is tapped.
+//
+// SW_VERSION is bumped on every meaningful change so iOS Safari re-fetches
+// the worker file and the install/activate handlers re-run. iOS PWAs aggressively
+// cache the SW; bumping this string is the surest way to invalidate that cache.
+const SW_VERSION = '2026-06-01-v3';
 
 /* eslint-disable no-restricted-globals */
 self.addEventListener('install', (event) => {
-  // Activate immediately so the very first notification works.
-  self.skipWaiting();
+  // Activate immediately so the very first notification works — and so that
+  // the new SW takes over from any older cached version on iOS PWA launch.
+  event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    (async () => {
+      try {
+        await self.clients.claim();
+      } catch (_e) {
+        /* no-op */
+      }
+    })(),
+  );
 });
 
 // Browser receives a push from the server. Show a banner + bump the badge.
 self.addEventListener('push', (event) => {
+  // Always show *something* — even if payload parsing fails, iOS requires
+  // a userVisibleOnly push to display a notification or it may revoke the
+  // subscription permission. So we have a defensive fallback path.
   let payload = {};
   try {
-    payload = event.data ? event.data.json() : {};
-  } catch (e) {
+    if (event.data) {
+      try {
+        payload = event.data.json();
+      } catch (_jsonErr) {
+        // Maybe plain text — try that next.
+        try {
+          payload = { title: '🖤', body: event.data.text() || 'new post' };
+        } catch (_textErr) {
+          payload = { title: '🖤', body: 'new post' };
+        }
+      }
+    }
+  } catch (_outerErr) {
     payload = { title: '🖤', body: 'new post' };
   }
 
@@ -27,14 +55,27 @@ self.addEventListener('push', (event) => {
   const badgeCount = Number(payload.badge_count) || 0;
   const url = payload.url || '/';
 
-  const notificationPromise = self.registration.showNotification(title, {
-    body,
-    tag,
-    renotify: true,
-    icon: '/icon-512.png',
-    badge: '/icon-192.png',
-    data: { url, post_id: payload.post_id || null },
-  });
+  const notificationPromise = self.registration
+    .showNotification(title, {
+      body,
+      tag,
+      renotify: true,
+      icon: '/icon-512.png',
+      badge: '/icon-192.png',
+      // Keep alive while user reads it (default false dismisses fast on macOS).
+      requireInteraction: false,
+      data: { url, post_id: payload.post_id || null, sw_version: SW_VERSION },
+    })
+    .catch((err) => {
+      // If showNotification fails (unusual), fall back to a barebones banner.
+      // Without ANY notification, iOS will eventually drop the push permission.
+      return self.registration.showNotification('🖤', {
+        body: 'new post',
+        tag: 'danya-rachel-fallback',
+        icon: '/icon-512.png',
+        data: { fallback: true, error: String(err) },
+      });
+    });
 
   // iOS 16.4+ supports navigator.setAppBadge inside the service worker.
   const badgePromise = (async () => {
@@ -44,7 +85,7 @@ self.addEventListener('push', (event) => {
       } else if (badgeCount === 0 && self.navigator && 'clearAppBadge' in self.navigator) {
         await self.navigator.clearAppBadge();
       }
-    } catch (e) {
+    } catch (_e) {
       // Badging unsupported on this device — silently ignore.
     }
   })();
@@ -84,7 +125,16 @@ self.addEventListener('message', (event) => {
       if (self.navigator && 'clearAppBadge' in self.navigator) {
         self.navigator.clearAppBadge();
       }
-    } catch (e) {
+    } catch (_e) {
+      /* no-op */
+    }
+  }
+  // Hook for the app to ask the SW what version it is — useful for
+  // verifying that an update has actually taken over after a redeploy.
+  if (data.type === 'ping-sw') {
+    try {
+      event.source?.postMessage({ type: 'pong-sw', version: SW_VERSION });
+    } catch (_e) {
       /* no-op */
     }
   }

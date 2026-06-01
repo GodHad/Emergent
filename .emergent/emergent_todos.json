@@ -1,22 +1,22 @@
 [
   {
-    "content": "Composer 'moves around when scrolling' — disable spurious visualViewport.scroll listener that wobbled --kb-offset",
+    "content": "Halve the bottom gap between last post and composer",
     "status": "completed"
   },
   {
-    "content": "Gradient mismatch: align bg-stage and title gradients (remove blobs, normalize coords)",
+    "content": "Audit codebase — confirm app is still zero auth, plaintext JSON (one-way encryption)",
     "status": "completed"
   },
   {
-    "content": "Auto-scroll on open + self-send: use shared fast-scroll fn, raw window.scrollTo (not scrollIntoView), tiny delay",
+    "content": "Strengthen SW push handler with defensive logging + fallback paths",
     "status": "completed"
   },
   {
-    "content": "Notifications not working: stale-subscription detection + immediate end-to-end test push for diagnostic feedback",
+    "content": "Verify push pipeline end-to-end on preview with real EC keys + fake Apple endpoint",
     "status": "completed"
   },
   {
-    "content": "User must redeploy",
+    "content": "User must redeploy to push everything to prod",
     "status": "in_progress"
   }
 ]

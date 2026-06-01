@@ -47,6 +47,14 @@ export async function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return null;
   try {
     const reg = await navigator.serviceWorker.register(SW_URL, { scope: '/' });
+    // Force a network check for an updated SW on every launch. iOS PWAs
+    // otherwise only check ~once per day, so a fresh redeploy can stay
+    // invisible to the device for a long time. This is cheap (304s usually).
+    try {
+      await reg.update();
+    } catch (_e) {
+      /* no-op — network or rate-limit; not fatal */
+    }
     return reg;
   } catch (e) {
     console.warn('SW register failed:', e);
