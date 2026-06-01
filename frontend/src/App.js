@@ -219,6 +219,38 @@ function Home() {
     };
   }, []);
 
+  // Live-measure the composer-wrap height so the chat feed's bottom
+  // padding can be exactly `--gap-feed` taller than the composer —
+  // making the gap between the newest post and the composer visually
+  // identical to the gap between any two adjacent posts. Reacts to:
+  //   • initial layout
+  //   • attachment strip appearing / disappearing
+  //   • audio recording UI expanding the composer
+  //   • multi-line text growing the input box
+  //   • safe-area-inset changes (e.g. orientation flip)
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof ResizeObserver === 'undefined') {
+      return undefined;
+    }
+    const composer = document.querySelector('.composer-wrap');
+    if (!composer) return undefined;
+    const root = document.documentElement;
+    const update = () => {
+      const h = composer.getBoundingClientRect().height;
+      // Round to whole pixels to avoid sub-pixel jitter in the feed
+      // bottom-padding on every resize tick.
+      root.style.setProperty('--composer-h', `${Math.round(h)}px`);
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(composer);
+    window.addEventListener('orientationchange', update);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('orientationchange', update);
+    };
+  }, []);
+
   // Register the service worker on mount and clear any pending badge.
   // The SW handles incoming push notifications and OS badge updates.
   // Also auto-requests notification permission on the user's first gesture

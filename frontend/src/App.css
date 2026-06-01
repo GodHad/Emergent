@@ -71,8 +71,13 @@
   display: flex;
   flex-direction: column;
   gap: var(--gap-feed);
-  /* leave room for sticky composer at the bottom */
-  padding-bottom: 200px;
+  /* Leave room for the fixed composer at the bottom, plus exactly one
+     `--gap-feed` of breathing room so the last post sits the same
+     distance above the composer as any two adjacent posts sit apart.
+     `--composer-h` is live-updated from App.js via a ResizeObserver on
+     `.composer-wrap`; the fallback (108px) keeps the layout correct on
+     the very first paint before the observer fires. */
+  padding-bottom: calc(var(--composer-h, 108px) + var(--gap-feed));
   flex: 1;
 }
 
