@@ -54,34 +54,40 @@ function Home() {
     //     leaving a white strip at the home-indicator zone until the user
     //     manually scrolls.
     //
-    // Solution: programmatically nudge the scroll position whenever the
-    // viewport changes. iOS treats this as a real scroll and re-paints.
+    // Solution: programmatically force a scroll + a CSS repaint on the
+    // background layer every time the viewport changes. The body is kept
+    // permanently slightly taller than the viewport so that the programmatic
+    // scroll always has somewhere to go (otherwise scrollTo silently fails).
     const isStandalone =
       window.matchMedia?.('(display-mode: standalone)').matches ||
       window.navigator?.standalone === true;
 
-    // Track whether we've added a body-min-height boost (only needed before
-    // the first real scroll happens, after that the page has natural scroll).
+    // Permanently ensure body is taller than viewport. This is a few
+    // pixels of extra scroll room (invisible thanks to the fixed background)
+    // but it guarantees programmatic scrolls always succeed.
     const prevMinHeight = document.body.style.minHeight;
     document.body.style.minHeight = `calc(100vh + 120px)`;
-    let bodyHeightBoosted = true;
-
-    const restoreBodyHeight = () => {
-      if (bodyHeightBoosted) {
-        document.body.style.minHeight = prevMinHeight;
-        bodyHeightBoosted = false;
-      }
-    };
 
     const nudge = () => {
       try {
-        // Scroll down a bit, then back. Forces iOS to recalculate the
+        // Strategy 1: scroll down then back up — forces iOS to recalc the
         // viewport and re-paint the safe-area-inset-bottom region.
         const currentY = window.scrollY || 0;
-        window.scrollTo(0, Math.max(currentY, 60));
+        window.scrollTo(0, Math.max(currentY + 60, 60));
         requestAnimationFrame(() => {
-          window.scrollTo(0, isStandalone ? currentY : 60);
+          window.scrollTo(0, currentY);
         });
+
+        // Strategy 2 (belt-and-suspenders): jitter the bg-stage transform
+        // by a sub-pixel amount to force iOS to repaint that fixed element,
+        // which sometimes fails after keyboard show/hide animations.
+        const bg = document.querySelector('.bg-stage');
+        if (bg) {
+          bg.style.transform = 'translate3d(0, 0.01px, 0)';
+          requestAnimationFrame(() => {
+            if (bg) bg.style.transform = '';
+          });
+        }
       } catch (_e) {
         /* no-op */
       }
@@ -95,28 +101,27 @@ function Home() {
       setTimeout(nudge, 1200),
     ];
 
-    // Fire on first real user touch.
+    // Fire on first real user touch (helps Safari URL-bar dismissal too).
     const onFirstTouch = () => {
       nudge();
-      restoreBodyHeight();
       window.removeEventListener('touchstart', onFirstTouch);
       window.removeEventListener('click', onFirstTouch);
     };
     window.addEventListener('touchstart', onFirstTouch, { passive: true, once: true });
     window.addEventListener('click', onFirstTouch, { once: true });
 
-    // Fire on EVERY viewport change (keyboard show/hide, rotation, etc.).
-    // iOS reports keyboard show/hide via visualViewport.resize when available,
-    // and via plain window.resize otherwise.
+    // Fire on every viewport change (keyboard show/hide, rotation, etc.).
     let viewportTimer = null;
     const onViewportChange = () => {
-      // Debounce a touch so the keyboard finishes animating first.
       clearTimeout(viewportTimer);
+      // Multiple fires at different timings to catch iOS's keyboard-animation
+      // paint passes: during, just after, and well after settling.
+      nudge();
       viewportTimer = setTimeout(() => {
         nudge();
-        // Run again 250 ms later to catch the second iOS paint pass after
-        // the keyboard animation fully settles.
-        setTimeout(nudge, 250);
+        setTimeout(nudge, 150);
+        setTimeout(nudge, 400);
+        setTimeout(nudge, 800);
       }, 50);
     };
 
@@ -127,16 +132,20 @@ function Home() {
     window.addEventListener('resize', onViewportChange);
     window.addEventListener('orientationchange', onViewportChange);
 
-    // iOS keyboard also dismisses on input blur — explicitly nudge then.
-    const onFocusOut = (e) => {
+    // Catch keyboard show/hide via input focus events (very reliable on iOS).
+    const onFocusEvent = (e) => {
       const tag = e.target?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') {
-        // Keyboard is collapsing — re-nudge after iOS finishes animating it.
+        // Keyboard is animating — multiple nudges to catch its paint pass.
+        nudge();
         setTimeout(nudge, 100);
-        setTimeout(nudge, 400);
+        setTimeout(nudge, 300);
+        setTimeout(nudge, 600);
+        setTimeout(nudge, 1000);
       }
     };
-    document.addEventListener('focusout', onFocusOut, true);
+    document.addEventListener('focusin', onFocusEvent, true);
+    document.addEventListener('focusout', onFocusEvent, true);
 
     return () => {
       initialTimers.forEach(clearTimeout);
@@ -149,8 +158,9 @@ function Home() {
       }
       window.removeEventListener('resize', onViewportChange);
       window.removeEventListener('orientationchange', onViewportChange);
-      document.removeEventListener('focusout', onFocusOut, true);
-      restoreBodyHeight();
+      document.removeEventListener('focusin', onFocusEvent, true);
+      document.removeEventListener('focusout', onFocusEvent, true);
+      document.body.style.minHeight = prevMinHeight;
     };
   }, []);
 
