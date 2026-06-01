@@ -129,6 +129,41 @@ function Home() {
     };
   }, []);
 
+  // Lift the composer above the iOS keyboard when it appears.
+  //
+  // iOS Safari/PWA places fixed-positioned elements at the bottom of the
+  // LAYOUT viewport — when the keyboard slides up, that bottom is now
+  // underneath the keyboard so the composer becomes hidden.  We listen to
+  // visualViewport (whose height SHRINKS when the keyboard is up) and write
+  // the keyboard height into a CSS variable that .composer-wrap reads.
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.visualViewport) return undefined;
+
+    const root = document.documentElement;
+
+    const update = () => {
+      // Difference between layout-viewport height and visual-viewport
+      // height ≈ keyboard height (plus iOS bottom-bar in Safari mode).
+      const offset = Math.max(
+        0,
+        Math.round(window.innerHeight - window.visualViewport.height),
+      );
+      // Only set the variable if the keyboard is meaningfully visible —
+      // < 80 px is noise (system bars / safe areas).
+      root.style.setProperty('--kb-offset', `${offset > 80 ? offset : 0}px`);
+    };
+
+    update();
+    window.visualViewport.addEventListener('resize', update);
+    window.visualViewport.addEventListener('scroll', update);
+
+    return () => {
+      window.visualViewport.removeEventListener('resize', update);
+      window.visualViewport.removeEventListener('scroll', update);
+      root.style.setProperty('--kb-offset', '0px');
+    };
+  }, []);
+
   // Register the service worker on mount and clear any pending badge.
   // The SW handles incoming push notifications and OS badge updates.
   // Also auto-requests notification permission on the user's first gesture
