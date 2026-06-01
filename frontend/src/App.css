@@ -24,7 +24,7 @@
   line-height: 1.05;
   letter-spacing: -0.02em;
   color: #000;
-  margin: 6px 0 14px;
+  margin: 6px 0 4px;
   text-transform: lowercase;
   font-weight: 400;
   user-select: none;
@@ -773,8 +773,8 @@ a#emergent-badge {
   .app-title {
     position: sticky;
     top: 0;
-    margin: 0 -18px 14px;
-    padding: calc(64px + env(safe-area-inset-top, 0px)) 18px 14px;
+    margin: 0 -18px 4px;
+    padding: calc(64px + env(safe-area-inset-top, 0px)) 18px 6px;
     background: transparent;
     backdrop-filter: blur(18px);
     -webkit-backdrop-filter: blur(18px);
@@ -923,6 +923,13 @@ a#emergent-badge {
   font-size: 9pt;
   line-height: 1.35;
   color: #000;
+}
+
+/* The first date separator sits right under the title — keep it tight. */
+.chat-feed > .date-separator:first-child,
+.chat-feed > :first-child .date-separator,
+.chat-feed .date-separator:first-of-type {
+  margin-top: 4px;
 }
 
 .date-separator__heart {
