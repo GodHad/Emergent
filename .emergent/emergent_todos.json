@@ -1,22 +1,18 @@
 [
   {
-    "content": "Halve the bottom gap between last post and composer",
+    "content": "Derive VAPID public key from private key at runtime — eliminates env var drift root cause of VapidPkHashMismatch",
     "status": "completed"
   },
   {
-    "content": "Audit codebase — confirm app is still zero auth, plaintext JSON (one-way encryption)",
+    "content": "Update /api/push/vapid-public-key to return derived key",
     "status": "completed"
   },
   {
-    "content": "Strengthen SW push handler with defensive logging + fallback paths",
+    "content": "Log warning if env var doesn't match derived key (so future drift is visible)",
     "status": "completed"
   },
   {
-    "content": "Verify push pipeline end-to-end on preview with real EC keys + fake Apple endpoint",
-    "status": "completed"
-  },
-  {
-    "content": "User must redeploy to push everything to prod",
+    "content": "User redeploys production to push fix",
     "status": "in_progress"
   }
 ]

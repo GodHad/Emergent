@@ -63,9 +63,45 @@ if not VAPID_PUBLIC_KEY or not VAPID_PRIVATE_KEY:
 # here once at startup. If parsing fails we log a clear error and disable
 # push delivery rather than crashing on every post.
 VAPID_INSTANCE: Optional[Vapid01] = None
+# IMPORTANT: We derive the public key FROM the private key at runtime instead
+# of trusting the VAPID_PUBLIC_KEY env var. The two env vars can drift out of
+# sync (e.g. across forks, manual edits, or accidental copy from a different
+# keypair) — and when they do, Apple Push rejects every push with
+# `VapidPkHashMismatch` because the subscription's stored public key doesn't
+# match the signature's derived public key. Deriving guarantees the JWT we
+# sign always matches the public key the frontend subscribed with.
+DERIVED_VAPID_PUBLIC_KEY: Optional[str] = None
+
 if VAPID_PRIVATE_KEY:
     try:
         VAPID_INSTANCE = Vapid01.from_raw(private_raw=VAPID_PRIVATE_KEY.encode("utf-8"))
+        # Derive the matching public key (uncompressed EC point → base64url).
+        import base64 as _base64
+
+        from cryptography.hazmat.primitives import serialization as _ser
+        from cryptography.hazmat.primitives.asymmetric import ec as _ec
+
+        def _b64url_decode(s: str) -> bytes:
+            return _base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+
+        _priv_int = int.from_bytes(_b64url_decode(VAPID_PRIVATE_KEY), "big")
+        _priv_key = _ec.derive_private_key(_priv_int, _ec.SECP256R1())
+        _pub_bytes = _priv_key.public_key().public_bytes(
+            encoding=_ser.Encoding.X962,
+            format=_ser.PublicFormat.UncompressedPoint,
+        )
+        DERIVED_VAPID_PUBLIC_KEY = (
+            _base64.urlsafe_b64encode(_pub_bytes).rstrip(b"=").decode()
+        )
+        if VAPID_PUBLIC_KEY and VAPID_PUBLIC_KEY.rstrip("=") != DERIVED_VAPID_PUBLIC_KEY.rstrip("="):
+            logging.warning(
+                "VAPID_PUBLIC_KEY env var doesn't match the derived public "
+                "key from VAPID_PRIVATE_KEY. Ignoring env var and using "
+                "the derived value (env=%s..., derived=%s...) — this avoids "
+                "Apple's VapidPkHashMismatch error.",
+                VAPID_PUBLIC_KEY[:16],
+                DERIVED_VAPID_PUBLIC_KEY[:16],
+            )
     except Exception as exc:  # noqa: BLE001
         logging.error(
             "Failed to load VAPID_PRIVATE_KEY (raw base64url expected): %s. "
@@ -73,6 +109,7 @@ if VAPID_PRIVATE_KEY:
             exc,
         )
         VAPID_INSTANCE = None
+        DERIVED_VAPID_PUBLIC_KEY = None
 
 # ---------------------------------------------------------------------------
 # Mongo
@@ -446,7 +483,7 @@ async def send_push_to_others(post: Post) -> None:
                 count, NOT the post content — keeps the banner privacy-soft
                 and lets users see "how many" at a glance).
     """
-    if not (VAPID_PUBLIC_KEY and VAPID_INSTANCE):
+    if not VAPID_INSTANCE:
         return
 
     cursor = push_subs_col.find({"device_id": {"$ne": post.device_id}})
@@ -647,8 +684,13 @@ async def api_dictate(body: DictateRequest) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 @api.get("/push/vapid-public-key")
 async def get_vapid_public_key() -> dict[str, str]:
-    """Frontend needs this to call PushManager.subscribe()."""
-    return {"key": VAPID_PUBLIC_KEY}
+    """Frontend needs this to call PushManager.subscribe().
+
+    Returns the key DERIVED from VAPID_PRIVATE_KEY so it always matches the
+    JWT signature the backend will produce. Falls back to the env var only
+    if derivation failed (which would mean push is disabled anyway).
+    """
+    return {"key": DERIVED_VAPID_PUBLIC_KEY or VAPID_PUBLIC_KEY}
 
 
 @api.post("/push/subscribe")
