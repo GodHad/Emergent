@@ -4,6 +4,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { SparkleRainCanvas } from '@/components/SparkleRainCanvas';
 import { CursorTrail } from '@/components/CursorTrail';
 import { BackgroundGradient } from '@/components/BackgroundGradient';
+import { SplashScreen } from '@/components/SplashScreen';
 import { ChatBubble } from '@/components/ChatBubble';
 import { Composer } from '@/components/Composer';
 import { DateSeparator } from '@/components/DateSeparator';
@@ -99,12 +100,13 @@ function Home() {
 
   return (
     <div className="app-shell" data-testid={CHAT.page}>
+      <SplashScreen />
       <BackgroundGradient />
       <SparkleRainCanvas />
       <CursorTrail />
       <div className="app-page">
         <h1 className="app-title" data-testid={CHAT.title}>
-          dayna 🖤 rachel
+          Danya 🖤 rachel
         </h1>
         <ul className="chat-feed" data-testid={CHAT.feed}>
           {loading && posts.length === 0 && (
