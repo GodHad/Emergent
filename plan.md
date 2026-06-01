@@ -177,20 +177,24 @@
 
 - **Splash screen redesigned (COMPLETED)**: Removed the "danya & rachel" title text from the splash. Heart now positioned just above vertical middle (~47% center), credits text pinned near the very bottom (~96% bottom). Heart matches the home-screen icon's geometric silhouette. CSS layout uses flex-column with `padding-top: 38vh` to position the heart and `margin-top: auto` on credits to push them to the bottom. Respects iOS safe-area insets.
 
-- **iOS PWA "white box at bottom" fix (COMPLETED)**: User reported a white strip at the bottom on the deployed PWA that they had to scroll to dismiss. Root cause was a combination of:
-  1. `html, body, #root { height: 100% }` not handling iOS dynamic viewport correctly,
-  2. Default white body background showing through any safe-area / overscroll region,
-  3. `background-attachment: fixed` on `body` (known iOS Safari PWA bug),
-  4. `.composer-wrap` having a `linear-gradient(to top, rgba(255,255,255,0.45), …)` white tint backdrop that read as "whitish" at the bottom.
+- **iOS PWA "white box at bottom" fix (COMPLETED, then ITERATED)**: User reported a white strip at the bottom on the deployed PWA that they had to scroll to dismiss.
 
-  Fix applied in `index.css` + `App.css`:
+  Initial fix attempted in `index.css` + `App.css`:
   - `html, body, #root` now use `min-height: 100dvh` instead of `height: 100%`.
-  - `html` background set to a vivid pastel purple (`#b695ff`) matching the gradient, so any safe-area region shows the right colour.
+  - `html` background set to a vivid pastel purple matching the gradient.
   - Removed `background-attachment: fixed` from body.
-  - Added `overscroll-behavior: none` to body to prevent rubber-band overscroll.
-  - `.composer-wrap` background set to `transparent` (the composer pill has its own backdrop).
-  - `.bg-stage` explicitly uses `height: 100dvh` with `min-height: 100vh` fallback so the animated gradient layer covers the entire PWA viewport.
-  Visual verification at iPhone 390×844 confirms: full pink→purple→blue gradient flows seamlessly to the bottom edge, composer pill sits cleanly on top of it, no white strip anywhere.
+  - Added `overscroll-behavior: none` to body.
+  - `.composer-wrap` background set to `transparent`.
+  - `.bg-stage` explicitly uses `height: 100dvh`.
+
+  User still reported a bar at the bottom (purple, then white again after saturation fix). Final iteration:
+  - Removed `filter: saturate(1.6)` from `.bg-stage` — on iOS Safari + PWA standalone, CSS `filter` on a fixed element with `viewport-fit=cover` can fail to paint into the safe-area-inset-bottom region, exposing the body behind it.
+  - Boosted the saturation by baking deeper colour values directly into the CSS variables (`--bg-1: #ff66ac`, `--bg-2: #a47bff`, `--bg-3: #58aeff`) and the radial blob backgrounds. Visually matches the previous `saturate(1.6)` look without the WebKit rendering bug.
+  - Extended `.bg-stage` past every edge (`top: -40px`, `bottom: -120px`, `height: calc(100dvh + 160px)`) so the gradient overshoots the visible viewport — no chance for a strip to appear at the edges.
+  - `html` background also uses the gradient (not solid color) so any iOS PWA viewport-calculation quirk still shows the right colours.
+  - Reduced composer pill backdrop from `rgba(255,255,255,0.5)` to `rgba(255,255,255,0.22)` so it doesn't read as a "white bar" at the bottom — the gradient now shines through it.
+
+- **Splash heart positioning fixed (COMPLETED)**: Previous version used `padding-top: calc(38vh + env(safe-area-inset-top))` on the splash container, which on real iOS PWA pushed the heart below middle by adding the ~47px status-bar inset. Replaced with absolute positioning (`position: absolute; top: 38%; left: 50%; transform: translateX(-50%)`) so the heart sits at ~47% center regardless of safe-area-top. Credits also moved to absolute positioning at `bottom: calc(env(safe-area-inset-bottom) + 4vh)` to pin them near the bottom edge.
 
 - **Radial-composed pastel-neon background (COMPLETED)**: `.bg-stage__floor` upgraded from a single linear gradient to a stack of three radial gradients (pink top-left, purple top-right, blue bottom-center) sitting on top of the existing diagonal base. Combined with the existing animated blob layer, the page now has a vivid radial-composed pastel neon background even when motion is paused.
 

@@ -9,17 +9,17 @@
   --font-sans: Verdana, Geneva, Tahoma, sans-serif;
   --text: #000000;
 
-  /* 3 vivid neon-pastel colors: pink, purple, blue.
-     A simple static linear fallback lives here on body;
-     the dynamic animated stage is rendered by <BackgroundGradient />. */
-  --bg-1: #ff7fb8;   /* neon-pastel pink   */
-  --bg-2: #b695ff;   /* neon-pastel purple */
-  --bg-3: #7fbdff;   /* neon-pastel blue   */
+  /* 3 vivid neon-pastel colors: pink, purple, blue.  These are the directly
+     saturated values (no CSS filter required) — they match what the sticky
+     header used to look like when it had a saturate(160%) backdrop-filter. */
+  --bg-1: #ff66ac;   /* neon-pastel pink, deeper   */
+  --bg-2: #a47bff;   /* neon-pastel purple, deeper */
+  --bg-3: #58aeff;   /* neon-pastel blue, deeper   */
 
-  --bg-gradient: linear-gradient(135deg, #ff7fb8 0%, #b695ff 50%, #7fbdff 100%);
+  --bg-gradient: linear-gradient(135deg, #ff66ac 0%, #a47bff 50%, #58aeff 100%);
 
   --bubble-bg: rgba(255, 255, 255, 0.5);
-  --composer-bg: rgba(255, 255, 255, 0.5);
+  --composer-bg: rgba(255, 255, 255, 0.22);
   --divider: rgba(0, 0, 0, 0.25);
 
   --shadow-soft: 0 10px 30px rgba(0, 0, 0, 0.1);

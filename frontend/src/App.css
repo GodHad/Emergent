@@ -663,6 +663,8 @@ a#emergent-badge {
    Splash screen (PWA-only; shown for 5 s on first launch, then disappears)
    New layout: heart sits just above the vertical middle of the screen,
    credits text sits near the very bottom. No title text.
+   Uses absolute positioning so iOS safe-area-inset-top never pushes the
+   heart below middle.
 --------------------------------------------------------------------------- */
 .splash {
   position: fixed;
@@ -671,33 +673,35 @@ a#emergent-badge {
   background: #000;
   color: #fff;
   font-family: var(--font-sans);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
   text-align: center;
-  /* Top padding pushes the heart down to "just above the middle" of the
-     screen. Bottom padding pins the credits near the very bottom while
-     still respecting the iOS home indicator safe area. */
-  padding:
-    calc(38vh + env(safe-area-inset-top, 0px)) 6vw
-    calc(4vh + env(safe-area-inset-bottom, 0px));
 }
 
 .splash__heart {
+  position: absolute;
+  /* top: 38% means the TOP of the heart sits at 38% of the screen.
+     With a heart height of ~150-200px, the heart's CENTRE lands at
+     roughly 45-47% of the viewport — i.e. just above the middle,
+     regardless of iOS safe-area insets. */
+  top: 38%;
+  left: 50%;
+  transform: translateX(-50%);
   width: clamp(140px, 42vw, 240px);
   height: auto;
   display: block;
 }
 
 .splash__credits {
+  position: absolute;
+  /* Pin to ~4% above the bottom edge, respecting iOS home-indicator. */
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 4vh);
+  left: 0;
+  right: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   color: #fff;
   font-size: clamp(10px, 2.5vw, 14px);
   line-height: 1.55;
-  /* Push to the very bottom of the splash regardless of heart size. */
-  margin-top: auto;
 }
 
 .splash__line {
@@ -773,40 +777,34 @@ a#emergent-badge {
 --------------------------------------------------------------------------- */
 .bg-stage {
   position: fixed;
-  /* Extend slightly beyond every edge so iOS PWA safe-area / home-indicator
-     regions can never reveal whatever is behind (no purple/white strip). */
-  top: -2px;
-  left: 0;
-  right: 0;
-  bottom: -2px;
-  width: 100vw;
-  /* Dynamic viewport height + a generous overshoot beyond the safe-area-bottom
-     so the gradient always paints right to the device edge in standalone PWA. */
-  height: calc(100dvh + env(safe-area-inset-bottom, 0px) + 4px);
-  min-height: 100vh; /* fallback for older browsers */
+  /* Extend well past every edge so iOS PWA safe-area / home-indicator
+     regions can never reveal anything behind (no purple/white strip). */
+  top: -40px;
+  left: -10px;
+  right: -10px;
+  bottom: -120px;
+  width: calc(100vw + 20px);
+  height: calc(100dvh + 160px);
+  min-height: calc(100vh + 160px); /* fallback for older browsers */
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
   isolation: isolate;
-  /* Match the sticky-header's vivid look across the whole background. The
-     header uses backdrop-filter: blur(18px) saturate(160%); applying the
-     same saturation here so the colours behind the title and the colours
-     below it are visually identical in brightness and saturation. */
-  filter: saturate(1.6);
+  /* NOTE: do not apply CSS filter here — on iOS Safari (PWA standalone),
+     filter on a fixed element with viewport-fit=cover can fail to paint
+     into the safe-area-inset-bottom region, exposing the body behind it.
+     Saturation is baked directly into the CSS variable colours instead. */
 }
 
 .bg-stage__floor {
   position: absolute;
   inset: 0;
-  /* Radial-composed pastel neon base. Three soft hotspots (pink top-left,
-     purple top-right, blue bottom-centre) sitting on a base diagonal blend,
-     so even with the animated blobs paused there's already a vivid 3-colour
-     radial gradient covering the whole viewport. */
+  /* Radial-composed pastel neon base with the deeper colour values. */
   background:
-    radial-gradient(ellipse 90% 80% at 18% 14%, #ffb1d6 0%, rgba(255, 177, 214, 0) 62%),
-    radial-gradient(ellipse 95% 85% at 84% 20%, #c9b3ff 0%, rgba(201, 179, 255, 0) 62%),
-    radial-gradient(ellipse 120% 100% at 50% 95%, #9fd1ff 0%, rgba(159, 209, 255, 0) 62%),
-    linear-gradient(135deg, #ff7fb8 0%, #b695ff 50%, #7fbdff 100%);
+    radial-gradient(ellipse 90% 80% at 18% 14%, #ff9bc8 0%, rgba(255, 155, 200, 0) 62%),
+    radial-gradient(ellipse 95% 85% at 84% 20%, #bd9fff 0%, rgba(189, 159, 255, 0) 62%),
+    radial-gradient(ellipse 120% 100% at 50% 95%, #8bc7ff 0%, rgba(139, 199, 255, 0) 62%),
+    linear-gradient(135deg, #ff66ac 0%, #a47bff 50%, #58aeff 100%);
 }
 
 .bg-stage__blob {
@@ -820,21 +818,21 @@ a#emergent-badge {
 }
 
 .bg-stage__blob--pink {
-  background: radial-gradient(circle at 50% 50%, #ff7fb8 0%, rgba(255, 127, 184, 0.6) 35%, rgba(255, 127, 184, 0) 65%);
+  background: radial-gradient(circle at 50% 50%, #ff66ac 0%, rgba(255, 102, 172, 0.6) 35%, rgba(255, 102, 172, 0) 65%);
   top: -28%;
   left: -25%;
   animation: blobPink 22s ease-in-out infinite;
 }
 
 .bg-stage__blob--purple {
-  background: radial-gradient(circle at 50% 50%, #b695ff 0%, rgba(182, 149, 255, 0.6) 35%, rgba(182, 149, 255, 0) 65%);
+  background: radial-gradient(circle at 50% 50%, #a47bff 0%, rgba(164, 123, 255, 0.6) 35%, rgba(164, 123, 255, 0) 65%);
   top: -30%;
   right: -28%;
   animation: blobPurple 26s ease-in-out infinite;
 }
 
 .bg-stage__blob--blue {
-  background: radial-gradient(circle at 50% 50%, #7fbdff 0%, rgba(127, 189, 255, 0.6) 35%, rgba(127, 189, 255, 0) 65%);
+  background: radial-gradient(circle at 50% 50%, #58aeff 0%, rgba(88, 174, 255, 0.6) 35%, rgba(88, 174, 255, 0) 65%);
   bottom: -38%;
   left: 50%;
   margin-left: -60vw;
