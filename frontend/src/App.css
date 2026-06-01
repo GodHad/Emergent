@@ -802,17 +802,6 @@ a#emergent-badge {
   }
 }
 
-/* In PWA standalone mode, the sticky title has 6px of extra padding-bottom
-   (inside the blurred pill) that doesn't exist in web mode. Compensate so
-   the visual gap above the first timestamp is identical in both. */
-@media (display-mode: standalone) {
-  .chat-feed > .date-separator:first-child,
-  .chat-feed > :first-child .date-separator,
-  .chat-feed .date-separator:first-of-type {
-    margin-top: 14px;
-  }
-}
-
 /* ---------------------------------------------------------------------------
    Dynamic 3-color radial background
    - 3 huge blurred blobs (yellow / pink / mint) that drift independently
@@ -944,6 +933,18 @@ a#emergent-badge {
 .chat-feed > :first-child .date-separator,
 .chat-feed .date-separator:first-of-type {
   margin-top: 20px;
+}
+
+/* In PWA standalone mode, the sticky title has 6px of extra padding-bottom
+   (inside the blurred pill) that doesn't exist in web mode. Compensate so
+   the visual gap above the first timestamp is identical in both. This rule
+   MUST come after the rule above so it actually wins for standalone. */
+@media (display-mode: standalone) {
+  .chat-feed > .date-separator:first-child,
+  .chat-feed > :first-child .date-separator,
+  .chat-feed .date-separator:first-of-type {
+    margin-top: 14px;
+  }
 }
 
 .date-separator__heart {
