@@ -75,6 +75,43 @@ function Home() {
   // It is intentionally NOT persisted — every fresh PWA launch replays it.
   const cinematicPlayedRef = useRef(false);
 
+  // Notification permission state — drives whether we show the small
+  // "enable notifications" pill below the title. Once it transitions to
+  // 'granted' or 'denied', the button hides forever and the layout is
+  // back to the original look.
+  const [notifPermission, setNotifPermission] = useState(() => {
+    if (typeof window === 'undefined' || typeof Notification === 'undefined') {
+      return 'unsupported';
+    }
+    return Notification.permission || 'default';
+  });
+  const [notifBusy, setNotifBusy] = useState(false);
+
+  // The pill should only appear inside the installed iOS PWA (standalone
+  // mode) when push is supported and permission is still 'default'.
+  const showNotifBtn =
+    typeof window !== 'undefined' &&
+    notifPermission === 'default' &&
+    isPushSupported() &&
+    isStandalonePWA();
+
+  const onEnableNotifications = async () => {
+    if (notifBusy) return;
+    setNotifBusy(true);
+    try {
+      await subscribeForPush(deviceId);
+    } catch (_e) {
+      /* iOS shows its own error UI; nothing to do here */
+    } finally {
+      // Re-read whatever the browser ended up with (granted / denied /
+      // dismissed-back-to-default) so the pill hides itself if applicable.
+      if (typeof Notification !== 'undefined') {
+        setNotifPermission(Notification.permission || 'default');
+      }
+      setNotifBusy(false);
+    }
+  };
+
   useEffect(() => {
     // iOS PWA viewport-fix.
     //
@@ -190,11 +227,20 @@ function Home() {
     if (typeof window === 'undefined') return undefined;
     registerServiceWorker().catch(() => {});
 
+    const syncPermission = () => {
+      if (typeof Notification !== 'undefined') {
+        setNotifPermission(Notification.permission || 'default');
+      }
+    };
+
     // Whenever the app becomes visible (open from background or tab switch),
-    // clear the unread badge for this device.
+    // clear the unread badge for this device AND re-sync notification
+    // permission state so the pill hides if the user enabled it via iOS
+    // Settings while the app was backgrounded.
     const onVisible = () => {
       if (document.visibilityState === 'visible') {
         clearBadge(deviceId).catch(() => {});
+        syncPermission();
       }
     };
     onVisible();
@@ -218,9 +264,8 @@ function Home() {
     // GESTURE path: if permission is still 'default', wait for the very
     // first user interaction (iOS requires a real gesture to show the
     // permission sheet) and then trigger the native iOS "Allow
-    // Notifications?" prompt. No custom popup, no extra dialog.
-    // We listen to a broad set of gestures so any interaction — tap, key,
-    // pointer — counts.
+    // Notifications?" prompt. This is a safety net for users who never
+    // tap the explicit "enable notifications" pill below the title.
     let firstGestureHandler = null;
     const gestureEvents = ['touchstart', 'click', 'pointerdown', 'keydown'];
     if (
@@ -233,7 +278,9 @@ function Home() {
         gestureEvents.forEach((evt) =>
           document.removeEventListener(evt, firstGestureHandler),
         );
-        subscribeForPush(deviceId).catch(() => {});
+        subscribeForPush(deviceId)
+          .catch(() => {})
+          .finally(syncPermission);
       };
       gestureEvents.forEach((evt) =>
         document.addEventListener(evt, firstGestureHandler, { passive: true, once: true }),
@@ -334,7 +381,7 @@ function Home() {
         const distance = targetY - startY;
         if (distance <= 0) return;
 
-        const duration = 1500; // ms — "cinematic" feel per design.
+        const duration = 250; // ms — fastest "snap with a whoosh" feel.
         const t0 = performance.now();
         let cancelled = false;
 
@@ -361,7 +408,7 @@ function Home() {
           }
         };
         requestAnimationFrame(step);
-      }, 350);
+      }, 100);
 
       return () => clearTimeout(startTimer);
     }
@@ -413,6 +460,19 @@ function Home() {
         <h1 className="app-title" data-testid={CHAT.title}>
           danya 🖤 rachel
         </h1>
+        {showNotifBtn && (
+          <button
+            type="button"
+            className="notif-btn"
+            onClick={onEnableNotifications}
+            disabled={notifBusy}
+            data-testid="enable-notifications-btn"
+            aria-label="enable notifications"
+          >
+            <span aria-hidden="true">🔔</span>
+            <span>{notifBusy ? 'enabling…' : 'enable notifications'}</span>
+          </button>
+        )}
         <ul className="chat-feed" data-testid={CHAT.feed}>
           {loading && posts.length === 0 && (
             <li className="empty-state" data-testid={CHAT.emptyState}>
