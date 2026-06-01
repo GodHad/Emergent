@@ -30,6 +30,7 @@ from dotenv import load_dotenv
 from fastapi import APIRouter, BackgroundTasks, FastAPI, HTTPException
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, ConfigDict, Field
+from py_vapid import Vapid01
 from pywebpush import WebPushException, webpush
 from starlette.middleware.cors import CORSMiddleware
 
@@ -46,15 +47,32 @@ MONGO_URL = os.environ["MONGO_URL"]
 DB_NAME = os.environ["DB_NAME"]
 EMERGENT_LLM_KEY = os.environ.get("EMERGENT_LLM_KEY") or ""
 VAPID_PUBLIC_KEY = os.environ.get("VAPID_PUBLIC_KEY", "").strip()
-VAPID_PRIVATE_KEY_PEM = os.environ.get("VAPID_PRIVATE_KEY_PEM", "").strip()
+VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY", "").strip()
 VAPID_CONTACT_EMAIL = (
     os.environ.get("VAPID_CONTACT_EMAIL") or "mailto:hi@danya-rachel.app"
 )
 
 if not EMERGENT_LLM_KEY:
     logging.warning("EMERGENT_LLM_KEY missing — translation/STT will fail until set.")
-if not VAPID_PUBLIC_KEY or not VAPID_PRIVATE_KEY_PEM:
+if not VAPID_PUBLIC_KEY or not VAPID_PRIVATE_KEY:
     logging.warning("VAPID keys missing — push notifications will be no-op.")
+
+# Build a Vapid01 instance from our raw base64url-encoded private key string.
+# pywebpush will NOT accept a raw base64url private key directly (it expects
+# either a PEM-encoded PKCS8 file or a Vapid object), so we eagerly wrap it
+# here once at startup. If parsing fails we log a clear error and disable
+# push delivery rather than crashing on every post.
+VAPID_INSTANCE: Optional[Vapid01] = None
+if VAPID_PRIVATE_KEY:
+    try:
+        VAPID_INSTANCE = Vapid01.from_raw(private_raw=VAPID_PRIVATE_KEY.encode("utf-8"))
+    except Exception as exc:  # noqa: BLE001
+        logging.error(
+            "Failed to load VAPID_PRIVATE_KEY (raw base64url expected): %s. "
+            "Push notifications will be DISABLED until this is fixed.",
+            exc,
+        )
+        VAPID_INSTANCE = None
 
 # ---------------------------------------------------------------------------
 # Mongo
@@ -393,20 +411,32 @@ def _build_push_body(post: Post) -> str:
     return "new post"
 
 
-def _send_one_push_sync(subscription: Dict[str, Any], payload: Dict[str, Any]) -> None:
-    """Synchronously send one web push; logs and swallows failures."""
+def _send_one_push_sync(subscription: Dict[str, Any], payload: Dict[str, Any]) -> Optional[int]:
+    """Synchronously send one web push.
+
+    Returns the upstream HTTP status code on a WebPushException (so the
+    caller can prune 404/410 dead subscriptions), or None on success / on
+    unrecoverable internal errors.
+    """
+    if VAPID_INSTANCE is None:
+        logger.warning("push send skipped: VAPID key not loaded")
+        return None
     try:
         webpush(
             subscription_info=subscription,
             data=json.dumps(payload),
-            vapid_private_key=VAPID_PRIVATE_KEY_PEM,
+            vapid_private_key=VAPID_INSTANCE,
             vapid_claims={"sub": VAPID_CONTACT_EMAIL},
         )
+        return None
     except WebPushException as exc:
         # Common case: 410 Gone == subscription expired / unsubscribed.
-        logger.warning("push send failed: %s", exc)
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        logger.warning("push send failed (%s): %s", status, exc)
+        return status
     except Exception as exc:  # noqa: BLE001
         logger.warning("push send unexpected error: %s", exc)
+        return None
 
 
 async def send_push_to_others(post: Post) -> None:
@@ -418,7 +448,7 @@ async def send_push_to_others(post: Post) -> None:
         title = "🖤"
         body  = one-line preview of the post (no sender name).
     """
-    if not (VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY_PEM):
+    if not (VAPID_PUBLIC_KEY and VAPID_INSTANCE):
         return
 
     body_line = _build_push_body(post)
@@ -446,7 +476,16 @@ async def send_push_to_others(post: Post) -> None:
             "post_id": post.id,
         }
         # Run the synchronous pywebpush call off the event loop.
-        await asyncio.to_thread(_send_one_push_sync, rec["subscription"], payload)
+        status = await asyncio.to_thread(_send_one_push_sync, rec["subscription"], payload)
+        # Prune dead subscriptions (404 = not found, 410 = gone/unsubscribed).
+        # Apple/Mozilla/Google all use these codes to signal a permanently
+        # dead push token. Keeping them around would just spam logs forever.
+        if status in (404, 410):
+            try:
+                await push_subs_col.delete_one({"_id": rec["_id"]})
+                logger.info("pruned dead push subscription for device %s", rec.get("device_id"))
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("failed to prune dead subscription: %s", exc)
 
 
 # ---------------------------------------------------------------------------

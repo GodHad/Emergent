@@ -1,26 +1,22 @@
 [
   {
-    "content": "Install pywebpush and generate VAPID keys, save to backend/.env",
+    "content": "Fix VAPID key loading in server.py to use Vapid01.from_raw() so pywebpush accepts it",
     "status": "completed"
   },
   {
-    "content": "Update server.py with push subscription endpoints + new-post push trigger",
+    "content": "Verify push send no longer throws 'Invalid EC key' / ASN.1 error",
     "status": "completed"
   },
   {
-    "content": "Create service worker (sw.js) for handling push + badge updates",
+    "content": "Restart backend and run a smoke test creating a post that triggers push delivery",
     "status": "completed"
   },
   {
-    "content": "Create push notifications helper lib (frontend)",
+    "content": "Confirm no regressions to existing /api/posts, /api/translate, /api/transcribe",
     "status": "completed"
   },
   {
-    "content": "Add notification permission UI button + name prompt + clear badge on app open",
-    "status": "completed"
-  },
-  {
-    "content": "Test backend endpoints via curl + verify SW registration in browser",
+    "content": "Bonus: auto-prune dead (404/410) push subscriptions to keep DB clean",
     "status": "completed"
   }
 ]
