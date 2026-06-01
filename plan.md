@@ -166,6 +166,11 @@
 
 ---
 
+## 5) Recent Fixes
+- **Lowercase tab title fix (COMPLETED)**: `/app/frontend/public/index.html` had lowercase `<title>danya &amp; rachel</title>`, `<meta name="apple-mobile-web-app-title" content="danya & rachel">`, and `<meta name="description">` correctly set, but the live Webpack Dev Server was still serving stale capitalized HTML. Resolved by running `supervisorctl restart frontend`. Verified via `curl` on both localhost:3000 and the public preview URL — all three tags now serve lowercase "danya". Visual screenshot also confirms tab title and on-screen header read "danya 🖤 rachel" in full lowercase.
+
+---
+
 ## 4) Success Criteria
 ✅ **Achieved**
 - Phase 1: POC proves EN↔RU translation and Whisper STT with usable word timestamps.
