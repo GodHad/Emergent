@@ -9,18 +9,18 @@
   --font-sans: Verdana, Geneva, Tahoma, sans-serif;
   --text: #000000;
 
-  --bg-1: #ff85c0;
-  --bg-2: #b695ff;
-  --bg-3: #7fbdff;
-  --bg-4: #5be6b0;
-  --bg-5: #ffc080;
+  --bg-1: #ffa6f0;
+  --bg-2: #e3baff;
+  --bg-3: #9fecff;
+  --bg-4: #72ffdc;
+  --bg-5: #fff0a0;
 
   --bg-gradient:
-    radial-gradient(1200px 800px at 15% 10%, rgba(255, 133, 192, 0.95) 0%, rgba(255, 133, 192, 0.35) 45%, rgba(255, 133, 192, 0) 70%),
-    radial-gradient(1000px 700px at 85% 20%, rgba(182, 149, 255, 0.95) 0%, rgba(182, 149, 255, 0.35) 45%, rgba(182, 149, 255, 0) 70%),
-    radial-gradient(1100px 800px at 30% 85%, rgba(127, 189, 255, 0.95) 0%, rgba(127, 189, 255, 0.35) 45%, rgba(127, 189, 255, 0) 70%),
-    radial-gradient(900px 700px at 80% 80%, rgba(91, 230, 176, 0.95) 0%, rgba(91, 230, 176, 0.35) 45%, rgba(91, 230, 176, 0) 70%),
-    linear-gradient(135deg, #ff85c0 0%, #b695ff 22%, #7fbdff 48%, #5be6b0 72%, #ffc080 100%);
+    radial-gradient(1200px 800px at 15% 10%, rgba(255, 166, 240, 0.95) 0%, rgba(255, 166, 240, 0.35) 45%, rgba(255, 166, 240, 0) 70%),
+    radial-gradient(1000px 700px at 85% 20%, rgba(227, 186, 255, 0.95) 0%, rgba(227, 186, 255, 0.35) 45%, rgba(227, 186, 255, 0) 70%),
+    radial-gradient(1100px 800px at 30% 85%, rgba(159, 236, 255, 0.95) 0%, rgba(159, 236, 255, 0.35) 45%, rgba(159, 236, 255, 0) 70%),
+    radial-gradient(900px 700px at 80% 80%, rgba(114, 255, 220, 0.95) 0%, rgba(114, 255, 220, 0.35) 45%, rgba(114, 255, 220, 0) 70%),
+    linear-gradient(135deg, #ffa6f0 0%, #e3baff 22%, #9fecff 48%, #72ffdc 72%, #fff0a0 100%);
 
   --bubble-bg: rgba(255, 255, 255, 0.5);
   --composer-bg: rgba(255, 255, 255, 0.5);
