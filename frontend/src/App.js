@@ -43,25 +43,62 @@ function Home() {
 
   useEffect(() => {
     // iOS Safari URL-bar auto-hide hack.
-    // When the app is launched as a regular Safari bookmark (NOT as a true
-    // PWA from the home screen), iOS shows a bottom toolbar/URL bar that
-    // can only be hidden by the user manually scrolling.  Programmatically
-    // scrolling a few pixels down on load nudges iOS to collapse that bar.
-    // Skipped entirely in true PWA standalone mode where the bar never exists.
+    //
+    // When the app is opened as a Safari bookmark (NOT as a true PWA from
+    // the home screen) iOS shows a bottom toolbar/URL bar.  iOS deliberately
+    // prevents JS from hiding that bar without user interaction, but we can
+    // strongly nudge it by:
+    //   1. Ensuring the document is taller than the viewport (so a scroll
+    //      is actually possible at all).
+    //   2. Firing scrollTo(0, large_y) several times after first paint.
+    //   3. Re-firing on the first user touch, which iOS DOES honour.
+    //
+    // In true PWA standalone mode the bar never exists, so we skip entirely.
     const isStandalone =
       window.matchMedia?.('(display-mode: standalone)').matches ||
       window.navigator?.standalone === true;
-    if (isStandalone) return;
+    if (isStandalone) return undefined;
 
-    // Run after first paint so the page has real scrollable content.
-    const t = setTimeout(() => {
+    // 1) Ensure body is taller than viewport so iOS will allow a scroll.
+    const prevMinHeight = document.body.style.minHeight;
+    document.body.style.minHeight = `calc(100vh + 120px)`;
+
+    // 2) Try to nudge the URL bar away repeatedly.
+    const nudge = () => {
       try {
-        window.scrollTo(0, 1);
+        window.scrollTo(0, 80);
+        // Some iOS versions need a second push after layout settles.
+        requestAnimationFrame(() => {
+          window.scrollTo(0, 80);
+        });
       } catch (_e) {
         /* no-op */
       }
-    }, 150);
-    return () => clearTimeout(t);
+    };
+    const timers = [
+      setTimeout(nudge, 50),
+      setTimeout(nudge, 200),
+      setTimeout(nudge, 600),
+      setTimeout(nudge, 1200),
+    ];
+
+    // 3) On first real touch (iOS allows scroll then), nudge again
+    //    and restore body height.
+    const onFirstTouch = () => {
+      nudge();
+      document.body.style.minHeight = prevMinHeight;
+      window.removeEventListener('touchstart', onFirstTouch);
+      window.removeEventListener('click', onFirstTouch);
+    };
+    window.addEventListener('touchstart', onFirstTouch, { passive: true, once: true });
+    window.addEventListener('click', onFirstTouch, { once: true });
+
+    return () => {
+      timers.forEach(clearTimeout);
+      window.removeEventListener('touchstart', onFirstTouch);
+      window.removeEventListener('click', onFirstTouch);
+      document.body.style.minHeight = prevMinHeight;
+    };
   }, []);
 
   useEffect(() => {
