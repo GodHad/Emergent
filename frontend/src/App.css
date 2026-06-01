@@ -595,6 +595,81 @@ a#emergent-badge {
 }
 
 /* ---------------------------------------------------------------------------
+   Dynamic 3-color radial background
+   - 3 huge blurred blobs (yellow / pink / mint) that drift independently
+   - Each blob is bigger than the viewport so its motion reads as a slow
+     "breathing" of the whole gradient, not as a discrete moving shape
+--------------------------------------------------------------------------- */
+.bg-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  isolation: isolate;
+}
+
+.bg-stage__floor {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, #ffe15b 0%, #ff7fb8 50%, #4dffa6 100%);
+}
+
+.bg-stage__blob {
+  position: absolute;
+  width: 120vw;
+  height: 110vh;
+  border-radius: 50%;
+  filter: blur(110px);
+  opacity: 0.95;
+  will-change: transform;
+}
+
+.bg-stage__blob--yellow {
+  background: radial-gradient(circle at 50% 50%, #ffe15b 0%, rgba(255, 225, 91, 0.6) 35%, rgba(255, 225, 91, 0) 65%);
+  top: -30%;
+  left: -30%;
+  animation: blobYellow 22s ease-in-out infinite;
+}
+
+.bg-stage__blob--pink {
+  background: radial-gradient(circle at 50% 50%, #ff7fb8 0%, rgba(255, 127, 184, 0.6) 35%, rgba(255, 127, 184, 0) 65%);
+  top: -30%;
+  right: -30%;
+  animation: blobPink 26s ease-in-out infinite;
+}
+
+.bg-stage__blob--mint {
+  background: radial-gradient(circle at 50% 50%, #4dffa6 0%, rgba(77, 255, 166, 0.6) 35%, rgba(77, 255, 166, 0) 65%);
+  bottom: -40%;
+  left: 50%;
+  margin-left: -60vw;
+  animation: blobMint 30s ease-in-out infinite;
+}
+
+@keyframes blobYellow {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33%      { transform: translate(8%, 6%) scale(1.04); }
+  66%      { transform: translate(4%, 10%) scale(0.98); }
+}
+@keyframes blobPink {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33%      { transform: translate(-7%, 8%) scale(1.05); }
+  66%      { transform: translate(-3%, 12%) scale(0.97); }
+}
+@keyframes blobMint {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33%      { transform: translate(-5%, -6%) scale(1.04); }
+  66%      { transform: translate(6%, -10%) scale(0.97); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bg-stage__blob {
+    animation: none !important;
+  }
+}
+
+/* ---------------------------------------------------------------------------
    Click-to-flip time card inside bubbles
 --------------------------------------------------------------------------- */
 .bubble {

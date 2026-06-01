@@ -55,13 +55,16 @@ export const SparkleRainCanvas = () => {
       ctx.rotate(p.rot);
       ctx.globalAlpha = tw;
       ctx.fillStyle = '#000';
-      const s = p.size;
-      // Diamond shape
+      // 4-pointed sparkle (astroid / Steelmark-style) — quadratic Béziers
+      // curve inward between each tip to give the classic concave-star look.
+      const r = p.size * 1.8;
+      const c = r * 0.18; // smaller = more pointy spikes
       ctx.beginPath();
-      ctx.moveTo(0, -s);
-      ctx.lineTo(s * 0.45, 0);
-      ctx.lineTo(0, s);
-      ctx.lineTo(-s * 0.45, 0);
+      ctx.moveTo(0, -r);
+      ctx.quadraticCurveTo(c, -c, r, 0);
+      ctx.quadraticCurveTo(c, c, 0, r);
+      ctx.quadraticCurveTo(-c, c, -r, 0);
+      ctx.quadraticCurveTo(-c, -c, 0, -r);
       ctx.closePath();
       ctx.fill();
       ctx.restore();

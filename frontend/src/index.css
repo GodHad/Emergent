@@ -9,32 +9,14 @@
   --font-sans: Verdana, Geneva, Tahoma, sans-serif;
   --text: #000000;
 
-  /* 3 vivid neon-pastel radials arranged in a triangle:
-     yellow (top-left), pink (top-right), blue (covering the bottom).
-     Adjacent pair blends are always vivid (yellow+pink = coral,
-     pink+blue = purple, yellow+blue = mint), and a 3-stop linear
-     base ensures full coverage with no grey gaps. */
-  --bg-1: #ffe15b;   /* neon-pastel yellow — top-left  */
-  --bg-2: #ff7fb8;   /* neon-pastel pink   — top-right */
-  --bg-3: #7fbdff;   /* neon-pastel blue   — bottom    */
+  /* 3 vivid neon-pastel colors: yellow, pink, mint.
+     A simple static linear fallback lives here on body;
+     the dynamic animated stage is rendered by <BackgroundGradient />. */
+  --bg-1: #ffe15b;   /* neon-pastel yellow */
+  --bg-2: #ff7fb8;   /* neon-pastel pink   */
+  --bg-3: #4dffa6;   /* bright neon mint   */
 
-  --bg-gradient:
-    radial-gradient(ellipse 80vw 75vh at 10% 15%,
-      #ffe15b 0%,
-      rgba(255, 225, 91, 0.85) 22%,
-      rgba(255, 225, 91, 0.45) 45%,
-      rgba(255, 225, 91, 0) 70%),
-    radial-gradient(ellipse 80vw 75vh at 90% 18%,
-      #ff7fb8 0%,
-      rgba(255, 127, 184, 0.85) 22%,
-      rgba(255, 127, 184, 0.45) 45%,
-      rgba(255, 127, 184, 0) 70%),
-    radial-gradient(ellipse 100vw 85vh at 50% 105%,
-      #7fbdff 0%,
-      rgba(127, 189, 255, 0.9) 25%,
-      rgba(127, 189, 255, 0.5) 50%,
-      rgba(127, 189, 255, 0) 75%),
-    linear-gradient(135deg, #ffe15b 0%, #ff7fb8 50%, #7fbdff 100%);
+  --bg-gradient: linear-gradient(135deg, #ffe15b 0%, #ff7fb8 50%, #4dffa6 100%);
 
   --bubble-bg: rgba(255, 255, 255, 0.5);
   --composer-bg: rgba(255, 255, 255, 0.5);
