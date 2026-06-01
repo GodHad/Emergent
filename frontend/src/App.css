@@ -793,6 +793,14 @@ a#emergent-badge {
   overflow: hidden;
   pointer-events: none;
   isolation: isolate;
+  /* Force a permanent GPU compositing layer so iOS keeps this element
+     painted at all times — particularly during keyboard show/hide
+     transitions where it would otherwise flash a white strip. */
+  transform: translateZ(0);
+  -webkit-transform: translateZ(0);
+  will-change: transform;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
   /* NOTE: do NOT add CSS `filter` here — on iOS Safari (PWA standalone),
      filter on a fixed element with viewport-fit=cover can fail to paint
      into the safe-area-inset-bottom region, exposing the body behind it.

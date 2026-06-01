@@ -77,6 +77,37 @@ body {
   overflow-x: hidden;
   /* Prevent rubber-band overscroll revealing the body background. */
   overscroll-behavior: none;
+  /* Allow the gradient to extend into the home-indicator zone in iOS PWA. */
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Hard-glue gradient layer that ALWAYS extends past the iOS PWA
+   safe-area-inset-bottom region — using a body pseudo-element gives us
+   a paint layer that iOS doesn't clip the same way it does fixed children.
+   This is the same trick used to fix the initial-load white bar; we apply
+   it via the body so it covers every viewport-change moment too
+   (keyboard show/hide, orientation change, etc.). */
+body::before {
+  content: "";
+  position: fixed;
+  top: -200px;
+  left: -200px;
+  right: -200px;
+  bottom: -400px;
+  width: calc(100vw + 400px);
+  height: calc(100vh + 600px);
+  background:
+    radial-gradient(ellipse 90% 80% at 18% 14%, #ff9bc8 0%, rgba(255, 155, 200, 0) 62%),
+    radial-gradient(ellipse 95% 85% at 84% 20%, #bd9fff 0%, rgba(189, 159, 255, 0) 62%),
+    radial-gradient(ellipse 120% 100% at 50% 95%, #8bc7ff 0%, rgba(139, 199, 255, 0) 62%),
+    linear-gradient(135deg, #ff66ac 0%, #a47bff 50%, #58aeff 100%);
+  z-index: -1;
+  pointer-events: none;
+  /* Keep on its own GPU layer so iOS doesn't drop the paint during
+     viewport transitions (keyboard show/hide). */
+  transform: translateZ(0);
+  -webkit-transform: translateZ(0);
+  will-change: transform;
 }
 
 code {
