@@ -612,7 +612,7 @@ a#emergent-badge {
 .bg-stage__floor {
   position: absolute;
   inset: 0;
-  background: linear-gradient(135deg, #ffe15b 0%, #ff7fb8 50%, #4dffa6 100%);
+  background: linear-gradient(135deg, #ff7fb8 0%, #b695ff 50%, #7fbdff 100%);
 }
 
 .bg-stage__blob {
@@ -625,39 +625,39 @@ a#emergent-badge {
   will-change: transform;
 }
 
-.bg-stage__blob--yellow {
-  background: radial-gradient(circle at 50% 50%, #ffe15b 0%, rgba(255, 225, 91, 0.6) 35%, rgba(255, 225, 91, 0) 65%);
-  top: -30%;
-  left: -30%;
-  animation: blobYellow 22s ease-in-out infinite;
-}
-
 .bg-stage__blob--pink {
   background: radial-gradient(circle at 50% 50%, #ff7fb8 0%, rgba(255, 127, 184, 0.6) 35%, rgba(255, 127, 184, 0) 65%);
-  top: -30%;
-  right: -30%;
-  animation: blobPink 26s ease-in-out infinite;
+  top: -28%;
+  left: -25%;
+  animation: blobPink 22s ease-in-out infinite;
 }
 
-.bg-stage__blob--mint {
-  background: radial-gradient(circle at 50% 50%, #4dffa6 0%, rgba(77, 255, 166, 0.6) 35%, rgba(77, 255, 166, 0) 65%);
-  bottom: -40%;
+.bg-stage__blob--purple {
+  background: radial-gradient(circle at 50% 50%, #b695ff 0%, rgba(182, 149, 255, 0.6) 35%, rgba(182, 149, 255, 0) 65%);
+  top: -30%;
+  right: -28%;
+  animation: blobPurple 26s ease-in-out infinite;
+}
+
+.bg-stage__blob--blue {
+  background: radial-gradient(circle at 50% 50%, #7fbdff 0%, rgba(127, 189, 255, 0.6) 35%, rgba(127, 189, 255, 0) 65%);
+  bottom: -38%;
   left: 50%;
   margin-left: -60vw;
-  animation: blobMint 30s ease-in-out infinite;
+  animation: blobBlue 30s ease-in-out infinite;
 }
 
-@keyframes blobYellow {
+@keyframes blobPink {
   0%, 100% { transform: translate(0, 0) scale(1); }
   33%      { transform: translate(8%, 6%) scale(1.04); }
   66%      { transform: translate(4%, 10%) scale(0.98); }
 }
-@keyframes blobPink {
+@keyframes blobPurple {
   0%, 100% { transform: translate(0, 0) scale(1); }
   33%      { transform: translate(-7%, 8%) scale(1.05); }
   66%      { transform: translate(-3%, 12%) scale(0.97); }
 }
-@keyframes blobMint {
+@keyframes blobBlue {
   0%, 100% { transform: translate(0, 0) scale(1); }
   33%      { transform: translate(-5%, -6%) scale(1.04); }
   66%      { transform: translate(6%, -10%) scale(0.97); }
@@ -667,6 +667,47 @@ a#emergent-badge {
   .bg-stage__blob {
     animation: none !important;
   }
+}
+
+/* ---------------------------------------------------------------------------
+   Date-change separator (between posts when the day rolls over in either tz)
+--------------------------------------------------------------------------- */
+.date-separator {
+  list-style: none;
+  margin: 18px 0 14px;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+  justify-items: center;
+  text-align: center;
+  font-family: var(--font-sans);
+  font-size: 9pt;
+  line-height: 1.35;
+  color: #000;
+}
+
+.date-separator__rule {
+  width: calc(100% - 64px);
+  margin: 0 32px 6px;
+  height: 1px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 0;
+  justify-self: stretch;
+}
+
+.date-separator__heart {
+  font-size: 11pt;
+  line-height: 1;
+  margin-bottom: 2px;
+}
+
+.date-separator__line {
+  font-family: var(--font-sans);
+  font-size: 9pt;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ---------------------------------------------------------------------------

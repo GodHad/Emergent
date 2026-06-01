@@ -9,14 +9,14 @@
   --font-sans: Verdana, Geneva, Tahoma, sans-serif;
   --text: #000000;
 
-  /* 3 vivid neon-pastel colors: yellow, pink, mint.
+  /* 3 vivid neon-pastel colors: pink, purple, blue.
      A simple static linear fallback lives here on body;
      the dynamic animated stage is rendered by <BackgroundGradient />. */
-  --bg-1: #ffe15b;   /* neon-pastel yellow */
-  --bg-2: #ff7fb8;   /* neon-pastel pink   */
-  --bg-3: #4dffa6;   /* bright neon mint   */
+  --bg-1: #ff7fb8;   /* neon-pastel pink   */
+  --bg-2: #b695ff;   /* neon-pastel purple */
+  --bg-3: #7fbdff;   /* neon-pastel blue   */
 
-  --bg-gradient: linear-gradient(135deg, #ffe15b 0%, #ff7fb8 50%, #4dffa6 100%);
+  --bg-gradient: linear-gradient(135deg, #ff7fb8 0%, #b695ff 50%, #7fbdff 100%);
 
   --bubble-bg: rgba(255, 255, 255, 0.5);
   --composer-bg: rgba(255, 255, 255, 0.5);

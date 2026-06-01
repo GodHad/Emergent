@@ -6,8 +6,10 @@ import { CursorTrail } from '@/components/CursorTrail';
 import { BackgroundGradient } from '@/components/BackgroundGradient';
 import { ChatBubble } from '@/components/ChatBubble';
 import { Composer } from '@/components/Composer';
+import { DateSeparator } from '@/components/DateSeparator';
 import { http } from '@/lib/api';
 import { getDeviceId } from '@/lib/deviceId';
+import { whichDateChanged } from '@/lib/formatTimes';
 import { CHAT } from '@/constants/testIds';
 
 function useDeviceId() {
@@ -115,14 +117,22 @@ function Home() {
               no posts yet — start the conversation 🖤
             </li>
           )}
-          {posts.map((p) => (
-            <ChatBubble
-              key={p.id}
-              post={p}
-              isMine={p.device_id === deviceId}
-              isGlowing={glowing.has(p.id)}
-            />
-          ))}
+          {posts.map((p, idx) => {
+            const prev = idx > 0 ? posts[idx - 1] : null;
+            const dateChange = prev ? whichDateChanged(prev, p) : null;
+            return (
+              <React.Fragment key={p.id}>
+                {dateChange && (
+                  <DateSeparator post={p} changedAt={dateChange} />
+                )}
+                <ChatBubble
+                  post={p}
+                  isMine={p.device_id === deviceId}
+                  isGlowing={glowing.has(p.id)}
+                />
+              </React.Fragment>
+            );
+          })}
           <li ref={feedEndRef} aria-hidden="true" />
         </ul>
       </div>
