@@ -1,22 +1,22 @@
 [
   {
-    "content": "Convert Composer textarea to contenteditable div (kills iOS form-assistant bar)",
+    "content": "Stop fighting iOS form-assistant bar (user accepted it as iOS reality)",
     "status": "completed"
   },
   {
-    "content": "Simplify visualViewport math in App.js (kill glitches/bouncing)",
+    "content": "Remove visualViewport JS keyboard math (was double-offsetting against interactive-widget=resizes-content)",
     "status": "completed"
   },
   {
-    "content": "Update App.css: shorten/remove composer transition + style contenteditable",
+    "content": "Remove keyboard-triggered scroll nudges (page was jumping 60px on every keyboard show/hide)",
     "status": "completed"
   },
   {
-    "content": "Verify esbuild compiles + smoke test in preview",
+    "content": "Simplify .composer-wrap CSS to plain fixed+bottom:0 (let viewport meta handle keyboard)",
     "status": "completed"
   },
   {
-    "content": "Hand to user for iOS hard-reset test",
+    "content": "User redeploys to production + iOS hard reset + tests sticking + glitch-free",
     "status": "in_progress"
   }
 ]
