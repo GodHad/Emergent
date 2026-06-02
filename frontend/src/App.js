@@ -194,40 +194,60 @@ function Home() {
   }, []);
 
   useEffect(() => {
-    // iOS PWA layout lock.
+    // iOS PWA viewport-fix.
     //
-    // ONLY runs inside the installed PWA (standalone mode) — never on
-    // the regular browser/website version.
-    //
-    // We set a `.pwa-standalone` class on the <html> element so CSS in
-    // App.css can apply a different layout for iOS PWA mode: the body
-    // and html are locked to the viewport height (no scroll on the
-    // body), and instead the .chat-feed scrolls internally.
-    //
-    // WHY: the PREVIOUS implementation set `body.minHeight = 100vh + 80px`
-    // to give a 60-px scrollTo() somewhere to scroll, which was meant
-    // to force iOS to repaint the safe-area-inset-bottom region. That
-    // 80 px of scrollable slack turned out to be the SINGLE biggest
-    // cause of the composer drifting around: when iOS opens the
-    // keyboard and auto-scrolls the page to keep the focused input
-    // visible, `position: fixed` elements get dragged along because
-    // the layout viewport is scrollable. With the body locked and the
-    // scroll moved into .chat-feed, iOS has nothing it can scroll
-    // → fixed elements stay glued where they belong, and the user can
-    // still scroll back through history (inside the feed).
-    //
-    // The safe-area paint bug the slack was added for is now covered
-    // by `body::before` in index.css, which is a fixed gradient layer
-    // that extends 600 px past the viewport edges so iOS cannot
-    // expose any unpainted strip even when its inset reporting glitches.
+    // ONLY runs inside the installed PWA (standalone mode) — never on the
+    // regular browser/website version.  Performs ONE clean scroll-and-back
+    // per viewport-change event (initial load + keyboard show/hide), which
+    // is just enough to force iOS to repaint the safe-area-inset-bottom
+    // region without firing repeated scrolls that would interrupt the user.
     const isStandalone =
       window.matchMedia?.('(display-mode: standalone)').matches ||
       window.navigator?.standalone === true;
     if (!isStandalone) return undefined;
 
-    document.documentElement.classList.add('pwa-standalone');
+    // Quiet 80 px of slack at the bottom so the programmatic scroll always
+    // has somewhere to go (invisible to the user, hidden under the composer).
+    const prevMinHeight = document.body.style.minHeight;
+    document.body.style.minHeight = `calc(100vh + 80px)`;
+
+    const nudge = () => {
+      try {
+        window.scrollTo(0, 60);
+        requestAnimationFrame(() => {
+          window.scrollTo(0, 0);
+        });
+      } catch (_e) {
+        /* no-op */
+      }
+    };
+
+    // ONE scroll shortly after first paint.
+    const initialTimer = setTimeout(nudge, 300);
+
+    // ONE scroll after each viewport change (keyboard show/hide, rotation),
+    // debounced so it fires exactly once per event.
+    let resizeTimer = null;
+    const onViewportChange = () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(nudge, 250);
+    };
+
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', onViewportChange);
+    } else {
+      window.addEventListener('resize', onViewportChange);
+    }
+
     return () => {
-      document.documentElement.classList.remove('pwa-standalone');
+      clearTimeout(initialTimer);
+      clearTimeout(resizeTimer);
+      if (window.visualViewport) {
+        window.visualViewport.removeEventListener('resize', onViewportChange);
+      } else {
+        window.removeEventListener('resize', onViewportChange);
+      }
+      document.body.style.minHeight = prevMinHeight;
     };
   }, []);
 
