@@ -509,19 +509,14 @@ async def send_push_to_others(post: Post) -> None:
         body_line = (
             "1 new message" if new_count == 1 else f"{new_count} new messages"
         )
-        # New 2-line iOS banner contract:
-        #   Bold line (title)   — the SENDER's identity ("danya" or "rachel")
-        #                          dynamically, so the recipient sees who the
-        #                          message is from at a glance.
-        #   Regular line (body) — "1 new message" / "N new messages".
-        # The per-identity manifest's `name` is intentionally a zero-width
-        # space so iOS doesn't render a separate app-name header line above
-        # the bold title. The product name ("danya & rachel") still lives
-        # in apple-mobile-web-app-title for the install dialog and the
-        # home-screen icon label only — never in the push banner.
-        # If sender hadn't picked an identity yet at post time, fall back
-        # to "new message" rather than an emoji.
-        title_line = (post.author_name or "").strip() or "new message"
+        # Every push banner now reads the same way:
+        #   Bold line (title)   — "my love"     (the app's display name)
+        #   Regular line (body) — "1 new message" / "N new messages"
+        # The identity picker has been removed entirely; posts are anonymous
+        # and bubble alignment is decided on the client by device_id only.
+        # author_name is intentionally ignored — kept here only so legacy
+        # clients can still post without 422'ing.
+        title_line = "my love"
         payload = {
             "title": title_line,
             "body": body_line,
@@ -763,7 +758,7 @@ async def get_unread(device_id: str) -> dict[str, int]:
 
 
 @api.post("/push/test/{device_id}")
-async def push_test(device_id: str, as_identity: str = "") -> dict[str, Any]:
+async def push_test(device_id: str) -> dict[str, Any]:
     """Fire a test push notification at a specific device immediately.
 
     Used by the "enable notifications" button so the user gets visible
@@ -772,17 +767,12 @@ async def push_test(device_id: str, as_identity: str = "") -> dict[str, Any]:
     410 etc.) so the front-end can show a precise error if something
     went wrong.
 
-    The test banner mirrors the new real-push 2-line layout exactly,
-    but with a body line that unambiguously confirms enablement:
-        Bold line (title)   — the SENDER name from THIS recipient's
-                               POV ("danya" if I'm rachel, etc.)
+    The test banner mirrors the real-push 2-line layout exactly:
+        Bold line (title)   — "my love" (the app's display name)
         Regular line (body) — "notifications enabled"
     `force_show=true` is set so the service worker renders this banner
     even though the user is, by definition, inside the app when the
     test push fires.
-    If `as_identity` is missing/unknown the title falls back to
-    "new message" — the same neutral string used for real posts where
-    the sender hadn't picked an identity yet.
     """
     if not VAPID_INSTANCE:
         return {"ok": False, "error": "vapid key not loaded on backend"}
@@ -790,15 +780,7 @@ async def push_test(device_id: str, as_identity: str = "") -> dict[str, Any]:
     if not doc or not doc.get("subscription"):
         return {"ok": False, "error": "no subscription for this device"}
 
-    # Compute the SENDER name (opposite identity). This becomes the bold
-    # line of the banner.
-    identity_clean = (as_identity or "").strip().lower()
-    if identity_clean == "danya":
-        title_line = "rachel"
-    elif identity_clean == "rachel":
-        title_line = "danya"
-    else:
-        title_line = "new message"
+    title_line = "my love"
 
     payload = {
         "title": title_line,

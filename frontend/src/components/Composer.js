@@ -47,7 +47,7 @@ const AUDIO_MIMES = [
   'audio/mp4',
 ];
 
-export const Composer = ({ onSent, deviceId, identity }) => {
+export const Composer = ({ onSent, deviceId }) => {
   const [text, setText] = useState('');
   const [media, setMedia] = useState([]); // [{kind, mime, data_url, name}]
   const [recordedAudio, setRecordedAudio] = useState(null); // {data_url, mime, duration}
@@ -335,7 +335,7 @@ export const Composer = ({ onSent, deviceId, identity }) => {
         text: text.trim(),
         media,
         audio: audioPayload,
-        author_name: identity || '',
+        author_name: '',
       };
 
       const resp = await http.post('/posts', body);

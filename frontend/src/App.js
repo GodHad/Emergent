@@ -21,10 +21,9 @@ import {
 } from '@/lib/pushNotifications';
 import { CHAT } from '@/constants/testIds';
 import {
-  isSoundEnabled as readSoundEnabled,
-  setSoundEnabled as writeSoundEnabled,
   playReceived,
   playTranslation,
+  primeAudioOnFirstGesture,
 } from '@/lib/sounds';
 
 const POSTS_CACHE_KEY = 'danya-rachel-posts-cache-v1';
@@ -51,27 +50,6 @@ function writeCachedPosts(posts) {
 function useDeviceId() {
   const [id] = useState(() => getDeviceId());
   return id;
-}
-
-const IDENTITY_STORAGE_KEY = 'chat_identity_v1';
-
-function readIdentity() {
-  if (typeof window === 'undefined') return null;
-  try {
-    const v = window.localStorage.getItem(IDENTITY_STORAGE_KEY);
-    return v === 'danya' || v === 'rachel' ? v : null;
-  } catch (_e) {
-    return null;
-  }
-}
-
-function writeIdentity(name) {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(IDENTITY_STORAGE_KEY, name);
-  } catch (_e) {
-    /* no-op */
-  }
 }
 
 function computeGlowingIds(posts) {
@@ -115,79 +93,12 @@ function Home() {
   });
   const [notifBusy, setNotifBusy] = useState(false);
 
-  // Identity pick — "danya" or "rachel". Once chosen, the picker disappears
-  // forever (persisted in localStorage). The chosen name is sent up with
-  // every POST /api/posts and becomes the bold first line of every push
-  // notification the OTHER device receives.
-  const [identity, setIdentity] = useState(() => readIdentity());
-  const showIdentityPicker =
-    identity == null && typeof window !== 'undefined';
-
-  const onPickIdentity = (name) => {
-    writeIdentity(name);
-    setIdentity(name);
-  };
-
-  // Sound on/off — controls whether the airy electric-piano + sparkly
-  // fairy-dust voices fire on send / receive / translation events.
-  // Default OFF; user opts in via the title-bar pill.
-  const [soundOn, setSoundOn] = useState(() => readSoundEnabled());
-  const toggleSound = () => {
-    const next = !soundOn;
-    writeSoundEnabled(next);
-    setSoundOn(next);
-  };
-
-  // iOS PWA notification-banner contract (best-effort):
-  //   The bold "app-name" line iOS auto-prefixes onto every Web Push
-  //   notification comes from the active manifest's `name`. The user
-  //   wants that line to read as the SENDER's name on each recipient's
-  //   phone — i.e. if I'm rachel, the banner header on every push I
-  //   receive should say "danya", because danya is the only person who
-  //   can send me messages. Vice versa on danya's phone.
-  //
-  //   We solve this by serving two static manifest files
-  //   (`/manifest-as-rachel.json` and `/manifest-as-danya.json`), each
-  //   with `name` set to the OPPOSITE identity. As soon as the user
-  //   picks (or we recall their pick on app boot), we swap the
-  //   <link rel="manifest"> href to the matching one.
-  //
-  //   We INTENTIONALLY do NOT touch the apple-mobile-web-app-title
-  //   meta tag here — it stays at the product name "danya & rachel" so
-  //   the Add-to-Home-Screen install dialog and the home-screen icon
-  //   label both remain branded. iOS sources the install dialog title
-  //   from apple-mobile-web-app-title (preferred) while sourcing the
-  //   notification app-name from manifest.name; this split is what lets
-  //   us have both a branded install flow AND a per-identity banner.
-  //
-  //   CAVEAT: iOS bakes the manifest values into the home-screen
-  //   shortcut at "Add to Home Screen" time and aggressively caches
-  //   them. For an already-installed PWA, picking a different identity
-  //   (or picking one for the first time after this code ships) WILL
-  //   NOT change the existing banner header — the user must REMOVE the
-  //   PWA from the home screen and re-add it after picking their
-  //   identity.
-  useEffect(() => {
-    if (typeof document === 'undefined') return;
-    if (identity !== 'danya' && identity !== 'rachel') return;
-    const manifestHref =
-      identity === 'rachel' ? '/manifest-as-rachel.json' : '/manifest-as-danya.json';
-
-    // Swap the <link rel="manifest"> if present, or create one.
-    let manifestLink = document.querySelector('link[rel="manifest"]');
-    if (!manifestLink) {
-      manifestLink = document.createElement('link');
-      manifestLink.rel = 'manifest';
-      document.head.appendChild(manifestLink);
-    }
-    if (manifestLink.getAttribute('href') !== manifestHref) {
-      manifestLink.setAttribute('href', manifestHref);
-    }
-    // Note: apple-mobile-web-app-title is deliberately NOT swapped here.
-    // It stays at the static branded value "danya & rachel" defined in
-    // index.html so iOS keeps the install dialog title + home-screen
-    // icon label branded.
-  }, [identity]);
+  // Identity picker has been entirely removed — posts are anonymous and
+  // bubble alignment (left vs right) is decided by device_id only. The
+  // app's display name is always "my love" everywhere it appears (install
+  // dialog, home-screen icon, push-notification banner). See
+  // /app/frontend/public/manifest.json and /app/frontend/public/index.html
+  // for the canonical sources of that name.
 
   // The pill should only appear inside the installed iOS PWA (standalone
   // mode) when push is supported and permission is still 'default'.
@@ -220,19 +131,16 @@ function Home() {
 
     if (ok) {
       // Fire a real test push and report what Apple/Mozilla/Google said.
-      // Pass the user's chosen identity so the backend can build a test
-      // banner that MIRRORS the real banner (i.e. title = the OPPOSITE
-      // person's name, body = "1 new message"). That way the very first
-      // notification a user sees confirms the exact 2-line layout they'll
-      // get from real posts.
-      const identityQS = identity ? `?as_identity=${encodeURIComponent(identity)}` : '';
+      // The banner mirrors a real-post layout (title = "my love", body =
+      // "notifications enabled") so users see the exact format they'll
+      // get for genuine posts.
       let attempt = 0;
       let testData = null;
       while (attempt < 2) {
         attempt += 1;
         try {
           const r = await fetch(
-            `${process.env.REACT_APP_BACKEND_URL}/api/push/test/${encodeURIComponent(deviceId)}${identityQS}`,
+            `${process.env.REACT_APP_BACKEND_URL}/api/push/test/${encodeURIComponent(deviceId)}`,
             { method: 'POST' },
           );
           testData = await r.json().catch(() => ({}));
@@ -272,6 +180,18 @@ function Home() {
       toast('notifications not enabled — try tapping again', { duration: 8000 });
     }
   };
+
+  // Prime the audio pipeline on the very first user gesture anywhere
+  // inside the document. This is required by iOS: HTMLAudioElement.play()
+  // can only run for the first time inside a user-gesture handler. After
+  // a single primed play, subsequent triggers (including passive ones
+  // like "post received via polling" or "translation arrived") will
+  // play normally. The helper installs a once-only document listener
+  // and is safe to call repeatedly — duplicates are deduped internally.
+  useEffect(() => {
+    primeAudioOnFirstGesture();
+    return undefined;
+  }, []);
 
   useEffect(() => {
     // iOS PWA viewport-fix.
@@ -768,30 +688,6 @@ function Home() {
         <h1 className="app-title" data-testid={CHAT.title}>
           danya 🖤 rachel
         </h1>
-        {showIdentityPicker && (
-          <div className="identity-picker" data-testid="identity-picker">
-            <div className="identity-picker__heading">select one:</div>
-            <div className="identity-picker__divider" aria-hidden="true" />
-            <div className="identity-picker__row">
-              <button
-                type="button"
-                className="identity-btn identity-btn--danya"
-                onClick={() => onPickIdentity('danya')}
-                data-testid="identity-btn-danya"
-              >
-                danya
-              </button>
-              <button
-                type="button"
-                className="identity-btn identity-btn--rachel"
-                onClick={() => onPickIdentity('rachel')}
-                data-testid="identity-btn-rachel"
-              >
-                rachel
-              </button>
-            </div>
-          </div>
-        )}
         {showNotifBtn && (
           <button
             type="button"
@@ -805,17 +701,6 @@ function Home() {
             <span>{notifBusy ? 'enabling…' : 'enable notifications'}</span>
           </button>
         )}
-        <button
-          type="button"
-          className={`notif-btn sound-toggle-btn ${soundOn ? 'is-on' : 'is-off'}`}
-          onClick={toggleSound}
-          data-testid="sound-toggle-btn"
-          aria-label={soundOn ? 'turn sound off' : 'turn sound on'}
-          aria-pressed={soundOn}
-        >
-          <span aria-hidden="true">{soundOn ? '🔊' : '🔇'}</span>
-          <span>{soundOn ? 'sound on' : 'sound off'}</span>
-        </button>
         <ul className="chat-feed" data-testid={CHAT.feed}>
           {loading && posts.length === 0 && (
             <li className="empty-state" data-testid={CHAT.emptyState}>
@@ -846,7 +731,7 @@ function Home() {
           <li ref={feedEndRef} aria-hidden="true" />
         </ul>
       </div>
-      <Composer onSent={handleSent} deviceId={deviceId} identity={identity} />
+      <Composer onSent={handleSent} deviceId={deviceId} />
       <Toaster richColors position="top-center" />
     </div>
   );

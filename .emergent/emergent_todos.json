@@ -1,26 +1,30 @@
 [
   {
-    "content": "Part 1a: Update per-identity manifests so name = ZWS (not 'danya'/'rachel') — this suppresses iOS's small app-name header above the bold line on notifications",
+    "content": "Set app name to 'my love' everywhere: index.html title + apple-mobile-web-app-title, manifest.json name/short_name",
     "status": "completed"
   },
   {
-    "content": "Part 1b: Restructure backend push payload so title = the SENDER's name (dynamic) and body = 'X new messages' / 'notifications enabled'. Sender name now lives in the bold notification slot, not the app-name slot",
+    "content": "Delete per-identity manifests and the dynamic manifest-swap logic in App.js (no more per-identity routing)",
     "status": "completed"
   },
   {
-    "content": "Part 2a: Create /app/frontend/src/lib/sounds.js — SoundManager with Web Audio API synthesis of (a) high airy electric-piano ping ~0.5s and (b) sparkly fairy-dust swoosh ~2.5s in the same key",
+    "content": "Remove the identity picker UI entirely from App.js + the storage helpers; treat all posts as anonymous (use device_id only for left/right alignment)",
     "status": "completed"
   },
   {
-    "content": "Part 2b: Add a 'sound on/off' toggle pill in the title bar (sibling to the enable-notifications pill), persisted in localStorage. Default OFF (user opts in)",
+    "content": "Update backend push payload so title = 'my love' (static), body = '1 new message' / 'N new messages'. Remove as_identity logic from test push",
     "status": "completed"
   },
   {
-    "content": "Part 2c: Wire sound triggers — SEND (piano + swoosh overlay) in Composer after POST success, RECEIVE (piano + swoosh overlay) in App.js when a new other-device post arrives, TRANSLATION (piano only) when any post's translation populates",
+    "content": "Rewrite sounds.js to (a) use OfflineAudioContext + WAV encoding + HTMLAudioElement so iOS ring/silent switch is respected, (b) replace the FM piano with a XYLOPHONE voice in G6 (high G), (c) replace the swoosh with a cleaner sparkly fairy voice in G6, (d) remove the on/off toggle API entirely",
     "status": "completed"
   },
   {
-    "content": "Verify lint, bundle, backend payload structure via testing agent",
+    "content": "Remove the sound toggle pill from the title bar + its CSS, and prime audio on first user tap so passive triggers (receive/translation) still play",
     "status": "completed"
+  },
+  {
+    "content": "Bump SW_VERSION, lint + bundle, and run backend testing agent",
+    "status": "in_progress"
   }
 ]

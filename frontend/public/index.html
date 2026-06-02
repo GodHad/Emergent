@@ -34,18 +34,25 @@
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <!--
-          iOS sources the "Add to Home Screen" dialog title and the home-
-          screen icon label from `apple-mobile-web-app-title` (preferred)
-          and `<title>`. We deliberately keep these set to the human
-          product name "danya & rachel" so the install flow is branded.
-          The push-notification app-name header, by contrast, is sourced
-          from the active manifest's `name` — which we swap to a per-
-          identity manifest at runtime (see App.js → identity effect) so
-          banners can still render the sender's name on top.
-          NOTE: iOS caches all of these at "Add to Home Screen" time and
-          may not refresh them without a full uninstall + reinstall.
+          App-name sources, all set to "my love":
+          • <title>                       — Safari tab label + last-resort
+                                            install-dialog fallback.
+          • apple-mobile-web-app-title    — iOS install dialog title + home-
+                                            screen icon label.
+          • manifest.name / short_name    — modern PWA name (W3C), used by
+                                            iOS for the install dialog and
+                                            on some iOS versions for the
+                                            small notification-banner
+                                            header. Setting all of them to
+                                            the same string keeps every
+                                            "what's this app called?"
+                                            surface unified.
+          NOTE: iOS caches all of these at "Add to Home Screen" time, so
+          changing the app name requires a full uninstall + reinstall
+          (including clearing Safari Website Data) on each phone for
+          the new name to render.
         -->
-        <meta name="apple-mobile-web-app-title" content="danya &amp; rachel" />
+        <meta name="apple-mobile-web-app-title" content="my love" />
         <link rel="apple-touch-icon" href="%PUBLIC_URL%/apple-touch-icon.png" />
         <link rel="icon" type="image/png" sizes="192x192" href="%PUBLIC_URL%/icon-192.png" />
         <link rel="icon" type="image/png" sizes="512x512" href="%PUBLIC_URL%/icon-512.png" />
@@ -53,7 +60,7 @@
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600&display=swap" rel="stylesheet" />
-        <title>danya &amp; rachel</title>
+        <title>my love</title>
         <script>window.addEventListener("error",function(e){if(e.error instanceof DOMException&&e.error.name==="DataCloneError"&&e.message&&e.message.includes("PerformanceServerTiming")){e.stopImmediatePropagation();e.preventDefault()}},true);</script>
         <script src="https://assets.emergent.sh/scripts/emergent-main.js"></script>
     </head>
