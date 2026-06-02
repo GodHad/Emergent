@@ -1,26 +1,18 @@
 [
   {
-    "content": "Diagnose root cause: iOS position:fixed drift caused by body.minHeight slack creating scrollable body",
+    "content": "Diagnose: composer drift = iOS position:fixed drag when body is scrollable (caused by body.minHeight slack + chat history length)",
     "status": "completed"
   },
   {
-    "content": "Replace JS body-slack with html.pwa-standalone class (set when in standalone mode)",
+    "content": "Surgical fix: remove body.minHeight slack + nudge; lock body.overflowY only while .composer-wrap descendant has focus",
     "status": "completed"
   },
   {
-    "content": "Add CSS rules to lock html/body/app-shell/app-page to viewport height in PWA mode",
+    "content": "Verify: esbuild clean, lint clean, Composer.js + App.css byte-identical to pre-session, only App.js changed (1 useEffect rewritten)",
     "status": "completed"
   },
   {
-    "content": "Move scrolling into .chat-feed (overflow-y:auto + min-height:0 for nested-flex scroll)",
-    "status": "completed"
-  },
-  {
-    "content": "Verify compile + lint + page loads + CSS rules parsed correctly",
-    "status": "completed"
-  },
-  {
-    "content": "User redeploys + iOS hard reset + tests against image 3 target state",
+    "content": "User redeploys + iOS hard-reset + verifies composer stays glued above keyboard",
     "status": "in_progress"
   }
 ]

@@ -194,60 +194,73 @@ function Home() {
   }, []);
 
   useEffect(() => {
-    // iOS PWA viewport-fix.
+    // iOS PWA composer-drift fix.
     //
-    // ONLY runs inside the installed PWA (standalone mode) — never on the
-    // regular browser/website version.  Performs ONE clean scroll-and-back
-    // per viewport-change event (initial load + keyboard show/hide), which
-    // is just enough to force iOS to repaint the safe-area-inset-bottom
-    // region without firing repeated scrolls that would interrupt the user.
+    // ONLY runs inside the installed PWA (standalone mode) — never on
+    // the regular browser/website version.
+    //
+    // ROOT CAUSE: When the chat history is long enough, the body
+    // becomes scrollable (taller than the viewport). On iOS Safari,
+    // `position: fixed` elements get DRAGGED with the body scroll
+    // when iOS auto-scrolls the page to keep a focused input visible
+    // — this is the long-standing iOS fixed-positioning drift bug
+    // that has been causing the composer to drift into the middle of
+    // the screen whenever the user taps the input.
+    //
+    // FIX: lock `body.overflow-y` to `hidden` only WHILE an input or
+    // contenteditable is focused. iOS can no longer scroll the body
+    // → `position: fixed` stays glued to the actual viewport bottom
+    // → the composer sits flush above the keyboard.
+    //
+    // We restore the overflow on blur so the user can scroll back
+    // through chat history normally between messages.
+    //
+    // We do NOT add `body.minHeight` slack (the previous
+    // implementation did, which made the bug worse by guaranteeing
+    // scrollable space). The safe-area paint bug that slack was
+    // originally added for is already covered by the fixed
+    // `body::before` gradient layer in index.css.
     const isStandalone =
       window.matchMedia?.('(display-mode: standalone)').matches ||
       window.navigator?.standalone === true;
     if (!isStandalone) return undefined;
 
-    // Quiet 80 px of slack at the bottom so the programmatic scroll always
-    // has somewhere to go (invisible to the user, hidden under the composer).
-    const prevMinHeight = document.body.style.minHeight;
-    document.body.style.minHeight = `calc(100vh + 80px)`;
+    const prevOverflow = document.body.style.overflowY;
 
-    const nudge = () => {
-      try {
-        window.scrollTo(0, 60);
-        requestAnimationFrame(() => {
-          window.scrollTo(0, 0);
-        });
-      } catch (_e) {
-        /* no-op */
+    const isComposerInput = (el) => {
+      if (!el || el.nodeType !== 1) return false;
+      // Only lock for the chat composer inputs — not for any random
+      // contenteditable that future code might introduce. We scope by
+      // walking up to find a `.composer-wrap` ancestor (defined in
+      // App.css). Anything outside the composer doesn't trigger the
+      // lock so e.g. focus on a future Settings dialog input won't
+      // freeze body scroll unexpectedly.
+      let n = el;
+      while (n && n !== document.body) {
+        if (n.classList?.contains('composer-wrap')) return true;
+        n = n.parentNode;
+      }
+      return false;
+    };
+
+    const onFocusIn = (e) => {
+      if (isComposerInput(e.target)) {
+        document.body.style.overflowY = 'hidden';
+      }
+    };
+    const onFocusOut = (e) => {
+      if (isComposerInput(e.target)) {
+        document.body.style.overflowY = prevOverflow;
       }
     };
 
-    // ONE scroll shortly after first paint.
-    const initialTimer = setTimeout(nudge, 300);
-
-    // ONE scroll after each viewport change (keyboard show/hide, rotation),
-    // debounced so it fires exactly once per event.
-    let resizeTimer = null;
-    const onViewportChange = () => {
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(nudge, 250);
-    };
-
-    if (window.visualViewport) {
-      window.visualViewport.addEventListener('resize', onViewportChange);
-    } else {
-      window.addEventListener('resize', onViewportChange);
-    }
+    document.addEventListener('focusin', onFocusIn, true);
+    document.addEventListener('focusout', onFocusOut, true);
 
     return () => {
-      clearTimeout(initialTimer);
-      clearTimeout(resizeTimer);
-      if (window.visualViewport) {
-        window.visualViewport.removeEventListener('resize', onViewportChange);
-      } else {
-        window.removeEventListener('resize', onViewportChange);
-      }
-      document.body.style.minHeight = prevMinHeight;
+      document.removeEventListener('focusin', onFocusIn, true);
+      document.removeEventListener('focusout', onFocusOut, true);
+      document.body.style.overflowY = prevOverflow;
     };
   }, []);
 
