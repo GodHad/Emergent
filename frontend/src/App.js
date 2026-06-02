@@ -259,14 +259,25 @@ function Home() {
   // reliable than `window.innerHeight - visualViewport.height` which on
   // iOS PWA standalone often reports 0 (because the layout viewport also
   // shrinks when the keyboard is up).
+  //
+  // The implementation is intentionally MINIMAL — just one resize
+  // listener writing two CSS variables. Anything fancier (focus/blur
+  // re-triggers, multiple setTimeout chains, animated transitions on
+  // `bottom`) caused the composer to visibly bounce as the keyboard
+  // slid up because every intermediate report from visualViewport
+  // restarted a new animation. iOS Safari does the keyboard animation
+  // for us; our job is simply to be at the right offset by the time
+  // it finishes.
   useEffect(() => {
     if (typeof window === 'undefined' || !window.visualViewport) return undefined;
 
     const root = document.documentElement;
     const vv = window.visualViewport;
     let maxHeight = vv.height;
+    let rafId = 0;
 
-    const update = () => {
+    const apply = () => {
+      rafId = 0;
       // Whenever we see a TALLER visual viewport, that's a new max (i.e.
       // the keyboard just collapsed and we now know the real screen size).
       if (vv.height > maxHeight) maxHeight = vv.height;
@@ -274,50 +285,45 @@ function Home() {
       const isKbOpen = kb > 80;
       // Treat anything under 80 px as noise (system bars / safe areas).
       root.style.setProperty('--kb-offset', `${isKbOpen ? kb : 0}px`);
-
       // While the keyboard is up, iOS often KEEPS reporting
       // env(safe-area-inset-bottom) at the full home-indicator value
       // (~34 px on iPhones with a home indicator) — even though the
       // home-indicator area is no longer visible because the keyboard
-      // is covering it. That phantom 34 px of bottom padding on
-      // .composer-wrap is what users perceive as the "white bar"
-      // between the composer pill and the top of the keyboard.
-      //
-      // Collapse the bottom padding to 0 px when the keyboard is open
-      // so the composer pill sits flush against the keyboard's top
-      // edge. When the keyboard closes, revert to the real safe-area
-      // inset so the pill still clears the home indicator.
+      // is covering it. That phantom 34 px of bottom padding is what
+      // users used to perceive as a "white bar" between the composer
+      // and the top of the keyboard. Collapse to 0 while the keyboard
+      // is open so the composer sits flush against it.
       root.style.setProperty(
         '--composer-bottom-pad',
         isKbOpen ? '0px' : 'max(env(safe-area-inset-bottom), 12px)',
       );
     };
 
-    update();
-    vv.addEventListener('resize', update);
-    // Intentionally NOT listening to vv.scroll — on iOS PWA standalone the
-    // visualViewport reports tiny scroll fluctuations during normal page
-    // scrolling (a few px of overscroll springiness). That was causing
-    // `--kb-offset` to wobble on every scroll tick, which combined with
-    // the `transition: bottom 220ms` on .composer-wrap meant the composer
-    // visibly bounced around as the user scrolled the feed.
-    // Also re-evaluate when an input gains/loses focus so we don't wait
-    // for the resize event (which can lag the keyboard animation slightly).
-    const onFocusEvent = () => {
-      // Defer one frame so the visualViewport reports its updated height.
-      requestAnimationFrame(() => {
-        setTimeout(update, 50);
-        setTimeout(update, 250);
-        setTimeout(update, 500);
-      });
+    // Coalesce multiple resize events fired during the iOS keyboard
+    // animation into a single write per frame. Without this the
+    // composer can render at 4-5 different bottom offsets within a
+    // single 250ms keyboard slide, which reads as jitter.
+    const schedule = () => {
+      if (rafId) return;
+      rafId = requestAnimationFrame(apply);
     };
-    document.addEventListener('focusin', onFocusEvent, true);
-    document.addEventListener('focusout', onFocusEvent, true);
+
+    apply();
+    vv.addEventListener('resize', schedule);
+    // Intentionally NOT listening to vv.scroll — on iOS PWA standalone
+    // visualViewport reports tiny scroll fluctuations during normal
+    // page scrolling (a few px of overscroll springiness) which would
+    // make --kb-offset wobble while reading the feed.
+    //
+    // Intentionally NOT listening to focusin/focusout either — those
+    // fire BEFORE the keyboard animation starts on iOS, so the
+    // visualViewport hasn't updated yet and the update produces a
+    // stale value. The resize event fires reliably when the keyboard
+    // actually slides up, which is the only correct trigger.
 
     return () => {
-      vv.removeEventListener('resize', update);
-      document.removeEventListener('focusin', onFocusEvent, true);
-      document.removeEventListener('focusout', onFocusEvent, true);
+      if (rafId) cancelAnimationFrame(rafId);
+      vv.removeEventListener('resize', schedule);
       root.style.setProperty('--kb-offset', '0px');
       root.style.setProperty(
         '--composer-bottom-pad',

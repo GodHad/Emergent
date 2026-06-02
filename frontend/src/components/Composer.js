@@ -58,30 +58,46 @@ export const Composer = ({ onSent, deviceId }) => {
   const [recordSeconds, setRecordSeconds] = useState(0);
   const [placeholder, setPlaceholder] = useState(() => pickPlaceholder());
 
-  const textareaRef = useRef(null);
+  // editorRef points at the contenteditable <div> that replaces the
+  // historical <textarea>. We deliberately do NOT use a real
+  // <textarea> or <input> here — iOS Safari renders the white form
+  // assistant bar (the bar with `^ v ✓` field navigators above the
+  // keyboard) whenever it detects ANY form field on the page. A
+  // contenteditable div is treated as plain rich-text content, not a
+  // form field, so iOS skips that toolbar entirely. The visible
+  // behavior, keyboard, autocorrect, autocapitalize all still work
+  // because iOS gives contenteditable elements the same on-screen
+  // keyboard as <textarea>.
+  const editorRef = useRef(null);
   const recorderRef = useRef(null);
   const recordStartRef = useRef(0);
   const recordIntervalRef = useRef(null);
   const recordModeRef = useRef('audio'); // 'audio' for audio post, 'dictate' for dictation
   const previewAudioRef = useRef(null);
 
-  // Auto-grow textarea
-  useEffect(() => {
-    const el = textareaRef.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${Math.min(140, el.scrollHeight)}px`;
-  }, [text]);
+  // Imperative helper: keep React's text state and the contenteditable
+  // DOM in sync. We only use this from explicit code paths (send
+  // success, dictation result, clear). For normal typing we read from
+  // the DOM via the onInput event, NOT the other way around — React
+  // never owns the contenteditable content directly, which avoids the
+  // notorious caret-jumping bugs that come from re-rendering a
+  // contenteditable element on every keystroke.
+  const setEditorValue = (value) => {
+    setText(value);
+    if (editorRef.current && editorRef.current.innerText !== value) {
+      editorRef.current.innerText = value;
+    }
+  };
 
-  // Auto-shrink the textarea font ONLY while the placeholder is visible
-  // (i.e. while the user hasn't typed anything yet) so that rotating
-  // phrases like "loving you...", "how're you...", "beautiful..." always
-  // render on a single line — even on narrow iPhones where the default
-  // size would otherwise wrap to two lines.
+  // Auto-shrink the placeholder font ONLY while the placeholder is
+  // visible (i.e. while the user hasn't typed anything yet) so that
+  // rotating phrases like "loving you...", "how're you...",
+  // "beautiful..." always render on a single line — even on narrow
+  // iPhones where the default size would otherwise wrap to two lines.
   //
   // We use a hidden canvas to measure the placeholder's exact rendered
-  // width in the textarea's exact computed font, then clamp the font
-  // size down by the ratio needed to fit within the available content
+  // width in the editor's exact computed font, then clamp the font size
+  // down by the ratio needed to fit within the available content
   // width. As soon as the user starts typing, we drop the override so
   // their actual content renders at the original (larger) size.
   const renderedPlaceholder = recording
@@ -97,7 +113,7 @@ export const Composer = ({ onSent, deviceId }) => {
       setPlaceholderFontPx(null);
       return undefined;
     }
-    const el = textareaRef.current;
+    const el = editorRef.current;
     if (!el || typeof window === 'undefined') return undefined;
 
     let canvas = null;
@@ -269,7 +285,8 @@ export const Composer = ({ onSent, deviceId }) => {
             const resp = await http.post('/dictate', { data_url, mime: totalMime });
             const t = (resp.data?.text || '').trim();
             if (t) {
-              setText((prev) => (prev ? `${prev} ${t}` : t));
+              const merged = text ? `${text} ${t}` : t;
+              setEditorValue(merged);
               toast.success('Dictation transcribed.');
             } else {
               toast('No speech detected.');
@@ -396,7 +413,7 @@ export const Composer = ({ onSent, deviceId }) => {
       // allow the AudioContext to play. No-op if sound is toggled off.
       playSent();
       onSent?.(resp.data);
-      setText('');
+      setEditorValue('');
       setMedia([]);
       setRecordedAudio(null);
       setPreviewPlaying(false);
@@ -408,10 +425,43 @@ export const Composer = ({ onSent, deviceId }) => {
     }
   };
 
+  // contenteditable keydown handler — Enter (no shift) submits, Shift+Enter
+  // inserts a newline as expected.
   const onKeyDown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       onSend();
+    }
+  };
+
+  // Read the current editor content out of the DOM whenever it changes.
+  // This is the ONLY direction we sync during typing — DOM → React.
+  const onInput = (e) => {
+    // innerText preserves visual line breaks the user sees; we collapse
+    // non-breaking spaces (which iOS sometimes inserts on autocorrect)
+    // back to regular spaces so trim() / length checks behave normally.
+    const value = (e.currentTarget.innerText || '').replace(/\u00A0/g, ' ');
+    setText(value);
+  };
+
+  // Force plain-text paste. Without this, contenteditable accepts
+  // styled HTML which then renders bold/coloured fragments inside our
+  // chat composer.
+  const onPaste = (e) => {
+    e.preventDefault();
+    const plain =
+      (e.clipboardData || window.clipboardData)?.getData('text/plain') || '';
+    // document.execCommand is technically deprecated but still the
+    // most reliable cross-browser way to insert text at the caret
+    // inside a contenteditable on iOS Safari. The modern alternative
+    // (Selection + Range.insertNode) does not preserve caret position
+    // on iOS as of the latest version.
+    if (document.execCommand) {
+      document.execCommand('insertText', false, plain);
+    } else if (editorRef.current) {
+      editorRef.current.textContent =
+        (editorRef.current.textContent || '') + plain;
+      setText(editorRef.current.innerText || '');
     }
   };
 
@@ -534,47 +584,37 @@ export const Composer = ({ onSent, deviceId }) => {
               />
             </div>
           ) : (
-            <textarea
-              ref={textareaRef}
+            <div
+              ref={editorRef}
               className="composer__input"
-              placeholder={renderedPlaceholder}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={onKeyDown}
-              // Defensive attributes to discourage iOS from showing the
-              // form-assistant bar above the keyboard. Together with the
-              // hidden file input's tabIndex=-1, these tell iOS this is
-              // a single, standalone text field with no autofill / nav
-              // affordances needed.
-              autoComplete="off"
+              // contenteditable replaces <textarea> so iOS Safari does NOT
+              // render the white form-assistant bar (^ v ✓) above the
+              // keyboard. iOS only shows that bar when the focused
+              // element is a true form field; a contenteditable div is
+              // not a form field, so the bar is suppressed entirely.
+              contentEditable={!sending}
+              role="textbox"
+              aria-multiline="true"
+              aria-label="message"
+              data-placeholder={renderedPlaceholder}
+              data-empty={text.length === 0 ? 'true' : 'false'}
+              data-testid={CHAT.composerInput}
+              // iOS / Safari attributes — these all work on contenteditable
+              // the same way they do on <textarea>.
               autoCorrect="off"
               autoCapitalize="sentences"
               spellCheck={false}
-              enterKeyHint="send"
               inputMode="text"
+              enterKeyHint="send"
+              suppressContentEditableWarning
               style={
                 placeholderFontPx != null
                   ? { fontSize: `${placeholderFontPx}px` }
                   : undefined
               }
-              onFocus={(e) => {
-                // iOS PWA safety net: when the keyboard appears, make sure
-                // the textarea remains visible by asking the browser to
-                // scroll it into view. visualViewport-based composer
-                // lifting (in App.js) is the primary mechanism; this is a
-                // backup in case visualViewport isn't reporting correctly.
-                const el = e.currentTarget;
-                setTimeout(() => {
-                  try {
-                    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-                  } catch (_e) {
-                    /* no-op */
-                  }
-                }, 320);
-              }}
-              rows={1}
-              data-testid={CHAT.composerInput}
-              disabled={sending}
+              onInput={onInput}
+              onKeyDown={onKeyDown}
+              onPaste={onPaste}
             />
           )}
 

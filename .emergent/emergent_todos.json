@@ -1,22 +1,22 @@
 [
   {
-    "content": "Issue 1: Restore manifest.name='my love' so the install dialog title shows again (the ZWS I'd set was suppressing it)",
+    "content": "Convert Composer textarea to contenteditable div (kills iOS form-assistant bar)",
     "status": "completed"
   },
   {
-    "content": "Issue 3: Use the user's offered tradeoff — KEEP iOS's auto-rendered 'from my love' app-name header, and REMOVE our payload's bold title (set payload.title to a zero-width space). Banner becomes 2 lines: 'from my love' + 'N new messages'",
+    "content": "Simplify visualViewport math in App.js (kill glitches/bouncing)",
     "status": "completed"
   },
   {
-    "content": "Issue 2: Lazy-mount the hidden file input. Right now it lives in the DOM all the time — even with tabIndex=-1, iOS Safari still counts it as a focusable field and shows the form-assistant bar. Move to programmatic-create-on-click + auto-remove-after-pick so iOS sees ZERO other inputs while you're typing",
+    "content": "Update App.css: shorten/remove composer transition + style contenteditable",
     "status": "completed"
   },
   {
-    "content": "Update SW to pass through empty/whitespace titles verbatim (don't fall back to author_name) + bump SW_VERSION",
+    "content": "Verify esbuild compiles + smoke test in preview",
     "status": "completed"
   },
   {
-    "content": "Run backend testing agent to verify new payload structure (title=ZWS, body=count phrase, no force_show on real posts)",
-    "status": "completed"
+    "content": "Hand to user for iOS hard-reset test",
+    "status": "in_progress"
   }
 ]
