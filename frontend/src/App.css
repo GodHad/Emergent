@@ -52,10 +52,11 @@
   cursor: pointer;
   transition: transform 180ms ease, background 180ms ease;
   user-select: none;
-  /* halo glow — blue (matches the blue pole of the page gradient) */
+  /* halo glow — soft pastel blue (matches the blue pole of the page
+     gradient, desaturated ~15 % and brightened ~10 %) */
   position: relative;
   isolation: isolate;
-  --halo-color: #3d9aff;
+  --halo-color: #7bb5f4;
 }
 .notif-btn:hover { background: rgba(255, 255, 255, 0.6); }
 .notif-btn:active { transform: scale(0.97); }
@@ -132,10 +133,12 @@
   outline-offset: 2px;
 }
 
-/* Per-button halo tint. Colours are the gradient poles boosted slightly
-   for contrast against the background (~5% more saturated / vivid). */
-.identity-btn--danya  { --halo-color: #8e63ff; }  /* purple */
-.identity-btn--rachel { --halo-color: #ff4d9f; }  /* pink */
+/* Per-button halo tint. Colours are the gradient poles with saturation
+   dialed down ~15 % and lightness raised ~10 % from the originals, so
+   the glow reads as a soft pastel halo instead of a hot neon ring —
+   pink is no longer overly red, purple no longer too dark. */
+.identity-btn--danya  { --halo-color: #b69ef7; }  /* soft purple */
+.identity-btn--rachel { --halo-color: #f58abb; }  /* soft pink */
 /* .notif-btn already declares its blue --halo-color above */
 
 /* Halo: 2px solid ring + a softer blurred glow pulsing behind it.
