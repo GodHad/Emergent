@@ -400,30 +400,31 @@
   position: fixed;
   left: 0;
   right: 0;
-  /* `--vv-bottom` is written from App.js via the Visual Viewport API:
-       0 when the keyboard is closed → composer sits at the natural
-       layout-viewport bottom.
-       keyboard-height when keyboard is open → composer lifts so it
-       sits flush against the keyboard's top edge (which on iOS
-       includes the form-assistant bar). */
-  bottom: var(--vv-bottom, 0px);
+  /* Lift above the iOS keyboard when it's open. --kb-offset is set from
+     App.js via the visualViewport API.  When the keyboard is closed it's
+     0, so the composer sits at the natural bottom edge as usual. */
+  bottom: var(--kb-offset, 0px);
   z-index: 30;
   display: flex;
   justify-content: center;
-  /* `--composer-pad` is also written from App.js:
-       max(env(safe-area-inset-bottom), 12px) when keyboard is closed
-                                              → clears the iPhone home
-                                              indicator.
-       6px when keyboard is open → no phantom 34 px gap above the
-                                   keyboard (the home indicator zone
-                                   is currently covered by the
-                                   keyboard, so we don't need to
-                                   reserve space for it). */
-  padding: 12px 16px var(--composer-pad, max(env(safe-area-inset-bottom), 12px));
-  /* NO CSS transitions on `bottom` / `padding-bottom`. iOS animates
-     the keyboard for us; adding our own animation on top causes a
-     visible double-animation jitter as visualViewport reports multiple
-     intermediate heights mid-slide. */
+  /* Bottom padding is driven by --composer-bottom-pad (set in App.js):
+     • Keyboard closed → max(env(safe-area-inset-bottom), 12 px)
+                        so the pill clears the iPhone home indicator.
+     • Keyboard open   → 0 px so the pill sits FLUSH against the top of
+                        the keyboard with no "white bar" gap.
+     The fallback chain (var() default → max() expression) keeps the
+     CSS robust even on first paint before App.js has had a chance to
+     write the variable. */
+  padding: 12px 16px var(--composer-bottom-pad, max(env(safe-area-inset-bottom), 12px));
+  /* Smooth transition matching the iOS keyboard animation duration.
+     Also animate padding-bottom so the bar-collapse is in sync with the
+     keyboard sliding up rather than snapping. */
+  transition:
+    bottom 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    padding-bottom 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* No white tint here — the composer pill itself already has its own
+     translucent backdrop. Keeping this transparent prevents a "white box"
+     reading at the bottom of the screen on iOS PWA standalone mode. */
   background: transparent;
   pointer-events: none;
 }
@@ -667,35 +668,8 @@ a#emergent-badge {
   padding: 6px 10px;
   resize: none;
   max-height: 140px;
-  /* contenteditable divs don't scroll by default — we need this so a
-     very long message doesn't push the composer taller than the
-     textarea ever was. */
-  overflow-y: auto;
   line-height: 1.25;
-  /* Match the visible height of a single-row textarea so the empty
-     composer is the same size it has always been. */
-  min-height: 1.25em;
-  /* Keep word wrapping behavior identical to the old textarea. */
-  white-space: pre-wrap;
-  word-break: break-word;
-  /* iOS PWA: prevent the OS from auto-zooming the page when the
-     contenteditable gains focus. (It only zooms on inputs <16px.) */
-  -webkit-user-select: text;
-  user-select: text;
   /* keep single-line feel by default */
-}
-/* Placeholder for the contenteditable composer.
-   We can't use ::placeholder (form-field only), so we paint
-   the placeholder via ::before when the editor is empty. The
-   `data-empty="true"` attribute is set from React based on
-   text.length so this stays in sync with state. */
-.composer__input[data-empty='true']::before {
-  content: attr(data-placeholder);
-  color: rgba(0, 0, 0, 0.45);
-  pointer-events: none;
-  /* Sit on the same baseline as actual typed text so the caret
-     doesn't jump when the user starts typing. */
-  display: inline;
 }
 .composer__input::placeholder {
   color: rgba(0, 0, 0, 0.45);

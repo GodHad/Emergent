@@ -1,18 +1,10 @@
 [
   {
-    "content": "Restore visualViewport JS with the CORRECT formula (innerHeight - vv.height - vv.offsetTop)",
+    "content": "Revert Composer.js, App.js, App.css to pre-session state (commit f287cd0)",
     "status": "completed"
   },
   {
-    "content": "Collapse env(safe-area-inset-bottom) padding to 6px when keyboard open (kills phantom 34px gap)",
-    "status": "completed"
-  },
-  {
-    "content": "RAF-coalesce the vv listener so it writes once per frame (no jitter)",
-    "status": "completed"
-  },
-  {
-    "content": "User redeploys + iOS hard reset + verifies sticking + glitch-free",
+    "content": "User redeploys to production + iOS hard reset + verifies it's back to the state before this session",
     "status": "in_progress"
   }
 ]
