@@ -138,7 +138,7 @@
    the glow reads as a soft pastel halo instead of a hot neon ring —
    pink is no longer overly red, purple no longer too dark. */
 .identity-btn--danya  { --halo-color: #b69ef7; }  /* soft purple */
-.identity-btn--rachel { --halo-color: #f58abb; }  /* soft pink */
+.identity-btn--rachel { --halo-color: #ff82ba; }  /* matches the radial pink in .bg-stage at brightness −5 % */
 /* .notif-btn already declares its blue --halo-color above */
 
 /* Halo: 2px solid ring + a softer blurred glow pulsing behind it.
