@@ -5,7 +5,7 @@
 // SW_VERSION is bumped on every meaningful change so iOS Safari re-fetches
 // the worker file and the install/activate handlers re-run. iOS PWAs aggressively
 // cache the SW; bumping this string is the surest way to invalidate that cache.
-const SW_VERSION = '2026-06-02-v7-my-love';
+const SW_VERSION = '2026-06-02-v8-strip-banner-header';
 
 /* eslint-disable no-restricted-globals */
 self.addEventListener('install', (event) => {
