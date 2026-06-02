@@ -407,11 +407,21 @@
   z-index: 30;
   display: flex;
   justify-content: center;
-  /* When the keyboard is up there's no home-indicator to respect, so the
-     bottom padding shrinks to a comfortable 10 px. */
-  padding: 12px 16px max(env(safe-area-inset-bottom), 12px);
-  /* Smooth transition matching the iOS keyboard animation duration. */
-  transition: bottom 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Bottom padding is driven by --composer-bottom-pad (set in App.js):
+     • Keyboard closed → max(env(safe-area-inset-bottom), 12 px)
+                        so the pill clears the iPhone home indicator.
+     • Keyboard open   → 0 px so the pill sits FLUSH against the top of
+                        the keyboard with no "white bar" gap.
+     The fallback chain (var() default → max() expression) keeps the
+     CSS robust even on first paint before App.js has had a chance to
+     write the variable. */
+  padding: 12px 16px var(--composer-bottom-pad, max(env(safe-area-inset-bottom), 12px));
+  /* Smooth transition matching the iOS keyboard animation duration.
+     Also animate padding-bottom so the bar-collapse is in sync with the
+     keyboard sliding up rather than snapping. */
+  transition:
+    bottom 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    padding-bottom 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
   /* No white tint here — the composer pill itself already has its own
      translucent backdrop. Keeping this transparent prevents a "white box"
      reading at the bottom of the screen on iOS PWA standalone mode. */

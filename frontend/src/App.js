@@ -271,8 +271,26 @@ function Home() {
       // the keyboard just collapsed and we now know the real screen size).
       if (vv.height > maxHeight) maxHeight = vv.height;
       const kb = Math.max(0, Math.round(maxHeight - vv.height));
+      const isKbOpen = kb > 80;
       // Treat anything under 80 px as noise (system bars / safe areas).
-      root.style.setProperty('--kb-offset', `${kb > 80 ? kb : 0}px`);
+      root.style.setProperty('--kb-offset', `${isKbOpen ? kb : 0}px`);
+
+      // While the keyboard is up, iOS often KEEPS reporting
+      // env(safe-area-inset-bottom) at the full home-indicator value
+      // (~34 px on iPhones with a home indicator) — even though the
+      // home-indicator area is no longer visible because the keyboard
+      // is covering it. That phantom 34 px of bottom padding on
+      // .composer-wrap is what users perceive as the "white bar"
+      // between the composer pill and the top of the keyboard.
+      //
+      // Collapse the bottom padding to 0 px when the keyboard is open
+      // so the composer pill sits flush against the keyboard's top
+      // edge. When the keyboard closes, revert to the real safe-area
+      // inset so the pill still clears the home indicator.
+      root.style.setProperty(
+        '--composer-bottom-pad',
+        isKbOpen ? '0px' : 'max(env(safe-area-inset-bottom), 12px)',
+      );
     };
 
     update();
@@ -301,6 +319,10 @@ function Home() {
       document.removeEventListener('focusin', onFocusEvent, true);
       document.removeEventListener('focusout', onFocusEvent, true);
       root.style.setProperty('--kb-offset', '0px');
+      root.style.setProperty(
+        '--composer-bottom-pad',
+        'max(env(safe-area-inset-bottom), 12px)',
+      );
     };
   }, []);
 
