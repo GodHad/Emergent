@@ -194,47 +194,48 @@ function Home() {
   }, []);
 
   useEffect(() => {
-    // iOS PWA composer-drift fix.
+    // iOS PWA composer-drift fix — STRONG variant.
     //
-    // ONLY runs inside the installed PWA (standalone mode) — never on
-    // the regular browser/website version.
+    // ONLY runs inside the installed PWA (standalone mode).
     //
-    // ROOT CAUSE: When the chat history is long enough, the body
-    // becomes scrollable (taller than the viewport). On iOS Safari,
-    // `position: fixed` elements get DRAGGED with the body scroll
-    // when iOS auto-scrolls the page to keep a focused input visible
-    // — this is the long-standing iOS fixed-positioning drift bug
-    // that has been causing the composer to drift into the middle of
-    // the screen whenever the user taps the input.
+    // ROOT CAUSE: iOS Safari auto-scrolls the page up when an input
+    // is focused, to keep the focused element visible above the
+    // keyboard. Two things go wrong from that on this app:
+    //   1. `position: fixed` elements get DRAGGED with the scroll
+    //      on iOS Safari (the long-standing iOS fixed-drift bug),
+    //      so the composer drifts up into the middle / top of the
+    //      visible viewport instead of staying flush above the
+    //      keyboard.
+    //   2. Even with `body.overflow-y: hidden` (the lighter lock I
+    //      tried in the previous iteration), iOS STILL performs the
+    //      synthetic scroll for input focus — overflow: hidden only
+    //      blocks USER scrolling, not iOS's programmatic focus
+    //      scroll. The lock then traps the page in the scrolled-up
+    //      state, hiding the title off-screen.
     //
-    // FIX: lock `body.overflow-y` to `hidden` only WHILE an input or
-    // contenteditable is focused. iOS can no longer scroll the body
-    // → `position: fixed` stays glued to the actual viewport bottom
-    // → the composer sits flush above the keyboard.
+    // FIX: the canonical "Bootstrap modal" iOS scroll-lock pattern.
+    // While the composer input is focused we set the BODY itself to
+    // `position: fixed` with `top: -scrollY`. A position-fixed body
+    // is physically removed from the scroll flow → iOS literally
+    // cannot scroll it. The page becomes a static snapshot at the
+    // saved scroll position. `position: fixed` descendants
+    // (i.e. the composer) keep their own viewport-relative
+    // positioning, so the composer sits at `bottom: var(--kb-offset)`
+    // exactly where we want it.
     //
-    // We restore the overflow on blur so the user can scroll back
-    // through chat history normally between messages.
-    //
-    // We do NOT add `body.minHeight` slack (the previous
-    // implementation did, which made the bug worse by guaranteeing
-    // scrollable space). The safe-area paint bug that slack was
-    // originally added for is already covered by the fixed
-    // `body::before` gradient layer in index.css.
+    // On blur we restore body styles and scroll the window back to
+    // the saved scrollY so the user is right where they were.
     const isStandalone =
       window.matchMedia?.('(display-mode: standalone)').matches ||
       window.navigator?.standalone === true;
     if (!isStandalone) return undefined;
 
-    const prevOverflow = document.body.style.overflowY;
-
     const isComposerInput = (el) => {
       if (!el || el.nodeType !== 1) return false;
-      // Only lock for the chat composer inputs — not for any random
-      // contenteditable that future code might introduce. We scope by
-      // walking up to find a `.composer-wrap` ancestor (defined in
-      // App.css). Anything outside the composer doesn't trigger the
-      // lock so e.g. focus on a future Settings dialog input won't
-      // freeze body scroll unexpectedly.
+      // Only lock for the chat composer inputs. Walking up the tree
+      // to a `.composer-wrap` ancestor means future focusable
+      // controls outside the composer (e.g. a settings dialog) do
+      // NOT trigger a body lock.
       let n = el;
       while (n && n !== document.body) {
         if (n.classList?.contains('composer-wrap')) return true;
@@ -243,15 +244,52 @@ function Home() {
       return false;
     };
 
+    const saved = {
+      position: '',
+      top: '',
+      left: '',
+      right: '',
+      width: '',
+      scrollY: 0,
+      locked: false,
+    };
+
+    const lock = () => {
+      if (saved.locked) return;
+      // Capture state BEFORE we mutate anything.
+      saved.position = document.body.style.position;
+      saved.top = document.body.style.top;
+      saved.left = document.body.style.left;
+      saved.right = document.body.style.right;
+      saved.width = document.body.style.width;
+      saved.scrollY = window.scrollY;
+
+      document.body.style.position = 'fixed';
+      document.body.style.top = `-${saved.scrollY}px`;
+      document.body.style.left = '0';
+      document.body.style.right = '0';
+      document.body.style.width = '100%';
+      saved.locked = true;
+    };
+
+    const unlock = () => {
+      if (!saved.locked) return;
+      document.body.style.position = saved.position;
+      document.body.style.top = saved.top;
+      document.body.style.left = saved.left;
+      document.body.style.right = saved.right;
+      document.body.style.width = saved.width;
+      // Restore the original scroll position — without this, the
+      // browser jumps to scroll 0 when body is un-fixed.
+      window.scrollTo(0, saved.scrollY);
+      saved.locked = false;
+    };
+
     const onFocusIn = (e) => {
-      if (isComposerInput(e.target)) {
-        document.body.style.overflowY = 'hidden';
-      }
+      if (isComposerInput(e.target)) lock();
     };
     const onFocusOut = (e) => {
-      if (isComposerInput(e.target)) {
-        document.body.style.overflowY = prevOverflow;
-      }
+      if (isComposerInput(e.target)) unlock();
     };
 
     document.addEventListener('focusin', onFocusIn, true);
@@ -260,7 +298,7 @@ function Home() {
     return () => {
       document.removeEventListener('focusin', onFocusIn, true);
       document.removeEventListener('focusout', onFocusOut, true);
-      document.body.style.overflowY = prevOverflow;
+      unlock();
     };
   }, []);
 
