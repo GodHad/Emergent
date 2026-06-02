@@ -1,22 +1,18 @@
 [
   {
-    "content": "Stop fighting iOS form-assistant bar (user accepted it as iOS reality)",
+    "content": "Restore visualViewport JS with the CORRECT formula (innerHeight - vv.height - vv.offsetTop)",
     "status": "completed"
   },
   {
-    "content": "Remove visualViewport JS keyboard math (was double-offsetting against interactive-widget=resizes-content)",
+    "content": "Collapse env(safe-area-inset-bottom) padding to 6px when keyboard open (kills phantom 34px gap)",
     "status": "completed"
   },
   {
-    "content": "Remove keyboard-triggered scroll nudges (page was jumping 60px on every keyboard show/hide)",
+    "content": "RAF-coalesce the vv listener so it writes once per frame (no jitter)",
     "status": "completed"
   },
   {
-    "content": "Simplify .composer-wrap CSS to plain fixed+bottom:0 (let viewport meta handle keyboard)",
-    "status": "completed"
-  },
-  {
-    "content": "User redeploys to production + iOS hard reset + tests sticking + glitch-free",
+    "content": "User redeploys + iOS hard reset + verifies sticking + glitch-free",
     "status": "in_progress"
   }
 ]

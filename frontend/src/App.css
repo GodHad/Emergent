@@ -400,33 +400,30 @@
   position: fixed;
   left: 0;
   right: 0;
-  /* `interactive-widget=resizes-content` in the viewport <meta> tells
-     iOS Safari to shrink the layout viewport when the virtual keyboard
-     appears, which means `bottom: 0` on a fixed element naturally
-     sticks to the top of the keyboard. No JS visualViewport math is
-     required — and in fact adding any was previously double-offsetting
-     the composer up the screen.
-
-     `env(keyboard-inset-height, 0px)` is a no-op on iOS today but is
-     listed first so that if/when iOS implements it (it already exists
-     on Chrome Android), the composer naturally lifts above the
-     keyboard there too without code changes. */
-  bottom: env(keyboard-inset-height, 0px);
+  /* `--vv-bottom` is written from App.js via the Visual Viewport API:
+       0 when the keyboard is closed → composer sits at the natural
+       layout-viewport bottom.
+       keyboard-height when keyboard is open → composer lifts so it
+       sits flush against the keyboard's top edge (which on iOS
+       includes the form-assistant bar). */
+  bottom: var(--vv-bottom, 0px);
   z-index: 30;
   display: flex;
   justify-content: center;
-  /* Bottom padding clears the iPhone home indicator when the keyboard
-     is closed. When the keyboard is open the layout viewport has
-     already shrunk past the home indicator (iOS hides it), so this
-     padding is effectively zero — no manual collapse needed. */
-  padding: 12px 16px max(env(safe-area-inset-bottom), 12px);
-  /* NO CSS transition on `bottom` / `padding-bottom`. The OS animates
-     the keyboard for us; trying to also transition the composer in
-     CSS produces a double-animation that looks like jitter. */
-  /* No white tint here — the composer pill itself already has its own
-     translucent backdrop. Keeping this transparent prevents a "white
-     box" reading at the bottom of the screen on iOS PWA standalone
-     mode. */
+  /* `--composer-pad` is also written from App.js:
+       max(env(safe-area-inset-bottom), 12px) when keyboard is closed
+                                              → clears the iPhone home
+                                              indicator.
+       6px when keyboard is open → no phantom 34 px gap above the
+                                   keyboard (the home indicator zone
+                                   is currently covered by the
+                                   keyboard, so we don't need to
+                                   reserve space for it). */
+  padding: 12px 16px var(--composer-pad, max(env(safe-area-inset-bottom), 12px));
+  /* NO CSS transitions on `bottom` / `padding-bottom`. iOS animates
+     the keyboard for us; adding our own animation on top causes a
+     visible double-animation jitter as visualViewport reports multiple
+     intermediate heights mid-slide. */
   background: transparent;
   pointer-events: none;
 }

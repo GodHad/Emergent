@@ -238,21 +238,70 @@ function Home() {
     };
   }, []);
 
-  // The composer used to be positioned via JS visualViewport math
-  // (calculating keyboard height and writing --kb-offset). That
-  // approach was DOUBLE-OFFSETTING the composer because the viewport
-  // <meta> tag already has `interactive-widget=resizes-content`, which
-  // tells iOS to automatically shrink the layout viewport when the
-  // virtual keyboard appears. With that meta in place, a plain
-  // `position: fixed; bottom: 0` element naturally sticks to the top
-  // of the keyboard — no JS required. Adding visualViewport math on
-  // top was pushing the composer ANOTHER keyboard-height upward,
-  // creating the "composer floats above the keyboard with a gap"
-  // symptom plus the visible jitter as visualViewport reported
-  // multiple intermediate heights during the slide-up animation.
+  // iOS Safari does NOT actually implement
+  // `interactive-widget=resizes-content` (only Chrome 108+ and
+  // Firefox 132+ do). The meta tag is harmless future-proofing, but
+  // on iOS today we need JS to handle the virtual keyboard.
   //
-  // The simplest fix is the one that works: trust the OS. The
-  // viewport meta does the heavy lifting; CSS handles the rest.
+  // Correct formula (from the Visual Viewport API explainer):
+  //   bottom = window.innerHeight - vv.height - vv.offsetTop
+  //
+  // This is the distance from the layout viewport's bottom to the
+  // visible (visual) viewport's bottom. When no keyboard is visible
+  // it's 0; when the keyboard is up it equals the keyboard's height
+  // (which on iOS already INCLUDES the form-assistant bar — so the
+  // composer naturally sits above that bar, not behind it).
+  //
+  // We also collapse the composer's bottom padding from the
+  // safe-area-inset-bottom (~34 px on iPhones with a home indicator)
+  // down to a small constant while the keyboard is open. Otherwise
+  // iOS reports the full safe-area value even though the home
+  // indicator is currently hidden under the keyboard, which would
+  // create a phantom 34 px gap above the keyboard.
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.visualViewport) return undefined;
+
+    const vv = window.visualViewport;
+    const root = document.documentElement;
+    let rafId = 0;
+
+    const apply = () => {
+      rafId = 0;
+      const bottom = Math.max(
+        0,
+        Math.round(window.innerHeight - vv.height - vv.offsetTop),
+      );
+      const isKbOpen = bottom > 80; // <80 px is system-bar noise
+      root.style.setProperty('--vv-bottom', `${isKbOpen ? bottom : 0}px`);
+      root.style.setProperty(
+        '--composer-pad',
+        isKbOpen ? '6px' : 'max(env(safe-area-inset-bottom), 12px)',
+      );
+    };
+
+    // Coalesce intermediate resize ticks into one write per frame so
+    // the composer doesn't render at multiple bottom offsets during
+    // the iOS keyboard slide-up animation.
+    const schedule = () => {
+      if (rafId) return;
+      rafId = requestAnimationFrame(apply);
+    };
+
+    apply();
+    vv.addEventListener('resize', schedule);
+    vv.addEventListener('scroll', schedule);
+
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      vv.removeEventListener('resize', schedule);
+      vv.removeEventListener('scroll', schedule);
+      root.style.setProperty('--vv-bottom', '0px');
+      root.style.setProperty(
+        '--composer-pad',
+        'max(env(safe-area-inset-bottom), 12px)',
+      );
+    };
+  }, []);
 
   // Live-measure the composer-wrap height so the chat feed's bottom
   // padding can be exactly `--gap-feed` taller than the composer —
