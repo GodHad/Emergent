@@ -17,6 +17,6 @@
   },
   {
     "content": "Run backend testing agent to verify new push_test payload structure and force_show flag are correctly wired",
-    "status": "in_progress"
+    "status": "completed"
   }
 ]
