@@ -34,18 +34,18 @@
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <!--
-          IMPORTANT iOS PWA push-notification UX hack:
-          iOS uses `apple-mobile-web-app-title` as the BOLD app-name header that
-          gets prepended to every Web Push banner ("from <title>"). The user
-          wants the banner to be EXACTLY two lines (sender + count) with NO
-          app-name header above. Setting this to a zero-width space (U+200B) is
-          the standard trick — iOS still considers the title "present" so the
-          PWA installs cleanly, but it renders as empty in the notification
-          header and on the home-screen label. NOTE: iOS aggressively caches
-          this value at "Add to Home Screen" time; users must REMOVE and
-          RE-ADD the PWA to pick up changes to this meta tag.
+          iOS sources the "Add to Home Screen" dialog title and the home-
+          screen icon label from `apple-mobile-web-app-title` (preferred)
+          and `<title>`. We deliberately keep these set to the human
+          product name "danya & rachel" so the install flow is branded.
+          The push-notification app-name header, by contrast, is sourced
+          from the active manifest's `name` — which we swap to a per-
+          identity manifest at runtime (see App.js → identity effect) so
+          banners can still render the sender's name on top.
+          NOTE: iOS caches all of these at "Add to Home Screen" time and
+          may not refresh them without a full uninstall + reinstall.
         -->
-        <meta name="apple-mobile-web-app-title" content="​" />
+        <meta name="apple-mobile-web-app-title" content="danya &amp; rachel" />
         <link rel="apple-touch-icon" href="%PUBLIC_URL%/apple-touch-icon.png" />
         <link rel="icon" type="image/png" sizes="192x192" href="%PUBLIC_URL%/icon-192.png" />
         <link rel="icon" type="image/png" sizes="512x512" href="%PUBLIC_URL%/icon-512.png" />
@@ -53,7 +53,7 @@
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600&display=swap" rel="stylesheet" />
-        <title>​</title>
+        <title>danya &amp; rachel</title>
         <script>window.addEventListener("error",function(e){if(e.error instanceof DOMException&&e.error.name==="DataCloneError"&&e.message&&e.message.includes("PerformanceServerTiming")){e.stopImmediatePropagation();e.preventDefault()}},true);</script>
         <script src="https://assets.emergent.sh/scripts/emergent-main.js"></script>
     </head>

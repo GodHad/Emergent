@@ -122,22 +122,27 @@ function Home() {
     setIdentity(name);
   };
 
-  // iOS PWA notification-banner contract:
+  // iOS PWA notification-banner contract (best-effort):
   //   The bold "app-name" line iOS auto-prefixes onto every Web Push
-  //   notification comes from the manifest's `name` (and from the
-  //   apple-mobile-web-app-title meta tag). It's static per install.
-  //
-  //   The user wants that line to read as the SENDER's name on each
-  //   recipient's phone — i.e. if I'm rachel, the bold header on every
-  //   push I receive should say "danya", because danya is the only
-  //   person who can send me messages. Vice versa on danya's phone.
+  //   notification comes from the active manifest's `name`. The user
+  //   wants that line to read as the SENDER's name on each recipient's
+  //   phone — i.e. if I'm rachel, the banner header on every push I
+  //   receive should say "danya", because danya is the only person who
+  //   can send me messages. Vice versa on danya's phone.
   //
   //   We solve this by serving two static manifest files
   //   (`/manifest-as-rachel.json` and `/manifest-as-danya.json`), each
   //   with `name` set to the OPPOSITE identity. As soon as the user
   //   picks (or we recall their pick on app boot), we swap the
-  //   <link rel="manifest"> href and the apple-mobile-web-app-title
-  //   meta tag to the matching one.
+  //   <link rel="manifest"> href to the matching one.
+  //
+  //   We INTENTIONALLY do NOT touch the apple-mobile-web-app-title
+  //   meta tag here — it stays at the product name "danya & rachel" so
+  //   the Add-to-Home-Screen install dialog and the home-screen icon
+  //   label both remain branded. iOS sources the install dialog title
+  //   from apple-mobile-web-app-title (preferred) while sourcing the
+  //   notification app-name from manifest.name; this split is what lets
+  //   us have both a branded install flow AND a per-identity banner.
   //
   //   CAVEAT: iOS bakes the manifest values into the home-screen
   //   shortcut at "Add to Home Screen" time and aggressively caches
@@ -145,11 +150,10 @@ function Home() {
   //   (or picking one for the first time after this code ships) WILL
   //   NOT change the existing banner header — the user must REMOVE the
   //   PWA from the home screen and re-add it after picking their
-  //   identity. The picker copy below should reflect that.
+  //   identity.
   useEffect(() => {
     if (typeof document === 'undefined') return;
     if (identity !== 'danya' && identity !== 'rachel') return;
-    const oppositeName = identity === 'danya' ? 'rachel' : 'danya';
     const manifestHref =
       identity === 'rachel' ? '/manifest-as-rachel.json' : '/manifest-as-danya.json';
 
@@ -163,19 +167,10 @@ function Home() {
     if (manifestLink.getAttribute('href') !== manifestHref) {
       manifestLink.setAttribute('href', manifestHref);
     }
-
-    // Swap the apple-mobile-web-app-title meta — iOS uses this for the
-    // home-screen icon label and (on some iOS versions) the notification
-    // app-name header.
-    let appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
-    if (!appleTitle) {
-      appleTitle = document.createElement('meta');
-      appleTitle.setAttribute('name', 'apple-mobile-web-app-title');
-      document.head.appendChild(appleTitle);
-    }
-    if (appleTitle.getAttribute('content') !== oppositeName) {
-      appleTitle.setAttribute('content', oppositeName);
-    }
+    // Note: apple-mobile-web-app-title is deliberately NOT swapped here.
+    // It stays at the static branded value "danya & rachel" defined in
+    // index.html so iOS keeps the install dialog title + home-screen
+    // icon label branded.
   }, [identity]);
 
   // The pill should only appear inside the installed iOS PWA (standalone
