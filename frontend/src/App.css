@@ -143,9 +143,12 @@
 /* .notif-btn already declares its blue background + black halo above */
 /* .notif-btn already declares its blue --halo-color above */
 
-/* Halo: 2px solid ring + a softer blurred glow pulsing behind it.
-   Shared by .identity-btn and .notif-btn — every "disappearing" pill
-   gets the same treatment. */
+/* Halo: 2 px solid ring tight against the pill + a softer blurred glow
+   AROUND it. The blurred layer uses a radial gradient with a fully
+   transparent centre so its colour can never bleed onto the button face
+   and tint it — only the outer edge of the pseudo-element carries the
+   halo colour, and the blur softens the outward edge into a glow.
+   Shared by .identity-btn and .notif-btn. */
 .identity-btn::before,
 .notif-btn::before {
   content: '';
@@ -166,11 +169,21 @@
 .notif-btn::after {
   content: '';
   position: absolute;
-  inset: -10px;
+  /* Sit well outside the pill so the brightest part of the glow is
+     never anywhere near the button's interior. */
+  inset: -14px;
   border-radius: 999px;
-  background: var(--halo-color);
-  filter: blur(10px);
-  opacity: 0.4;
+  /* Transparent in the centre (closest-side ≤ 60 %) then ramps to the
+     halo colour at the outer edge — combined with the blur below this
+     creates a clean outward "aura" without tinting the button face. */
+  background: radial-gradient(
+    closest-side,
+    transparent 0%,
+    transparent 60%,
+    var(--halo-color) 100%
+  );
+  filter: blur(8px);
+  opacity: 0.55;
   z-index: -1;
   pointer-events: none;
   animation: glowPulse 2.8s ease-in-out infinite;
