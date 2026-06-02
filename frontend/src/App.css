@@ -48,7 +48,7 @@
   font-weight: 400;
   color: #000;
   background: rgba(139, 199, 255, 0.9);
-  border: 1px solid #8bc7ff;
+  border: 1px solid #000;
   cursor: pointer;
   transition: transform 180ms ease, filter 180ms ease;
   user-select: none;
@@ -127,16 +127,17 @@
   outline-offset: 2px;
 }
 
-/* Each pill = colour from the matching radial wash in .bg-stage, with
-   90 % alpha (10 % less opaque than fully solid) and a 1 px border in
-   the same hue at full opacity for a slightly punchier outer edge. */
+/* Each pill = colour from the matching radial wash in .bg-stage at
+   90 % alpha, outlined with a 1 px solid black line that visually
+   matches the page's existing divider strokes (e.g. the "select one:"
+   divider just above and the date-separator rules). */
 .identity-btn--danya {
   background: rgba(189, 159, 255, 0.9);  /* purple */
-  border: 1px solid #bd9fff;
+  border: 1px solid #000;
 }
 .identity-btn--rachel {
   background: rgba(255, 155, 200, 0.9);  /* pink   */
-  border: 1px solid #ff9bc8;
+  border: 1px solid #000;
 }
 /* .notif-btn already declares its blue --halo-color above */
 
