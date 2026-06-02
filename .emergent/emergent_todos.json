@@ -17,6 +17,6 @@
   },
   {
     "content": "Run backend testing agent to verify new payload structure (title=ZWS, body=count phrase, no force_show on real posts)",
-    "status": "in_progress"
+    "status": "completed"
   }
 ]
