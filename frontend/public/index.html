@@ -34,6 +34,13 @@
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <!--
+          Disable iOS auto-detection of phone numbers / addresses / emails
+          in our chat text. These detections sometimes trigger a thin
+          format-suggestion bar above the keyboard, which adds extra
+          visual chrome the user doesn't want.
+        -->
+        <meta name="format-detection" content="telephone=no, date=no, address=no, email=no, url=no" />
+        <!--
           App-name sources, all set to "my love":
           • <title>                       — Safari tab label + last-resort
                                             install-dialog fallback.

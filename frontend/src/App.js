@@ -581,6 +581,31 @@ function Home() {
     return sc.scrollHeight - sc.scrollTop - sc.clientHeight < tolerance;
   };
 
+  // Helper: is the user "within N messages of the bottom"? We measure
+  // the top offset of the Nth-from-last chat bubble in the live DOM and
+  // check whether the user's current scroll position has scrolled past
+  // it. Used by the received-message auto-scroll rule: scroll for ALL
+  // received messages UNLESS the user is more than 10 messages up.
+  const isWithinNMessagesFromBottom = (n = 10) => {
+    const sc = document.scrollingElement || document.documentElement;
+    // Bubbles carry data-testid="chat-post-bubble" on every post (see
+    // /app/frontend/src/constants/testIds/chat.js → postBubble).
+    const bubbles = document.querySelectorAll(
+      '[data-testid="chat-post-bubble"]',
+    );
+    if (bubbles.length === 0) return true;
+    if (bubbles.length <= n) return true; // not enough posts to be "10 up"
+
+    const targetIdx = bubbles.length - 1 - n; // the Nth-from-last bubble
+    const targetEl = bubbles[targetIdx];
+    if (!targetEl) return true;
+    const targetTop = targetEl.getBoundingClientRect().top + sc.scrollTop;
+    // User counts as "within N from bottom" if their visible window
+    // already reaches that target bubble (i.e. the bubble is at or below
+    // the top of the viewport).
+    return sc.scrollTop + sc.clientHeight >= targetTop;
+  };
+
   useEffect(() => {
     // Scroll behavior on post-list LENGTH changes.
     //
@@ -613,15 +638,17 @@ function Home() {
     }
     if (newest && newest.device_id !== deviceId) {
       // Other-side post just arrived (either via polling or via the
-      // SW push-received nudge). Fire the receive sound — piano +
-      // sparkly swoosh overlaid in the same key. No-op when sound is
-      // toggled off in localStorage.
+      // SW push-received nudge). Fire the receive sound first — the
+      // marimba ding. No-op when iOS ring switch is off.
       playReceived();
-    }
-    if (newest && isNearBottom(200)) {
-      // Other-side post + user already at the bottom — keep glued.
-      const t = setTimeout(() => fastScrollToBottom(false), 30);
-      return () => clearTimeout(t);
+      // Then apply the auto-scroll rule the user actually wants:
+      //   SCROLL TO BOTTOM for ALL received messages, except when the
+      //   user is reading 10+ messages up in history (they're clearly
+      //   intentionally scrolled away and we shouldn't yank them).
+      if (isWithinNMessagesFromBottom(10)) {
+        const t = setTimeout(() => fastScrollToBottom(false), 30);
+        return () => clearTimeout(t);
+      }
     }
     return undefined;
   }, [posts.length, deviceId]);
