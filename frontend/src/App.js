@@ -153,13 +153,19 @@ function Home() {
 
     if (ok) {
       // Fire a real test push and report what Apple/Mozilla/Google said.
+      // Pass the user's chosen identity so the backend can build a test
+      // banner that MIRRORS the real banner (i.e. title = the OPPOSITE
+      // person's name, body = "1 new message"). That way the very first
+      // notification a user sees confirms the exact 2-line layout they'll
+      // get from real posts.
+      const identityQS = identity ? `?as_identity=${encodeURIComponent(identity)}` : '';
       let attempt = 0;
       let testData = null;
       while (attempt < 2) {
         attempt += 1;
         try {
           const r = await fetch(
-            `${process.env.REACT_APP_BACKEND_URL}/api/push/test/${encodeURIComponent(deviceId)}`,
+            `${process.env.REACT_APP_BACKEND_URL}/api/push/test/${encodeURIComponent(deviceId)}${identityQS}`,
             { method: 'POST' },
           );
           testData = await r.json().catch(() => ({}));

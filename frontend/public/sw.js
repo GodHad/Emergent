@@ -5,7 +5,7 @@
 // SW_VERSION is bumped on every meaningful change so iOS Safari re-fetches
 // the worker file and the install/activate handlers re-run. iOS PWAs aggressively
 // cache the SW; bumping this string is the surest way to invalidate that cache.
-const SW_VERSION = '2026-06-01-v3';
+const SW_VERSION = '2026-06-02-v4-clean-banner';
 
 /* eslint-disable no-restricted-globals */
 self.addEventListener('install', (event) => {
@@ -31,6 +31,13 @@ self.addEventListener('push', (event) => {
   // Always show *something* — even if payload parsing fails, iOS requires
   // a userVisibleOnly push to display a notification or it may revoke the
   // subscription permission. So we have a defensive fallback path.
+  //
+  // Banner formatting contract (matches /app/backend/server.py):
+  //   Line 1 (bold): payload.title  — sender identity, e.g. "danya"
+  //   Line 2:        payload.body   — "1 new message" / "N new messages"
+  // We NEVER fall back to "🖤" as the title because the user explicitly
+  // asked for a clean 2-line banner with no emoji noise. "new message"
+  // is the neutral, descriptive fallback.
   let payload = {};
   try {
     if (event.data) {
@@ -39,17 +46,17 @@ self.addEventListener('push', (event) => {
       } catch (_jsonErr) {
         // Maybe plain text — try that next.
         try {
-          payload = { title: '🖤', body: event.data.text() || 'new post' };
+          payload = { title: 'new message', body: event.data.text() || 'new post' };
         } catch (_textErr) {
-          payload = { title: '🖤', body: 'new post' };
+          payload = { title: 'new message', body: 'new post' };
         }
       }
     }
   } catch (_outerErr) {
-    payload = { title: '🖤', body: 'new post' };
+    payload = { title: 'new message', body: 'new post' };
   }
 
-  const title = payload.title || '🖤';
+  const title = payload.title || 'new message';
   const body = payload.body || 'new post';
   const tag = payload.tag || 'danya-rachel-post';
   const badgeCount = Number(payload.badge_count) || 0;
@@ -69,7 +76,7 @@ self.addEventListener('push', (event) => {
     .catch((err) => {
       // If showNotification fails (unusual), fall back to a barebones banner.
       // Without ANY notification, iOS will eventually drop the push permission.
-      return self.registration.showNotification('🖤', {
+      return self.registration.showNotification('new message', {
         body: 'new post',
         tag: 'danya-rachel-fallback',
         icon: '/icon-512.png',

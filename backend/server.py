@@ -509,11 +509,13 @@ async def send_push_to_others(post: Post) -> None:
         body_line = (
             "1 new message" if new_count == 1 else f"{new_count} new messages"
         )
-        # Sender's chosen identity becomes the BOLD first line of the banner
+        # Sender's chosen identity becomes the BOLD title line of the banner
         # ("danya" or "rachel"). The receiver instantly knows who the new
-        # message is from. Falls back to the heart glyph when the sender
-        # hasn't picked a name yet.
-        title_line = (post.author_name or "🖤").strip() or "🖤"
+        # message is from. If the sender hadn't picked a name yet at post
+        # time, fall back to the neutral "new message" string rather than an
+        # emoji — the user explicitly asked for a clean 2-line banner with NO
+        # 🖤 fallback.
+        title_line = (post.author_name or "").strip() or "new message"
         payload = {
             "title": title_line,
             "body": body_line,
@@ -754,7 +756,7 @@ async def get_unread(device_id: str) -> dict[str, int]:
 
 
 @api.post("/push/test/{device_id}")
-async def push_test(device_id: str) -> dict[str, Any]:
+async def push_test(device_id: str, as_identity: str = "") -> dict[str, Any]:
     """Fire a test push notification at a specific device immediately.
 
     Used by the "enable notifications" button so the user gets visible
@@ -762,15 +764,35 @@ async def push_test(device_id: str) -> dict[str, Any]:
     on their phone. Returns the upstream status code (None / 200 / 400 /
     410 etc.) so the front-end can show a precise error if something
     went wrong.
+
+    The test banner is intentionally formatted to MIRROR the real banner
+    a user will see when their counterpart posts:
+        Line 1 (bold) — the OPPOSITE identity (i.e. who would actually
+                       send them a message)
+        Line 2        — "1 new message"
+    That way the very first thing the user sees confirms the exact
+    layout they'll get for real posts. If `as_identity` is missing/odd
+    we just label the title "new message" — same neutral fallback used
+    for real posts where the sender hadn't picked an identity yet.
     """
     if not VAPID_INSTANCE:
         return {"ok": False, "error": "vapid key not loaded on backend"}
     doc = await push_subs_col.find_one({"device_id": device_id})
     if not doc or not doc.get("subscription"):
         return {"ok": False, "error": "no subscription for this device"}
+
+    # Mirror the real-push layout: title = the OTHER person's name.
+    identity_clean = (as_identity or "").strip().lower()
+    if identity_clean == "danya":
+        title_line = "rachel"
+    elif identity_clean == "rachel":
+        title_line = "danya"
+    else:
+        title_line = "new message"
+
     payload = {
-        "title": "🖤",
-        "body": "notifications are working ✨",
+        "title": title_line,
+        "body": "1 new message",
         "tag": "danya-rachel-test",
         "badge_count": 0,
         "url": "/",

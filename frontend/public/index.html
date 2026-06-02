@@ -12,7 +12,19 @@
         <!-- iOS home-screen app -->
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-        <meta name="apple-mobile-web-app-title" content="danya & rachel" />
+        <!--
+          IMPORTANT iOS PWA push-notification UX hack:
+          iOS uses `apple-mobile-web-app-title` as the BOLD app-name header that
+          gets prepended to every Web Push banner ("from <title>"). The user
+          wants the banner to be EXACTLY two lines (sender + count) with NO
+          app-name header above. Setting this to a zero-width space (U+200B) is
+          the standard trick — iOS still considers the title "present" so the
+          PWA installs cleanly, but it renders as empty in the notification
+          header and on the home-screen label. NOTE: iOS aggressively caches
+          this value at "Add to Home Screen" time; users must REMOVE and
+          RE-ADD the PWA to pick up changes to this meta tag.
+        -->
+        <meta name="apple-mobile-web-app-title" content="​" />
         <link rel="apple-touch-icon" href="%PUBLIC_URL%/apple-touch-icon.png" />
         <link rel="icon" type="image/png" sizes="192x192" href="%PUBLIC_URL%/icon-192.png" />
         <link rel="icon" type="image/png" sizes="512x512" href="%PUBLIC_URL%/icon-512.png" />
