@@ -32,7 +32,9 @@
 }
 
 /* "Enable notifications" pill — shown only inside the installed PWA when
-   the user hasn't yet granted notification permission. */
+   the user hasn't yet granted notification permission. Inside is an exact
+   match to the soft blue radial wash in `.bg-stage`, halo is the same
+   colour boosted +15 % lightness for a clean glow halo. */
 .notif-btn {
   align-self: center;
   display: inline-flex;
@@ -45,20 +47,16 @@
   font-size: 11pt;
   font-weight: 400;
   color: #000;
-  background: rgba(255, 255, 255, 0.42);
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: #8bc7ff;
+  border: 1px solid rgba(255, 255, 255, 0.55);
   cursor: pointer;
-  transition: transform 180ms ease, background 180ms ease;
+  transition: transform 180ms ease, filter 180ms ease;
   user-select: none;
-  /* halo glow — soft pastel blue (matches the blue pole of the page
-     gradient, desaturated ~15 % and brightened ~10 %) */
   position: relative;
   isolation: isolate;
-  --halo-color: #7bb5f4;
+  --halo-color: #d8ecff;
 }
-.notif-btn:hover { background: rgba(255, 255, 255, 0.6); }
+.notif-btn:hover { filter: brightness(1.05); }
 .notif-btn:active { transform: scale(0.97); }
 .notif-btn:focus-visible {
   outline: 2px solid rgba(0, 0, 0, 0.4);
@@ -104,7 +102,8 @@
   align-items: center;
 }
 
-/* Identity pill buttons — same glass aesthetic as .notif-btn. */
+/* Identity pill buttons — same shape as .notif-btn but with their own
+   colour pulled directly from the background radial washes. */
 .identity-btn {
   display: inline-flex;
   align-items: center;
@@ -115,30 +114,33 @@
   font-size: 11pt;
   font-weight: 400;
   color: #000;
-  background: rgba(255, 255, 255, 0.42);
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.55);
   cursor: pointer;
-  transition: transform 180ms ease, background 180ms ease;
+  transition: transform 180ms ease, filter 180ms ease;
   user-select: none;
   position: relative;
   isolation: isolate;
   min-width: 96px;
 }
-.identity-btn:hover { background: rgba(255, 255, 255, 0.6); }
+.identity-btn:hover { filter: brightness(1.05); }
 .identity-btn:active { transform: scale(0.97); }
 .identity-btn:focus-visible {
   outline: 2px solid rgba(0, 0, 0, 0.4);
   outline-offset: 2px;
 }
 
-/* Per-button halo tint. Colours are the gradient poles with saturation
-   dialed down ~15 % and lightness raised ~10 % from the originals, so
-   the glow reads as a soft pastel halo instead of a hot neon ring —
-   pink is no longer overly red, purple no longer too dark. */
-.identity-btn--danya  { --halo-color: #b69ef7; }  /* soft purple */
-.identity-btn--rachel { --halo-color: #ff82ba; }  /* matches the radial pink in .bg-stage at brightness −5 % */
+/* Inside-colour = EXACT match to the corresponding radial wash in
+   .bg-stage. Halo = same hue with lightness boosted +15 percentage
+   points so it reads as a brighter glow ring around the button. */
+.identity-btn--danya {
+  background: #bd9fff;     /* matches .bg-stage radial purple */
+  --halo-color: #f2ecff;   /* +15 % lightness */
+}
+.identity-btn--rachel {
+  background: #ff9bc8;     /* matches .bg-stage radial pink   */
+  --halo-color: #ffe8f2;   /* +15 % lightness */
+}
+/* .notif-btn already declares its blue background + halo above */
 /* .notif-btn already declares its blue --halo-color above */
 
 /* Halo: 2px solid ring + a softer blurred glow pulsing behind it.
