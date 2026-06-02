@@ -1,0 +1,75 @@
+{
+  "summary": "Completed comprehensive backend testing for Iteration 6 iOS PWA push notification banner contract changes. All tests passing.",
+  "backend_issues": {
+    "critical_bugs": [],
+    "flaky_endpoints": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "passed_tests": [
+    "POST /api/push/test/{device_id}?as_identity=rachel → payload: title='danya', body='notifications enabled', author_name='danya', force_show=True, tag='danya-rachel-test', badge_count=0",
+    "POST /api/push/test/{device_id}?as_identity=danya → payload: title='rachel', body='notifications enabled', author_name='rachel', force_show=True, tag='danya-rachel-test', badge_count=0",
+    "POST /api/push/test/{device_id} (no as_identity) → payload: title='new message', body='notifications enabled', author_name='new message', force_show=True",
+    "POST /api/push/test/{device_id} (no subscription) → returns {ok:false, error:'no subscription for this device'}",
+    "POST /api/posts with author_name='rachel' → payload: title='rachel', body='1 new message', author_name='rachel', tag='danya-rachel-post', badge_count=1, NO force_show field",
+    "POST /api/posts with author_name='danya' → payload: title='danya', body='1 new message', author_name='danya', tag='danya-rachel-post', badge_count=1, NO force_show field",
+    "POST /api/posts with empty author_name → payload: title='new message' (NOT heart emoji), body='1 new message', author_name='new message', NO force_show field",
+    "POST /api/posts with multiple unread messages → payload: body='N new messages', badge_count=N",
+    "GET /manifest.json → returns 200 with name='danya & rachel'",
+    "GET /manifest-as-rachel.json → returns 200 with name=U+200B (Zero-Width Space)",
+    "GET /manifest-as-danya.json → returns 200 with name=U+200B (Zero-Width Space)",
+    "No regression on GET /api/posts, POST /api/push/subscribe, GET /api/push/vapid-public-key, GET /api/push/clear-badge/{device_id}"
+  ],
+  "test_report_links": [
+    "/app/test_push_payload_iter6.py",
+    "/app/test_manifest_files_iter6.py"
+  ],
+  "success_percentage": {
+    "backend": "100% (11/11 tests passed)",
+    "frontend": "N/A (backend-only testing as requested)"
+  },
+  "updated_files": [
+    "/app/test_push_payload_iter6.py",
+    "/app/test_manifest_files_iter6.py"
+  ],
+  "action_item_for_main_agent": "",
+  "should_call_test_agent_after_fix": false,
+  "should_main_agent_test_itself": false,
+  "detailed_findings": {
+    "payload_contract_verification": {
+      "test_push_endpoint": {
+        "as_identity_rachel": "✅ Correctly sends title='danya' (opposite identity)",
+        "as_identity_danya": "✅ Correctly sends title='rachel' (opposite identity)",
+        "no_identity": "✅ Correctly sends title='new message' (fallback)",
+        "no_subscription": "✅ Correctly returns error",
+        "force_show_field": "✅ Present in all test pushes (as expected)"
+      },
+      "real_post_push": {
+        "author_name_rachel": "✅ Correctly sends title='rachel' (sender name)",
+        "author_name_danya": "✅ Correctly sends title='danya' (sender name)",
+        "empty_author_name": "✅ Correctly sends title='new message' (NOT heart emoji)",
+        "body_field": "✅ Correctly uses '1 new message' or 'N new messages' format",
+        "force_show_field": "✅ ABSENT in all real post pushes (critical requirement met)",
+        "tag_field": "✅ Correctly uses 'danya-rachel-post' for real posts",
+        "badge_count": "✅ Correctly increments per receiver"
+      },
+      "manifest_files": {
+        "manifest_json": "✅ name='danya & rachel' (for install dialog and home screen)",
+        "manifest_as_rachel_json": "✅ name=U+200B (Zero-Width Space, suppresses app-name header in iOS notifications)",
+        "manifest_as_danya_json": "✅ name=U+200B (Zero-Width Space, suppresses app-name header in iOS notifications)"
+      }
+    },
+    "key_contract_changes_verified": [
+      "✅ Payload contract FLIPPED from iteration 5: title=sender_name, body=count_phrase (was opposite in iter 5)",
+      "✅ Test pushes use title=opposite_identity (e.g., as_identity=rachel → title='danya')",
+      "✅ Real post pushes use title=sender_identity (e.g., author_name='rachel' → title='rachel')",
+      "✅ Empty author_name falls back to 'new message' (NOT heart emoji '🖤')",
+      "✅ force_show=True ONLY for test pushes, ABSENT for real posts (critical for in-app suppression)",
+      "✅ Per-identity manifests use ZWS (U+200B) to suppress iOS notification app-name header",
+      "✅ Main manifest retains 'danya & rachel' for install dialog and home-screen icon label"
+    ]
+  }
+}

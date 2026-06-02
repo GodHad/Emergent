@@ -20,6 +20,12 @@ import {
   subscribeForPush,
 } from '@/lib/pushNotifications';
 import { CHAT } from '@/constants/testIds';
+import {
+  isSoundEnabled as readSoundEnabled,
+  setSoundEnabled as writeSoundEnabled,
+  playReceived,
+  playTranslation,
+} from '@/lib/sounds';
 
 const POSTS_CACHE_KEY = 'danya-rachel-posts-cache-v1';
 
@@ -120,6 +126,16 @@ function Home() {
   const onPickIdentity = (name) => {
     writeIdentity(name);
     setIdentity(name);
+  };
+
+  // Sound on/off — controls whether the airy electric-piano + sparkly
+  // fairy-dust voices fire on send / receive / translation events.
+  // Default OFF; user opts in via the title-bar pill.
+  const [soundOn, setSoundOn] = useState(() => readSoundEnabled());
+  const toggleSound = () => {
+    const next = !soundOn;
+    writeSoundEnabled(next);
+    setSoundOn(next);
   };
 
   // iOS PWA notification-banner contract (best-effort):
@@ -653,6 +669,13 @@ function Home() {
       const t = setTimeout(() => fastScrollToBottom(false), 30);
       return () => clearTimeout(t);
     }
+    if (newest && newest.device_id !== deviceId) {
+      // Other-side post just arrived (either via polling or via the
+      // SW push-received nudge). Fire the receive sound — piano +
+      // sparkly swoosh overlaid in the same key. No-op when sound is
+      // toggled off in localStorage.
+      playReceived();
+    }
     if (newest && isNearBottom(200)) {
       // Other-side post + user already at the bottom — keep glued.
       const t = setTimeout(() => fastScrollToBottom(false), 30);
@@ -693,6 +716,12 @@ function Home() {
         justTranslated = true;
         break;
       }
+    }
+    if (justTranslated) {
+      // Translation just popped in — fire the lighter "piano only"
+      // sound (no swoosh, a slightly higher pitch to differentiate
+      // it from a fresh post). No-op when sound is toggled off.
+      playTranslation();
     }
     if (justTranslated && cinematicPlayedRef.current && isNearBottom(220)) {
       // Defer a couple frames so the bubble has been re-laid out at its
@@ -776,6 +805,17 @@ function Home() {
             <span>{notifBusy ? 'enabling…' : 'enable notifications'}</span>
           </button>
         )}
+        <button
+          type="button"
+          className={`notif-btn sound-toggle-btn ${soundOn ? 'is-on' : 'is-off'}`}
+          onClick={toggleSound}
+          data-testid="sound-toggle-btn"
+          aria-label={soundOn ? 'turn sound off' : 'turn sound on'}
+          aria-pressed={soundOn}
+        >
+          <span aria-hidden="true">{soundOn ? '🔊' : '🔇'}</span>
+          <span>{soundOn ? 'sound on' : 'sound off'}</span>
+        </button>
         <ul className="chat-feed" data-testid={CHAT.feed}>
           {loading && posts.length === 0 && (
             <li className="empty-state" data-testid={CHAT.emptyState}>

@@ -13,6 +13,7 @@ import { fileToDataUrl, blobToDataUrl } from '@/lib/fileToDataUrl';
 import { Waveform } from './Waveform';
 import { BilingualTooltip } from './BilingualTooltip';
 import { http } from '@/lib/api';
+import { playSent } from '@/lib/sounds';
 
 const MAX_FILE_MB = 12;
 
@@ -338,6 +339,10 @@ export const Composer = ({ onSent, deviceId, identity }) => {
       };
 
       const resp = await http.post('/posts', body);
+      // Fire the send sound (piano + sparkly swoosh, overlaid in the
+      // same key). The Composer's onClick is a user gesture so iOS will
+      // allow the AudioContext to play. No-op if sound is toggled off.
+      playSent();
       onSent?.(resp.data);
       setText('');
       setMedia([]);

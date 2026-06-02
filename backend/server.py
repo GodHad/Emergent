@@ -509,27 +509,23 @@ async def send_push_to_others(post: Post) -> None:
         body_line = (
             "1 new message" if new_count == 1 else f"{new_count} new messages"
         )
-        # iOS PWA banner layout contract (works in concert with the dynamic
-        # manifest swap on the frontend):
-        #   • The TOP line ("from <app_name>") is iOS-rendered from the
-        #     PWA manifest. Each recipient's PWA was installed against an
-        #     identity-specific manifest, so the manifest name is already
-        #     the SENDER's name on every recipient's phone. iOS handles
-        #     that line for us.
-        #   • The BOLD content line we control is `title` — we set it to
-        #     the message-count phrase ("1 new message").
-        #   • `body` is intentionally empty: the user explicitly asked
-        #     for a TWO-line banner. iOS will not render a blank body
-        #     row, so the result is sender-name-from-manifest + bold
-        #     "N new messages" = two visible lines.
-        # The legacy `author_name` is still kept in the payload so the
-        # service worker can use it as a hard fallback if the client
-        # somehow rendered the manifest without the dynamic name swap.
-        author_line = (post.author_name or "").strip() or "new message"
+        # New 2-line iOS banner contract:
+        #   Bold line (title)   — the SENDER's identity ("danya" or "rachel")
+        #                          dynamically, so the recipient sees who the
+        #                          message is from at a glance.
+        #   Regular line (body) — "1 new message" / "N new messages".
+        # The per-identity manifest's `name` is intentionally a zero-width
+        # space so iOS doesn't render a separate app-name header line above
+        # the bold title. The product name ("danya & rachel") still lives
+        # in apple-mobile-web-app-title for the install dialog and the
+        # home-screen icon label only — never in the push banner.
+        # If sender hadn't picked an identity yet at post time, fall back
+        # to "new message" rather than an emoji.
+        title_line = (post.author_name or "").strip() or "new message"
         payload = {
-            "title": body_line,
-            "body": "",
-            "author_name": author_line,
+            "title": title_line,
+            "body": body_line,
+            "author_name": title_line,
             "tag": "danya-rachel-post",
             "badge_count": new_count,
             "url": "/",
@@ -776,20 +772,17 @@ async def push_test(device_id: str, as_identity: str = "") -> dict[str, Any]:
     410 etc.) so the front-end can show a precise error if something
     went wrong.
 
-    The test banner mirrors the new real-push layout (single bold
-    content line; the sender name lives in the iOS app-name slot via
-    the per-identity manifest):
-        Top line     — iOS-rendered from manifest.name (the SENDER's
-                       identity on the receiver's phone)
-        Bold line    — "notifications enabled"
-    That way the very first banner clearly confirms enablement rather
-    than mimicking a real "1 new message" push. `force_show=true` is
-    set so the service worker renders this banner even though the user
-    is, by definition, inside the app when this fires.
-    `as_identity` is preserved in the payload as `author_name` so the
-    service worker can fall back to it if the manifest swap didn't
-    happen yet on this device (e.g. PWA was installed before identity
-    was picked).
+    The test banner mirrors the new real-push 2-line layout exactly,
+    but with a body line that unambiguously confirms enablement:
+        Bold line (title)   — the SENDER name from THIS recipient's
+                               POV ("danya" if I'm rachel, etc.)
+        Regular line (body) — "notifications enabled"
+    `force_show=true` is set so the service worker renders this banner
+    even though the user is, by definition, inside the app when the
+    test push fires.
+    If `as_identity` is missing/unknown the title falls back to
+    "new message" — the same neutral string used for real posts where
+    the sender hadn't picked an identity yet.
     """
     if not VAPID_INSTANCE:
         return {"ok": False, "error": "vapid key not loaded on backend"}
@@ -797,21 +790,20 @@ async def push_test(device_id: str, as_identity: str = "") -> dict[str, Any]:
     if not doc or not doc.get("subscription"):
         return {"ok": False, "error": "no subscription for this device"}
 
-    # Compute the SENDER name (opposite identity) only as a fallback for
-    # the SW — iOS rendering should pick up the manifest name as the
-    # banner header.
+    # Compute the SENDER name (opposite identity). This becomes the bold
+    # line of the banner.
     identity_clean = (as_identity or "").strip().lower()
     if identity_clean == "danya":
-        author_line = "rachel"
+        title_line = "rachel"
     elif identity_clean == "rachel":
-        author_line = "danya"
+        title_line = "danya"
     else:
-        author_line = "new message"
+        title_line = "new message"
 
     payload = {
-        "title": "notifications enabled",
-        "body": "",
-        "author_name": author_line,
+        "title": title_line,
+        "body": "notifications enabled",
+        "author_name": title_line,
         "tag": "danya-rachel-test",
         "badge_count": 0,
         "url": "/",

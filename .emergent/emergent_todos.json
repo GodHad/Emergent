@@ -1,22 +1,26 @@
 [
   {
-    "content": "Issue #1 (translation snap on receiver): remove the `device_id !== deviceId` filter in the translation-watcher useEffect so receiver-side translation arrivals also trigger the auto-snap",
+    "content": "Part 1a: Update per-identity manifests so name = ZWS (not 'danya'/'rachel') — this suppresses iOS's small app-name header above the bold line on notifications",
     "status": "completed"
   },
   {
-    "content": "Issue #2 (gap difference between phones): add cache-control meta tags to index.html so iOS revalidates index.html on each load (forces stale phones to pick up the new gap formula)",
+    "content": "Part 1b: Restructure backend push payload so title = the SENDER's name (dynamic) and body = 'X new messages' / 'notifications enabled'. Sender name now lives in the bold notification slot, not the app-name slot",
     "status": "completed"
   },
   {
-    "content": "Issue #3 (3-line notification): pivot to dynamic-manifest approach — create two static manifests (manifest-as-rachel.json with name='danya', manifest-as-danya.json with name='rachel'), then have App.js swap <link rel='manifest'> + apple-mobile-web-app-title meta to the right one based on saved identity",
+    "content": "Part 2a: Create /app/frontend/src/lib/sounds.js — SoundManager with Web Audio API synthesis of (a) high airy electric-piano ping ~0.5s and (b) sparkly fairy-dust swoosh ~2.5s in the same key",
     "status": "completed"
   },
   {
-    "content": "Issue #3 (cont): restructure backend push payload so title = the content line ('1 new message' / 'notifications enabled') and body = empty. This collapses the redundant 2nd line; the sender name now lives in the iOS app-name slot via the dynamic manifest",
+    "content": "Part 2b: Add a 'sound on/off' toggle pill in the title bar (sibling to the enable-notifications pill), persisted in localStorage. Default OFF (user opts in)",
     "status": "completed"
   },
   {
-    "content": "Verify everything: lint, bundle, run backend testing agent for the new payload shape and the new manifest endpoint",
+    "content": "Part 2c: Wire sound triggers — SEND (piano + swoosh overlay) in Composer after POST success, RECEIVE (piano + swoosh overlay) in App.js when a new other-device post arrives, TRANSLATION (piano only) when any post's translation populates",
     "status": "completed"
+  },
+  {
+    "content": "Verify lint, bundle, backend payload structure via testing agent",
+    "status": "in_progress"
   }
 ]
