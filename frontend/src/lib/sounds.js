@@ -1,29 +1,23 @@
-// SoundManager — UI feedback sounds for the "my love" PWA.
+// SoundManager — UI feedback sound for the "my love" PWA.
 //
-// Two voices, both tuned to high G (G6 ≈ 1568 Hz):
+// Single voice: a warm high-G marimba ding.
 //
-//   1. XYLOPHONE (ding)
-//      • Bright wooden mallet timbre — fundamental sine + inharmonic 4th
-//        partial (~3.93×) for the characteristic xylophone "ping".
-//      • Sharp transient, fast exponential decay over ~0.45 s.
-//      • Played on SEND, RECEIVE, and TRANSLATION events.
-//
-//   2. GLITTER (twinkly bursts)
-//      • ~28 individual short sine "twinkles" scattered across the
-//        duration, each at a high G-major pitch (root, 3rd, 5th in
-//        octaves G6–D8). Each twinkle has a sharp attack and a
-//        ~80–180 ms exponential decay so they read as discrete
-//        sparkles rather than a sustained shimmer.
-//      • A faint high-shelf filtered noise floor underneath ties the
-//        twinkles together into a single "glitter" voice.
-//      • ~2.0 s total.
-//      • Played on SEND and RECEIVE only (overlaid on top of the
-//        xylophone so both voices ring together in the same key).
+//   MARIMBA (ding)
+//     • Fundamental sine + a softer octave partial + a faint 4× harmonic
+//       for clarity. NO sharp inharmonic transient — that's xylophone
+//       territory; marimbas read as warmer / rounder because their tone
+//       is closer to a pure pitch with mellow even harmonics.
+//     • ~5 ms attack, ~0.65 s exponential decay.
+//     • Tuned to G6 ≈ 1568 Hz (high G).
+//     • Played on SEND, RECEIVE, and TRANSLATION events. No second
+//       voice / glitter / shimmer layered on top — just the marimba.
+//     • TRANSLATION plays a slightly higher pitch (≈ G#6) so the ear
+//       can distinguish it from a fresh send / receive.
 //
 // IMPORTANT iOS contract:
-//   We render each voice into an OfflineAudioContext → AudioBuffer →
+//   We render the voice into an OfflineAudioContext → AudioBuffer →
 //   16-bit PCM WAV blob, then play through HTMLAudioElement. This is
-//   the only way to make iOS respect the physical ring/silent switch:
+//   the only way to make iOS respect the physical ring/silent switch.
 //   Web Audio API output plays REGARDLESS of the silent switch (because
 //   iOS treats it as Solo Ambient / Playback session), whereas an
 //   <audio> element honours the user's mute preference automatically.
@@ -33,14 +27,17 @@
 //   inside a user gesture before it can be played from a passive
 //   context (polling, push-received message, translation arrival).
 //   `primeAudioOnFirstGesture()` installs a once-only document-level
-//   listener that silently primes both elements on the very first tap
+//   listener that silently primes the element on the very first tap
 //   anywhere in the app.
 
 // Reference frequency: G6 = high G, the user's chosen key.
 const G6 = 1567.98;
+// Translation tone is one half-step up so it's perceptibly distinct
+// from the send/receive ding without breaking out of the G major key.
+const G_SHARP_6 = G6 * 1.0595; // ≈ G#6 ≈ 1661 Hz
 
-let xyloAudio = null;
-let glitterAudio = null;
+let marimbaAudio = null;
+let marimbaHigherAudio = null;
 let initPromise = null;
 let primedListenerInstalled = false;
 
@@ -91,8 +88,8 @@ const audioBufferToWavBlob = (buffer) => {
   return new Blob([view], { type: 'audio/wav' });
 };
 
-// ---------- Voice: xylophone ----------
-const renderXylophone = async (fundamental = G6, duration = 0.45) => {
+// ---------- Voice: marimba ----------
+const renderMarimba = async (fundamental = G6, duration = 0.65) => {
   const sampleRate = 44100;
   const length = Math.floor(sampleRate * (duration + 0.05));
   const ctx = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(
@@ -103,135 +100,51 @@ const renderXylophone = async (fundamental = G6, duration = 0.45) => {
 
   const t0 = 0;
 
-  // --- Partial 1: the fundamental — soft sine for the body of the tone.
+  // --- Partial 1: fundamental — soft sine, this is the body of the tone.
   const osc1 = ctx.createOscillator();
   osc1.type = 'sine';
   osc1.frequency.value = fundamental;
   const g1 = ctx.createGain();
   g1.gain.setValueAtTime(0.0001, t0);
-  g1.gain.exponentialRampToValueAtTime(0.65, t0 + 0.002);
+  // Softer attack than xylophone (~5 ms instead of <1 ms) — marimba
+  // mallets are softer-tipped than xylophone mallets.
+  g1.gain.exponentialRampToValueAtTime(0.7, t0 + 0.005);
+  // Longer exponential tail (~650 ms) for warmth.
   g1.gain.exponentialRampToValueAtTime(0.001, t0 + duration);
   osc1.connect(g1);
   g1.connect(ctx.destination);
   osc1.start(t0);
   osc1.stop(t0 + duration + 0.02);
 
-  // --- Partial 2: ~3.93× inharmonic — this is what gives xylophones
-  //                their distinctive "wooden ping" attack.
+  // --- Partial 2: octave above (2×) — adds warmth without the
+  //                "ping" character of xylophone. Lower amplitude
+  //                than the fundamental, and decays a bit faster.
   const osc2 = ctx.createOscillator();
   osc2.type = 'sine';
-  osc2.frequency.value = fundamental * 3.93;
+  osc2.frequency.value = fundamental * 2;
   const g2 = ctx.createGain();
   g2.gain.setValueAtTime(0.0001, t0);
-  g2.gain.exponentialRampToValueAtTime(0.5, t0 + 0.001);
-  // The wooden partial decays MUCH faster than the fundamental, leaving
-  // a clean sine tail behind.
-  g2.gain.exponentialRampToValueAtTime(0.001, t0 + 0.18);
+  g2.gain.exponentialRampToValueAtTime(0.22, t0 + 0.006);
+  g2.gain.exponentialRampToValueAtTime(0.001, t0 + duration * 0.55);
   osc2.connect(g2);
   g2.connect(ctx.destination);
   osc2.start(t0);
   osc2.stop(t0 + duration + 0.02);
 
-  // --- Partial 3: ~9.5× very high inharmonic — adds the bright
-  //                "click" right at the moment of strike. Very short.
+  // --- Partial 3: 4× — very faint, just enough to brighten the attack
+  //                without crossing into xylophone territory.
   const osc3 = ctx.createOscillator();
   osc3.type = 'sine';
-  osc3.frequency.value = fundamental * 9.5;
+  osc3.frequency.value = fundamental * 4;
   const g3 = ctx.createGain();
   g3.gain.setValueAtTime(0.0001, t0);
-  g3.gain.exponentialRampToValueAtTime(0.18, t0 + 0.0008);
-  g3.gain.exponentialRampToValueAtTime(0.001, t0 + 0.05);
+  g3.gain.exponentialRampToValueAtTime(0.06, t0 + 0.004);
+  // Decays fastest — only present during the attack transient.
+  g3.gain.exponentialRampToValueAtTime(0.001, t0 + 0.18);
   osc3.connect(g3);
   g3.connect(ctx.destination);
   osc3.start(t0);
   osc3.stop(t0 + duration + 0.02);
-
-  return ctx.startRendering();
-};
-
-// ---------- Voice: glitter (discrete twinkly bursts) ----------
-//
-// Distinct from the old "fairy dust shimmer": this voice is ~28 separate
-// short sine pulses at high-G-major pitches, scattered across the duration
-// with random timing. Each pulse has a fast attack and short decay so the
-// ear hears them as individual sparkles (the "tinkle of glitter falling"
-// feel) rather than a continuous wash.
-const renderGlitter = async (fundamental = G6, duration = 2.0) => {
-  const sampleRate = 44100;
-  const length = Math.floor(sampleRate * (duration + 0.2));
-  const ctx = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(
-    1,
-    length,
-    sampleRate,
-  );
-
-  // G-major-friendly multipliers up two octaves above the fundamental.
-  // Stays diatonic so the voice sits in the same key as the xylophone.
-  //   G6, B6, D7, G7, B7, D8, G8
-  const harmonicMultipliers = [1, 1.25, 1.5, 2, 2.5, 3, 4];
-
-  // ~28 discrete twinkles. Each is a deterministic sine burst with a
-  // random pitch (from the harmonic set), random start time, and a
-  // randomised short decay so the texture feels organic.
-  const twinkleCount = 28;
-  for (let i = 0; i < twinkleCount; i += 1) {
-    // Slight bias toward earlier in the duration so the glitter starts
-    // strong and tapers gracefully (matches the user's "glitter falling"
-    // mental model).
-    const tStart =
-      (Math.random() * 0.55 + Math.random() * 0.45) * duration * 0.92;
-    const mult =
-      harmonicMultipliers[Math.floor(Math.random() * harmonicMultipliers.length)];
-    const freq = fundamental * mult;
-
-    const osc = ctx.createOscillator();
-    osc.type = 'sine';
-    osc.frequency.value = freq;
-
-    const g = ctx.createGain();
-    // Random peak amplitude between 0.08 and 0.18 so each twinkle has a
-    // slightly different loudness. Sharp attack (~3 ms), short decay
-    // (80–180 ms).
-    const peakAmp = 0.08 + Math.random() * 0.1;
-    const decay = 0.08 + Math.random() * 0.1;
-    g.gain.setValueAtTime(0.00001, tStart);
-    g.gain.exponentialRampToValueAtTime(peakAmp, tStart + 0.003);
-    g.gain.exponentialRampToValueAtTime(0.0001, tStart + decay);
-
-    osc.connect(g);
-    g.connect(ctx.destination);
-    osc.start(tStart);
-    osc.stop(tStart + decay + 0.05);
-  }
-
-  // Very faint high-shelf noise floor underneath the twinkles — gives
-  // them a unifying glittery sparkle without sounding washed-out.
-  const noiseLen = Math.floor(sampleRate * duration);
-  const noiseBuf = ctx.createBuffer(1, noiseLen, sampleRate);
-  const nd = noiseBuf.getChannelData(0);
-  for (let i = 0; i < noiseLen; i += 1) {
-    nd[i] = (Math.random() * 2 - 1) * 0.04;
-  }
-  const noiseSrc = ctx.createBufferSource();
-  noiseSrc.buffer = noiseBuf;
-
-  const hp = ctx.createBiquadFilter();
-  hp.type = 'highpass';
-  hp.frequency.value = fundamental * 4; // only super-high frequencies
-  hp.Q.value = 0.7;
-
-  const noiseGain = ctx.createGain();
-  // Gentle fade-in/out so the noise floor never asserts itself, just
-  // adds a "glitter shimmer" undercurrent.
-  noiseGain.gain.setValueAtTime(0.0001, 0);
-  noiseGain.gain.exponentialRampToValueAtTime(0.06, 0.15);
-  noiseGain.gain.exponentialRampToValueAtTime(0.0001, duration);
-
-  noiseSrc.connect(hp);
-  hp.connect(noiseGain);
-  noiseGain.connect(ctx.destination);
-  noiseSrc.start(0);
-  noiseSrc.stop(duration + 0.05);
 
   return ctx.startRendering();
 };
@@ -241,34 +154,31 @@ const renderGlitter = async (fundamental = G6, duration = 2.0) => {
 // Lazy / idempotent initialiser. The OfflineAudioContext rendering happens
 // once per page-load; afterwards we keep the WAV blob URLs around and just
 // reset audio.currentTime + .play() on each trigger. Total bake time is
-// usually < 100 ms on modern phones.
+// usually < 60 ms on modern phones (single voice now).
 const ensureReady = () => {
   if (initPromise) return initPromise;
   initPromise = (async () => {
     try {
       if (typeof window === 'undefined') return;
-      const xyloBuf = await renderXylophone(G6, 0.45);
-      // 2.0 seconds — user spec. Slightly shorter than the previous
-      // 2.5 s fairy voice so the glitter doesn't overstay its welcome.
-      const glitterBuf = await renderGlitter(G6, 2.0);
+      // Two rendered voices: the canonical G6 marimba (send / receive)
+      // and the slightly higher G#6 marimba (translation only).
+      const marimbaBuf = await renderMarimba(G6, 0.65);
+      const marimbaHigherBuf = await renderMarimba(G_SHARP_6, 0.6);
 
-      const xyloBlob = audioBufferToWavBlob(xyloBuf);
-      const glitterBlob = audioBufferToWavBlob(glitterBuf);
+      marimbaAudio = new Audio(URL.createObjectURL(audioBufferToWavBlob(marimbaBuf)));
+      marimbaAudio.preload = 'auto';
+      marimbaAudio.volume = 0.78;
 
-      xyloAudio = new Audio(URL.createObjectURL(xyloBlob));
-      xyloAudio.preload = 'auto';
-      // Slightly lower volume so the doubled-up xylophone + glitter on
-      // send / receive never feels harsh.
-      xyloAudio.volume = 0.75;
-
-      glitterAudio = new Audio(URL.createObjectURL(glitterBlob));
-      glitterAudio.preload = 'auto';
-      glitterAudio.volume = 0.6;
+      marimbaHigherAudio = new Audio(
+        URL.createObjectURL(audioBufferToWavBlob(marimbaHigherBuf)),
+      );
+      marimbaHigherAudio.preload = 'auto';
+      marimbaHigherAudio.volume = 0.72;
     } catch (_e) {
       // Audio synthesis is best-effort — never let a sound failure
       // crash the rest of the app.
-      xyloAudio = null;
-      glitterAudio = null;
+      marimbaAudio = null;
+      marimbaHigherAudio = null;
     }
   })();
   return initPromise;
@@ -289,21 +199,21 @@ export const primeAudioOnFirstGesture = () => {
   const onFirstTap = async () => {
     try {
       await ensureReady();
-      if (!xyloAudio || !glitterAudio) return;
-      const realXyloVol = xyloAudio.volume;
-      const realGlitterVol = glitterAudio.volume;
+      if (!marimbaAudio || !marimbaHigherAudio) return;
+      const realVol1 = marimbaAudio.volume;
+      const realVol2 = marimbaHigherAudio.volume;
       try {
-        xyloAudio.volume = 0;
-        glitterAudio.volume = 0;
-        await xyloAudio.play();
-        await glitterAudio.play();
-        xyloAudio.pause();
-        glitterAudio.pause();
-        xyloAudio.currentTime = 0;
-        glitterAudio.currentTime = 0;
+        marimbaAudio.volume = 0;
+        marimbaHigherAudio.volume = 0;
+        await marimbaAudio.play();
+        await marimbaHigherAudio.play();
+        marimbaAudio.pause();
+        marimbaHigherAudio.pause();
+        marimbaAudio.currentTime = 0;
+        marimbaHigherAudio.currentTime = 0;
       } finally {
-        xyloAudio.volume = realXyloVol;
-        glitterAudio.volume = realGlitterVol;
+        marimbaAudio.volume = realVol1;
+        marimbaHigherAudio.volume = realVol2;
       }
     } catch (_e) {
       /* iOS might still reject — fail silent and rely on a real send/click. */
@@ -315,43 +225,40 @@ export const primeAudioOnFirstGesture = () => {
   document.addEventListener('touchend', onFirstTap, { once: true, capture: true });
 };
 
-const triggerXylo = async () => {
+const triggerMarimba = async () => {
   await ensureReady();
-  if (!xyloAudio) return;
+  if (!marimbaAudio) return;
   try {
-    xyloAudio.currentTime = 0;
-    await xyloAudio.play();
+    marimbaAudio.currentTime = 0;
+    await marimbaAudio.play();
   } catch (_e) {
     /* Browser blocked playback (iOS silent switch / no prior gesture). */
   }
 };
 
-const triggerGlitter = async () => {
+const triggerMarimbaHigher = async () => {
   await ensureReady();
-  if (!glitterAudio) return;
+  if (!marimbaHigherAudio) return;
   try {
-    glitterAudio.currentTime = 0;
-    await glitterAudio.play();
+    marimbaHigherAudio.currentTime = 0;
+    await marimbaHigherAudio.play();
   } catch (_e) {
-    /* see triggerXylo */
+    /* see triggerMarimba */
   }
 };
 
 export const playSent = () => {
-  // Fire both voices simultaneously — xylophone ping overlaid with the
-  // 2.0 s glitter shimmer in the same key.
-  triggerXylo();
-  triggerGlitter();
+  // Single marimba ding at G6 — no glitter / shimmer / second voice.
+  triggerMarimba();
 };
 
 export const playReceived = () => {
-  triggerXylo();
-  triggerGlitter();
+  triggerMarimba();
 };
 
 export const playTranslation = () => {
-  // Translation = just the xylophone ping. The user explicitly wanted
-  // the glitter confined to send + receive so the translation event
-  // sounds lighter and shorter.
-  triggerXylo();
+  // Slightly higher pitch (G#6) so the user can ear-distinguish a
+  // translation-arrived event from a fresh send / receive. Still a
+  // marimba ding — same instrument, just one half-step up.
+  triggerMarimbaHigher();
 };
