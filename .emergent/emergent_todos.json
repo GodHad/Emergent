@@ -25,6 +25,6 @@
   },
   {
     "content": "Bump SW_VERSION, lint + bundle, and run backend testing agent",
-    "status": "in_progress"
+    "status": "completed"
   }
 ]
