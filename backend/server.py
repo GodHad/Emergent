@@ -509,19 +509,17 @@ async def send_push_to_others(post: Post) -> None:
         body_line = (
             "1 new message" if new_count == 1 else f"{new_count} new messages"
         )
-        # 2-line iOS banner contract (user's chosen tradeoff):
+        # 2-line iOS banner contract (user's chosen tradeoff, refined):
         #   iOS auto-renders the manifest.name as a bold "from <name>"
-        #   header at the top of every PWA push banner. That header IS
-        #   our visible "from my love" line. We deliberately suppress
-        #   OUR own bold-title slot by sending a zero-width space (U+200B)
-        #   as the payload title — the SW will pass it through verbatim,
-        #   iOS will render an empty title row, and the only visible
-        #   content becomes:
+        #   header line. We render OUR title slot as a black heart so
+        #   iOS doesn't reserve an empty row for it — the heart fills
+        #   the space cleanly. Final banner:
         #     Line 1: "from my love"   (iOS-generated from manifest)
-        #     Line 2: "1 new message"  (our body)
-        #   This removes the duplicate "my love" line that was causing
-        #   the 3-line banner.
-        title_line = "\u200b"
+        #     Line 2: "🖤"             (our title)
+        #     Line 3: "1 new message"  (our body)
+        #   Per the user's explicit fallback request, the heart is the
+        #   accepted alternative to making iOS drop the title row.
+        title_line = "🖤"
         payload = {
             "title": title_line,
             "body": body_line,
@@ -772,12 +770,12 @@ async def push_test(device_id: str) -> dict[str, Any]:
     410 etc.) so the front-end can show a precise error if something
     went wrong.
 
-    The test banner mirrors the new real-push 2-line layout:
+    The test banner mirrors the new real-push 3-element layout:
         Line 1 — "from my love"        (iOS-rendered from manifest.name)
-        Line 2 — "notifications enabled" (our body)
-    Title is intentionally a zero-width space so iOS doesn't render OUR
-    bold title slot — the iOS-rendered "from my love" header IS the
-    bold line.
+        Line 2 — "🖤"                   (our title — fills the iOS title slot)
+        Line 3 — "notifications enabled" (our body)
+    The black heart fills the iOS title row so there isn't a visually
+    empty third line; the user explicitly approved this fallback.
     `force_show=true` is set so the service worker renders this banner
     even though the user is, by definition, inside the app when the
     test push fires.
@@ -789,7 +787,7 @@ async def push_test(device_id: str) -> dict[str, Any]:
         return {"ok": False, "error": "no subscription for this device"}
 
     payload = {
-        "title": "\u200b",
+        "title": "🖤",
         "body": "notifications enabled",
         "author_name": "my love",
         "tag": "danya-rachel-test",
