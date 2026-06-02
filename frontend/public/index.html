@@ -2,6 +2,19 @@
 <html lang="en">
     <head>
         <meta charset="utf-8" />
+        <!--
+          Aggressive no-cache hints to encourage iOS Safari (and standalone
+          PWAs) to revalidate index.html on every launch rather than serving
+          a stale shell that points at older hashed bundles. CRA already
+          content-hashes the JS/CSS asset URLs, but iOS WebKit can hold on
+          to index.html for a long time once a PWA is installed — and when
+          two phones run different cached shells against the same backend
+          we see CSS-level drift (e.g. different bottom-gap padding). These
+          headers tell iOS "always check upstream first".
+        -->
+        <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+        <meta http-equiv="Pragma" content="no-cache" />
+        <meta http-equiv="Expires" content="0" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
         <meta name="theme-color" content="#000000" />
         <!--

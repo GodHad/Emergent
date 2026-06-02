@@ -5,7 +5,7 @@
 // SW_VERSION is bumped on every meaningful change so iOS Safari re-fetches
 // the worker file and the install/activate handlers re-run. iOS PWAs aggressively
 // cache the SW; bumping this string is the surest way to invalidate that cache.
-const SW_VERSION = '2026-06-02-v5-in-app-suppress';
+const SW_VERSION = '2026-06-02-v6-dynamic-manifest';
 
 /* eslint-disable no-restricted-globals */
 self.addEventListener('install', (event) => {
@@ -63,8 +63,13 @@ self.addEventListener('push', (event) => {
     payload = { title: 'new message', body: 'new post' };
   }
 
-  const title = payload.title || 'new message';
-  const body = payload.body || 'new post';
+  const title = payload.title || payload.author_name || 'new message';
+  // Empty string is INTENTIONAL for the new 2-line banner contract: the
+  // bold line is the title (e.g. "1 new message") and the body is left
+  // blank so iOS doesn't render an extra row beneath it. We still
+  // tolerate legacy payloads that send a non-empty body for backwards
+  // compat with older clients.
+  const body = typeof payload.body === 'string' ? payload.body : 'new post';
   const tag = payload.tag || 'danya-rachel-post';
   const badgeCount = Number(payload.badge_count) || 0;
   const url = payload.url || '/';

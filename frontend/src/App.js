@@ -122,6 +122,62 @@ function Home() {
     setIdentity(name);
   };
 
+  // iOS PWA notification-banner contract:
+  //   The bold "app-name" line iOS auto-prefixes onto every Web Push
+  //   notification comes from the manifest's `name` (and from the
+  //   apple-mobile-web-app-title meta tag). It's static per install.
+  //
+  //   The user wants that line to read as the SENDER's name on each
+  //   recipient's phone — i.e. if I'm rachel, the bold header on every
+  //   push I receive should say "danya", because danya is the only
+  //   person who can send me messages. Vice versa on danya's phone.
+  //
+  //   We solve this by serving two static manifest files
+  //   (`/manifest-as-rachel.json` and `/manifest-as-danya.json`), each
+  //   with `name` set to the OPPOSITE identity. As soon as the user
+  //   picks (or we recall their pick on app boot), we swap the
+  //   <link rel="manifest"> href and the apple-mobile-web-app-title
+  //   meta tag to the matching one.
+  //
+  //   CAVEAT: iOS bakes the manifest values into the home-screen
+  //   shortcut at "Add to Home Screen" time and aggressively caches
+  //   them. For an already-installed PWA, picking a different identity
+  //   (or picking one for the first time after this code ships) WILL
+  //   NOT change the existing banner header — the user must REMOVE the
+  //   PWA from the home screen and re-add it after picking their
+  //   identity. The picker copy below should reflect that.
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (identity !== 'danya' && identity !== 'rachel') return;
+    const oppositeName = identity === 'danya' ? 'rachel' : 'danya';
+    const manifestHref =
+      identity === 'rachel' ? '/manifest-as-rachel.json' : '/manifest-as-danya.json';
+
+    // Swap the <link rel="manifest"> if present, or create one.
+    let manifestLink = document.querySelector('link[rel="manifest"]');
+    if (!manifestLink) {
+      manifestLink = document.createElement('link');
+      manifestLink.rel = 'manifest';
+      document.head.appendChild(manifestLink);
+    }
+    if (manifestLink.getAttribute('href') !== manifestHref) {
+      manifestLink.setAttribute('href', manifestHref);
+    }
+
+    // Swap the apple-mobile-web-app-title meta — iOS uses this for the
+    // home-screen icon label and (on some iOS versions) the notification
+    // app-name header.
+    let appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+    if (!appleTitle) {
+      appleTitle = document.createElement('meta');
+      appleTitle.setAttribute('name', 'apple-mobile-web-app-title');
+      document.head.appendChild(appleTitle);
+    }
+    if (appleTitle.getAttribute('content') !== oppositeName) {
+      appleTitle.setAttribute('content', oppositeName);
+    }
+  }, [identity]);
+
   // The pill should only appear inside the installed iOS PWA (standalone
   // mode) when push is supported and permission is still 'default'.
   const showNotifBtn =
@@ -610,22 +666,29 @@ function Home() {
     return undefined;
   }, [posts.length, deviceId]);
 
-  // SEPARATE effect: detect when an OWN post's translation populates
+  // SEPARATE effect: detect when ANY post's translation populates
   // asynchronously (typically ~2–3 s after the post is created). When
   // that happens the bubble grows downward — if it grew past the visible
   // area the new translation ends up hidden behind the composer / off
   // the bottom of the screen. Re-scroll if the user is still near the
   // bottom. We skip the very first run so we don't auto-scroll on the
   // cached posts that were already translated long ago.
-  const ownTranslationsRef = useRef(null);
+  //
+  // This intentionally tracks BOTH own and counterpart posts: previously
+  // we filtered to `device_id === deviceId` (own-only), which meant the
+  // sender saw their bubble auto-snap once the LLM translation arrived
+  // but the recipient's view never re-scrolled when the same translation
+  // landed on the counterpart's bubble. Both sides need the same
+  // behavior — when a translation pops in and the user is glued to the
+  // bottom, keep them glued.
+  const allTranslationsRef = useRef(null);
   useEffect(() => {
     const snapshot = {};
     for (const p of posts) {
-      if (p.device_id !== deviceId) continue;
       snapshot[p.id] = !!(p.translation && p.translation.trim());
     }
-    const prev = ownTranslationsRef.current;
-    ownTranslationsRef.current = snapshot;
+    const prev = allTranslationsRef.current;
+    allTranslationsRef.current = snapshot;
 
     if (prev == null) return; // first run — just record state, don't scroll.
 
