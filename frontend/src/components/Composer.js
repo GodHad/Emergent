@@ -420,6 +420,16 @@ export const Composer = ({ onSent, deviceId }) => {
               accept="image/*,video/*"
               multiple
               hidden
+              // Take this input OUT of iOS's form-navigator order. iOS
+              // Safari counts even `hidden` file inputs as focusable form
+              // fields, and any time it sees ≥2 fields it shows the
+              // form-assistant bar above the keyboard (the bar with the
+              // up/down field-navigation arrows + a Done/checkmark
+              // button). Setting tabIndex=-1 + aria-hidden makes iOS
+              // treat this input as inert, leaving the composer textarea
+              // as the only navigable field → no bar.
+              tabIndex={-1}
+              aria-hidden="true"
               onChange={onFilesSelected}
               data-testid={CHAT.composerAttachInput}
             />
@@ -498,6 +508,17 @@ export const Composer = ({ onSent, deviceId }) => {
               value={text}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={onKeyDown}
+              // Defensive attributes to discourage iOS from showing the
+              // form-assistant bar above the keyboard. Together with the
+              // hidden file input's tabIndex=-1, these tell iOS this is
+              // a single, standalone text field with no autofill / nav
+              // affordances needed.
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="sentences"
+              spellCheck={false}
+              enterKeyHint="send"
+              inputMode="text"
               style={
                 placeholderFontPx != null
                   ? { fontSize: `${placeholderFontPx}px` }

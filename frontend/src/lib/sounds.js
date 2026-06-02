@@ -8,12 +8,17 @@
 //      • Sharp transient, fast exponential decay over ~0.45 s.
 //      • Played on SEND, RECEIVE, and TRANSLATION events.
 //
-//   2. SPARKLY FAIRY DUST (shimmer)
-//      • Multiple sine sparkles tuned to G major harmonics (G6, B6, D7,
-//        G7) that twinkle in and out at staggered times across ~2.5 s.
-//      • Layered with a gently rising bandpass-filtered noise shimmer.
+//   2. GLITTER (twinkly bursts)
+//      • ~28 individual short sine "twinkles" scattered across the
+//        duration, each at a high G-major pitch (root, 3rd, 5th in
+//        octaves G6–D8). Each twinkle has a sharp attack and a
+//        ~80–180 ms exponential decay so they read as discrete
+//        sparkles rather than a sustained shimmer.
+//      • A faint high-shelf filtered noise floor underneath ties the
+//        twinkles together into a single "glitter" voice.
+//      • ~2.0 s total.
 //      • Played on SEND and RECEIVE only (overlaid on top of the
-//        xylophone so the two voices ring together in the same key).
+//        xylophone so both voices ring together in the same key).
 //
 // IMPORTANT iOS contract:
 //   We render each voice into an OfflineAudioContext → AudioBuffer →
@@ -35,7 +40,7 @@
 const G6 = 1567.98;
 
 let xyloAudio = null;
-let sparkleAudio = null;
+let glitterAudio = null;
 let initPromise = null;
 let primedListenerInstalled = false;
 
@@ -144,90 +149,89 @@ const renderXylophone = async (fundamental = G6, duration = 0.45) => {
   return ctx.startRendering();
 };
 
-// ---------- Voice: sparkly fairy dust ----------
-const renderFairy = async (fundamental = G6, duration = 2.5) => {
+// ---------- Voice: glitter (discrete twinkly bursts) ----------
+//
+// Distinct from the old "fairy dust shimmer": this voice is ~28 separate
+// short sine pulses at high-G-major pitches, scattered across the duration
+// with random timing. Each pulse has a fast attack and short decay so the
+// ear hears them as individual sparkles (the "tinkle of glitter falling"
+// feel) rather than a continuous wash.
+const renderGlitter = async (fundamental = G6, duration = 2.0) => {
   const sampleRate = 44100;
-  const length = Math.floor(sampleRate * (duration + 0.1));
+  const length = Math.floor(sampleRate * (duration + 0.2));
   const ctx = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(
     1,
     length,
     sampleRate,
   );
 
-  const t0 = 0;
+  // G-major-friendly multipliers up two octaves above the fundamental.
+  // Stays diatonic so the voice sits in the same key as the xylophone.
+  //   G6, B6, D7, G7, B7, D8, G8
+  const harmonicMultipliers = [1, 1.25, 1.5, 2, 2.5, 3, 4];
 
-  // --- Background shimmer: bandpass-filtered noise.
-  // Generate pink-ish noise into a buffer source.
-  const noiseLength = Math.floor(sampleRate * duration);
-  const noiseBuf = ctx.createBuffer(1, noiseLength, sampleRate);
-  const nd = noiseBuf.getChannelData(0);
-  let b0 = 0;
-  let b1 = 0;
-  let b2 = 0;
-  for (let i = 0; i < noiseLength; i += 1) {
-    const white = Math.random() * 2 - 1;
-    b0 = 0.99765 * b0 + white * 0.099046;
-    b1 = 0.963 * b1 + white * 0.2965164;
-    b2 = 0.57 * b2 + white * 1.0526913;
-    nd[i] = (b0 + b1 + b2 + white * 0.1848) * 0.18;
-  }
-  const noiseSrc = ctx.createBufferSource();
-  noiseSrc.buffer = noiseBuf;
+  // ~28 discrete twinkles. Each is a deterministic sine burst with a
+  // random pitch (from the harmonic set), random start time, and a
+  // randomised short decay so the texture feels organic.
+  const twinkleCount = 28;
+  for (let i = 0; i < twinkleCount; i += 1) {
+    // Slight bias toward earlier in the duration so the glitter starts
+    // strong and tapers gracefully (matches the user's "glitter falling"
+    // mental model).
+    const tStart =
+      (Math.random() * 0.55 + Math.random() * 0.45) * duration * 0.92;
+    const mult =
+      harmonicMultipliers[Math.floor(Math.random() * harmonicMultipliers.length)];
+    const freq = fundamental * mult;
 
-  const bp = ctx.createBiquadFilter();
-  bp.type = 'bandpass';
-  bp.Q.value = 8; // resonant — gives a sweet glittery character
-  // Sweep upward across the duration: starts low (one octave below) and
-  // rises to one octave above, then settles back to the fundamental.
-  bp.frequency.setValueAtTime(fundamental * 0.5, t0);
-  bp.frequency.exponentialRampToValueAtTime(fundamental * 2, t0 + duration * 0.65);
-  bp.frequency.exponentialRampToValueAtTime(fundamental, t0 + duration);
-
-  const noiseGain = ctx.createGain();
-  noiseGain.gain.setValueAtTime(0.0001, t0);
-  noiseGain.gain.exponentialRampToValueAtTime(0.18, t0 + 0.25);
-  noiseGain.gain.exponentialRampToValueAtTime(0.08, t0 + duration * 0.65);
-  noiseGain.gain.exponentialRampToValueAtTime(0.001, t0 + duration);
-
-  noiseSrc.connect(bp);
-  bp.connect(noiseGain);
-  noiseGain.connect(ctx.destination);
-  noiseSrc.start(t0);
-  noiseSrc.stop(t0 + duration + 0.05);
-
-  // --- G-major sparkle voices (root, major 3rd, perfect 5th, octave).
-  // Each enters and exits at a different point so the sparkles twinkle
-  // rather than drone. Intervals chosen to stay diatonic in G major.
-  const sparkleHarmonics = [
-    fundamental, // G6
-    fundamental * 1.25, // ≈ B6  (major third)
-    fundamental * 1.5, // ≈ D7  (perfect fifth)
-    fundamental * 2, // G7  (octave above)
-    fundamental * 2.5, // ≈ B7
-    fundamental * 3, // ≈ D8
-  ];
-  sparkleHarmonics.forEach((freq, idx) => {
     const osc = ctx.createOscillator();
     osc.type = 'sine';
     osc.frequency.value = freq;
 
     const g = ctx.createGain();
-    // Stagger the sparkle entry/exit so they twinkle. Earlier harmonics
-    // shimmer first; higher ones come in later for a "rising fairy"
-    // sense of motion.
-    const startOffset = 0.04 + idx * 0.32;
-    const peakAt = startOffset + 0.12;
-    const fadeAt = startOffset + 0.55 + Math.random() * 0.2;
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.setValueAtTime(0.0001, t0 + startOffset);
-    g.gain.exponentialRampToValueAtTime(0.1, t0 + peakAt);
-    g.gain.exponentialRampToValueAtTime(0.001, t0 + Math.min(fadeAt, duration));
+    // Random peak amplitude between 0.08 and 0.18 so each twinkle has a
+    // slightly different loudness. Sharp attack (~3 ms), short decay
+    // (80–180 ms).
+    const peakAmp = 0.08 + Math.random() * 0.1;
+    const decay = 0.08 + Math.random() * 0.1;
+    g.gain.setValueAtTime(0.00001, tStart);
+    g.gain.exponentialRampToValueAtTime(peakAmp, tStart + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, tStart + decay);
 
     osc.connect(g);
     g.connect(ctx.destination);
-    osc.start(t0);
-    osc.stop(t0 + duration + 0.05);
-  });
+    osc.start(tStart);
+    osc.stop(tStart + decay + 0.05);
+  }
+
+  // Very faint high-shelf noise floor underneath the twinkles — gives
+  // them a unifying glittery sparkle without sounding washed-out.
+  const noiseLen = Math.floor(sampleRate * duration);
+  const noiseBuf = ctx.createBuffer(1, noiseLen, sampleRate);
+  const nd = noiseBuf.getChannelData(0);
+  for (let i = 0; i < noiseLen; i += 1) {
+    nd[i] = (Math.random() * 2 - 1) * 0.04;
+  }
+  const noiseSrc = ctx.createBufferSource();
+  noiseSrc.buffer = noiseBuf;
+
+  const hp = ctx.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = fundamental * 4; // only super-high frequencies
+  hp.Q.value = 0.7;
+
+  const noiseGain = ctx.createGain();
+  // Gentle fade-in/out so the noise floor never asserts itself, just
+  // adds a "glitter shimmer" undercurrent.
+  noiseGain.gain.setValueAtTime(0.0001, 0);
+  noiseGain.gain.exponentialRampToValueAtTime(0.06, 0.15);
+  noiseGain.gain.exponentialRampToValueAtTime(0.0001, duration);
+
+  noiseSrc.connect(hp);
+  hp.connect(noiseGain);
+  noiseGain.connect(ctx.destination);
+  noiseSrc.start(0);
+  noiseSrc.stop(duration + 0.05);
 
   return ctx.startRendering();
 };
@@ -244,25 +248,27 @@ const ensureReady = () => {
     try {
       if (typeof window === 'undefined') return;
       const xyloBuf = await renderXylophone(G6, 0.45);
-      const sparkleBuf = await renderFairy(G6, 2.5);
+      // 2.0 seconds — user spec. Slightly shorter than the previous
+      // 2.5 s fairy voice so the glitter doesn't overstay its welcome.
+      const glitterBuf = await renderGlitter(G6, 2.0);
 
       const xyloBlob = audioBufferToWavBlob(xyloBuf);
-      const sparkleBlob = audioBufferToWavBlob(sparkleBuf);
+      const glitterBlob = audioBufferToWavBlob(glitterBuf);
 
       xyloAudio = new Audio(URL.createObjectURL(xyloBlob));
       xyloAudio.preload = 'auto';
-      // Slightly lower volume so the doubled-up xylophone + sparkle on
+      // Slightly lower volume so the doubled-up xylophone + glitter on
       // send / receive never feels harsh.
       xyloAudio.volume = 0.75;
 
-      sparkleAudio = new Audio(URL.createObjectURL(sparkleBlob));
-      sparkleAudio.preload = 'auto';
-      sparkleAudio.volume = 0.6;
+      glitterAudio = new Audio(URL.createObjectURL(glitterBlob));
+      glitterAudio.preload = 'auto';
+      glitterAudio.volume = 0.6;
     } catch (_e) {
       // Audio synthesis is best-effort — never let a sound failure
       // crash the rest of the app.
       xyloAudio = null;
-      sparkleAudio = null;
+      glitterAudio = null;
     }
   })();
   return initPromise;
@@ -283,21 +289,21 @@ export const primeAudioOnFirstGesture = () => {
   const onFirstTap = async () => {
     try {
       await ensureReady();
-      if (!xyloAudio || !sparkleAudio) return;
+      if (!xyloAudio || !glitterAudio) return;
       const realXyloVol = xyloAudio.volume;
-      const realSparkleVol = sparkleAudio.volume;
+      const realGlitterVol = glitterAudio.volume;
       try {
         xyloAudio.volume = 0;
-        sparkleAudio.volume = 0;
+        glitterAudio.volume = 0;
         await xyloAudio.play();
-        await sparkleAudio.play();
+        await glitterAudio.play();
         xyloAudio.pause();
-        sparkleAudio.pause();
+        glitterAudio.pause();
         xyloAudio.currentTime = 0;
-        sparkleAudio.currentTime = 0;
+        glitterAudio.currentTime = 0;
       } finally {
         xyloAudio.volume = realXyloVol;
-        sparkleAudio.volume = realSparkleVol;
+        glitterAudio.volume = realGlitterVol;
       }
     } catch (_e) {
       /* iOS might still reject — fail silent and rely on a real send/click. */
@@ -320,12 +326,12 @@ const triggerXylo = async () => {
   }
 };
 
-const triggerSparkle = async () => {
+const triggerGlitter = async () => {
   await ensureReady();
-  if (!sparkleAudio) return;
+  if (!glitterAudio) return;
   try {
-    sparkleAudio.currentTime = 0;
-    await sparkleAudio.play();
+    glitterAudio.currentTime = 0;
+    await glitterAudio.play();
   } catch (_e) {
     /* see triggerXylo */
   }
@@ -333,19 +339,19 @@ const triggerSparkle = async () => {
 
 export const playSent = () => {
   // Fire both voices simultaneously — xylophone ping overlaid with the
-  // 2.5 s fairy-dust shimmer in the same key.
+  // 2.0 s glitter shimmer in the same key.
   triggerXylo();
-  triggerSparkle();
+  triggerGlitter();
 };
 
 export const playReceived = () => {
   triggerXylo();
-  triggerSparkle();
+  triggerGlitter();
 };
 
 export const playTranslation = () => {
   // Translation = just the xylophone ping. The user explicitly wanted
-  // the swoosh confined to send + receive so the translation event
+  // the glitter confined to send + receive so the translation event
   // sounds lighter and shorter.
   triggerXylo();
 };

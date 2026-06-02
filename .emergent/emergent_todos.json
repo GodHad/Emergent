@@ -1,30 +1,10 @@
 [
   {
-    "content": "Set app name to 'my love' everywhere: index.html title + apple-mobile-web-app-title, manifest.json name/short_name",
+    "content": "Remove the iOS form-assistant bar (white bar with checkmark): take the hidden file input out of iOS's focus order with tabIndex={-1} and aria-hidden, plus add autocomplete/autocorrect/spellCheck off to the textarea so iOS treats it as a standalone field",
     "status": "completed"
   },
   {
-    "content": "Delete per-identity manifests and the dynamic manifest-swap logic in App.js (no more per-identity routing)",
-    "status": "completed"
-  },
-  {
-    "content": "Remove the identity picker UI entirely from App.js + the storage helpers; treat all posts as anonymous (use device_id only for left/right alignment)",
-    "status": "completed"
-  },
-  {
-    "content": "Update backend push payload so title = 'my love' (static), body = '1 new message' / 'N new messages'. Remove as_identity logic from test push",
-    "status": "completed"
-  },
-  {
-    "content": "Rewrite sounds.js to (a) use OfflineAudioContext + WAV encoding + HTMLAudioElement so iOS ring/silent switch is respected, (b) replace the FM piano with a XYLOPHONE voice in G6 (high G), (c) replace the swoosh with a cleaner sparkly fairy voice in G6, (d) remove the on/off toggle API entirely",
-    "status": "completed"
-  },
-  {
-    "content": "Remove the sound toggle pill from the title bar + its CSS, and prime audio on first user tap so passive triggers (receive/translation) still play",
-    "status": "completed"
-  },
-  {
-    "content": "Bump SW_VERSION, lint + bundle, and run backend testing agent",
+    "content": "Rewrite the swoosh voice in sounds.js: change from 2.5s 'sparkly fairy dust' (sustained shimmer + noise) to a 2.0s GLITTER sound (~25 discrete short twinkles scattered across the duration in high-G major)",
     "status": "completed"
   }
 ]
