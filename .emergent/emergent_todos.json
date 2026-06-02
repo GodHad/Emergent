@@ -1,10 +1,26 @@
 [
   {
-    "content": "Revert Composer.js, App.js, App.css to pre-session state (commit f287cd0)",
+    "content": "Diagnose root cause: iOS position:fixed drift caused by body.minHeight slack creating scrollable body",
     "status": "completed"
   },
   {
-    "content": "User redeploys to production + iOS hard reset + verifies it's back to the state before this session",
+    "content": "Replace JS body-slack with html.pwa-standalone class (set when in standalone mode)",
+    "status": "completed"
+  },
+  {
+    "content": "Add CSS rules to lock html/body/app-shell/app-page to viewport height in PWA mode",
+    "status": "completed"
+  },
+  {
+    "content": "Move scrolling into .chat-feed (overflow-y:auto + min-height:0 for nested-flex scroll)",
+    "status": "completed"
+  },
+  {
+    "content": "Verify compile + lint + page loads + CSS rules parsed correctly",
+    "status": "completed"
+  },
+  {
+    "content": "User redeploys + iOS hard reset + tests against image 3 target state",
     "status": "in_progress"
   }
 ]

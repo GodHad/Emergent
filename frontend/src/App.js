@@ -194,50 +194,40 @@ function Home() {
   }, []);
 
   useEffect(() => {
-    // iOS PWA viewport-fix.
+    // iOS PWA layout lock.
     //
-    // ONLY runs inside the installed PWA (standalone mode) — never on the
-    // regular browser/website version.  Performs ONE clean scroll-and-back
-    // per viewport-change event (initial load + keyboard show/hide), which
-    // is just enough to force iOS to repaint the safe-area-inset-bottom
-    // region without firing repeated scrolls that would interrupt the user.
+    // ONLY runs inside the installed PWA (standalone mode) — never on
+    // the regular browser/website version.
+    //
+    // We set a `.pwa-standalone` class on the <html> element so CSS in
+    // App.css can apply a different layout for iOS PWA mode: the body
+    // and html are locked to the viewport height (no scroll on the
+    // body), and instead the .chat-feed scrolls internally.
+    //
+    // WHY: the PREVIOUS implementation set `body.minHeight = 100vh + 80px`
+    // to give a 60-px scrollTo() somewhere to scroll, which was meant
+    // to force iOS to repaint the safe-area-inset-bottom region. That
+    // 80 px of scrollable slack turned out to be the SINGLE biggest
+    // cause of the composer drifting around: when iOS opens the
+    // keyboard and auto-scrolls the page to keep the focused input
+    // visible, `position: fixed` elements get dragged along because
+    // the layout viewport is scrollable. With the body locked and the
+    // scroll moved into .chat-feed, iOS has nothing it can scroll
+    // → fixed elements stay glued where they belong, and the user can
+    // still scroll back through history (inside the feed).
+    //
+    // The safe-area paint bug the slack was added for is now covered
+    // by `body::before` in index.css, which is a fixed gradient layer
+    // that extends 600 px past the viewport edges so iOS cannot
+    // expose any unpainted strip even when its inset reporting glitches.
     const isStandalone =
       window.matchMedia?.('(display-mode: standalone)').matches ||
       window.navigator?.standalone === true;
     if (!isStandalone) return undefined;
 
-    // Quiet 80 px of slack at the bottom so the programmatic scroll always
-    // has somewhere to go (invisible to the user, hidden under the composer).
-    const prevMinHeight = document.body.style.minHeight;
-    document.body.style.minHeight = `calc(100vh + 80px)`;
-
-    const nudge = () => {
-      try {
-        window.scrollTo(0, 60);
-        requestAnimationFrame(() => {
-          window.scrollTo(0, 0);
-        });
-      } catch (_e) {
-        /* no-op */
-      }
-    };
-
-    // ONE scroll shortly after first paint.
-    //
-    // INTENTIONALLY no keyboard-triggered re-nudges. The previous
-    // implementation re-ran `nudge()` on every visualViewport.resize
-    // event, which meant the page literally scrolled 60 px down and
-    // back every single time the iOS keyboard opened or closed — once
-    // on focus and once on blur, plus extras on autocorrect popovers.
-    // That is what makes the gradient appear "not steady" and the
-    // composer appear to chase the keyboard with a glitch. The one-time
-    // post-paint nudge is still enough to fix the original
-    // safe-area-inset-bottom paint bug it was added for.
-    const initialTimer = setTimeout(nudge, 300);
-
+    document.documentElement.classList.add('pwa-standalone');
     return () => {
-      clearTimeout(initialTimer);
-      document.body.style.minHeight = prevMinHeight;
+      document.documentElement.classList.remove('pwa-standalone');
     };
   }, []);
 
