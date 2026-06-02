@@ -28,6 +28,14 @@
         letter-spacing: -0.02em;
         margin: 8px 0 4px;
       }
+      h3.section {
+        margin: 26px 0 10px;
+        font-size: 13px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        opacity: 0.75;
+      }
       p.lede {
         opacity: 0.85;
         font-size: 15px;
@@ -89,44 +97,80 @@
         margin-left: 8px;
         vertical-align: middle;
       }
+      .keytag.up {
+        background: rgba(255, 255, 255, 0.22);
+      }
     </style>
   </head>
   <body>
     <div class="wrap">
       <h1>glitter sound previews</h1>
       <p class="lede">
-        five different "glitter" voices, all in high G major, all ~2 seconds.
-        tap <strong>play</strong> on each to hear it. tell neo which one you
-        want (e.g. "use variant 3").
+        all voices in high G major, all ~2 seconds. tap <strong>play</strong>
+        on each to hear it. tell neo which one you want (e.g. "use variant 7").
       </p>
 
+      <h3 class="section">↑ ascending variants</h3>
+
       <div class="card">
-        <h2>1. discrete twinkles <span class="keytag">current</span></h2>
-        <p>~28 sharp short sine bursts scattered across 2 s, with a quiet noise floor underneath. distinct sparkle events.</p>
+        <h2>6. ascending arpeggio <span class="keytag up">↑</span></h2>
+        <p>~24 discrete twinkles whose pitches march UP through G major over the 2 s (mirror image of the cascade variant). reads as glitter rising upward.</p>
+        <button class="play" data-variant="ascArpeggio">play</button>
+      </div>
+
+      <div class="card">
+        <h2>7. stairstep climb <span class="keytag up">↑</span></h2>
+        <p>cleanly stepped G major scale ascending: G6 → A6 → B6 → D7 → E7 → G7 → B7 → D8, each step has 2–3 sparkle hits. very recognisable "climbing" motion.</p>
+        <button class="play" data-variant="stairStep">play</button>
+      </div>
+
+      <div class="card">
+        <h2>8. rising swell + twinkles <span class="keytag up">↑</span></h2>
+        <p>a sustained sine glissando glides upward from low G to high G across the duration, with sparkly twinkles riding on top. dreamy, magical "rising" feeling.</p>
+        <button class="play" data-variant="risingSwell">play</button>
+      </div>
+
+      <div class="card">
+        <h2>9. magic wand sweep <span class="keytag up">↑</span></h2>
+        <p>filtered noise sweep climbing in centre frequency + a flurry of ascending sine bursts. the "casting a spell" archetype — bigger, more dramatic.</p>
+        <button class="play" data-variant="magicWand">play</button>
+      </div>
+
+      <div class="card">
+        <h2>10. bubbles rising <span class="keytag up">↑</span></h2>
+        <p>10–12 soft bell-like tones spawning from lower pitches and floating up to higher ones, each with a gentle decay tail. like champagne bubbles drifting up.</p>
+        <button class="play" data-variant="bubblesRising">play</button>
+      </div>
+
+      <h3 class="section">other variants (non-ascending, for reference)</h3>
+
+      <div class="card">
+        <h2>1. discrete twinkles</h2>
+        <p>~28 sharp short sine bursts scattered RANDOMLY across 2 s, with a quiet noise floor underneath.</p>
         <button class="play" data-variant="discrete">play</button>
       </div>
 
       <div class="card">
-        <h2>2. cascading glitter</h2>
-        <p>twinkles tuned in a descending arpeggio — high pitches first, gradually falling. evokes glitter physically tumbling down.</p>
+        <h2>2. cascading glitter <span class="keytag">↓</span></h2>
+        <p>twinkles tuned in a descending arpeggio — high pitches first, gradually falling. evokes glitter physically tumbling DOWN.</p>
         <button class="play" data-variant="cascade">play</button>
       </div>
 
       <div class="card">
         <h2>3. dense sparkle cloud</h2>
-        <p>~55 micro-twinkles packed tight, every pitch lighter and shorter. sounds like a thick cloud of fine glitter dust.</p>
+        <p>~55 micro-twinkles packed tight, every pitch lighter and shorter.</p>
         <button class="play" data-variant="dense">play</button>
       </div>
 
       <div class="card">
         <h2>4. bell choir</h2>
-        <p>five sustained G-major bell tones (G, B, D in two octaves) layered with light shimmer. more melodic, less "glitter", more "magical chime".</p>
+        <p>five sustained G-major bell tones (G, B, D in two octaves) layered with light shimmer.</p>
         <button class="play" data-variant="bells">play</button>
       </div>
 
       <div class="card">
         <h2>5. crystal cascade</h2>
-        <p>fewer but longer twinkles (10–14), each with a slow fade-out tail. sparser, dreamy, "wind-chime in slow motion".</p>
+        <p>fewer but longer twinkles (10–14), each with a slow fade-out tail.</p>
         <button class="play" data-variant="crystal">play</button>
       </div>
 
@@ -149,10 +193,7 @@
         return sharedCtx;
       };
 
-      // ---------- 5 variants. Each plays directly via Web Audio for
-      // preview purposes — once you pick one we'll port the exact
-      // recipe into /app/frontend/src/lib/sounds.js with the same
-      // OfflineAudioContext + WAV + HTMLAudioElement pipeline.
+      // ========== ORIGINAL VARIANTS (1–5) ==========
 
       // 1) DISCRETE TWINKLES (current production behaviour).
       const playDiscrete = () => {
@@ -177,7 +218,6 @@
           osc.start(tStart);
           osc.stop(tStart + decay + 0.05);
         }
-        // faint noise floor
         const noiseLen = Math.floor(ctx.sampleRate * duration);
         const buf = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
         const nd = buf.getChannelData(0);
@@ -197,19 +237,16 @@
         src.stop(t0 + duration + 0.05);
       };
 
-      // 2) CASCADING glitter — pitch descends over time (high to lower).
+      // 2) CASCADING (descending arpeggio).
       const playCascade = () => {
         const ctx = getCtx();
         const t0 = ctx.currentTime + 0.01;
         const duration = 2.0;
-        // G-major scale degrees we'll arpeggiate down through.
-        const scale = [5, 4, 3, 2.5, 2, 1.5, 1.25, 1]; // multipliers of G6
+        const scale = [5, 4, 3, 2.5, 2, 1.5, 1.25, 1];
         const twinkles = 24;
         for (let i = 0; i < twinkles; i++) {
-          const prog = i / (twinkles - 1); // 0 → 1
-          // bias times so events are evenly spread but with slight jitter
+          const prog = i / (twinkles - 1);
           const tStart = t0 + prog * duration * 0.92 + (Math.random() - 0.5) * 0.04;
-          // pitch descends as prog increases
           const scaleIdx = Math.floor(prog * (scale.length - 1) + Math.random() * 1.2);
           const mult = scale[Math.min(scaleIdx, scale.length - 1)];
           const freq = G6 * mult;
@@ -228,7 +265,6 @@
         }
       };
 
-      // 3) DENSE sparkle cloud — many tiny bursts, more spectral density.
       const playDense = () => {
         const ctx = getCtx();
         const t0 = ctx.currentTime + 0.01;
@@ -241,8 +277,8 @@
           osc.type = 'sine';
           osc.frequency.value = freq;
           const g = ctx.createGain();
-          const peak = 0.04 + Math.random() * 0.06; // quieter individually
-          const decay = 0.04 + Math.random() * 0.06; // shorter
+          const peak = 0.04 + Math.random() * 0.06;
+          const decay = 0.04 + Math.random() * 0.06;
           g.gain.setValueAtTime(0.00001, tStart);
           g.gain.exponentialRampToValueAtTime(peak, tStart + 0.002);
           g.gain.exponentialRampToValueAtTime(0.0001, tStart + decay);
@@ -252,16 +288,13 @@
         }
       };
 
-      // 4) BELL CHOIR — five sustained partials in G major, gently chiming.
       const playBells = () => {
         const ctx = getCtx();
         const t0 = ctx.currentTime + 0.01;
         const duration = 2.0;
-        // Notes: G6, B6, D7, G7, B7 — G major triad voicing.
         const notes = [1, 1.25, 1.5, 2, 2.5];
         notes.forEach((mult, idx) => {
           const freq = G6 * mult;
-          // a sine + an octave-up FM modulator gives that bell-like timbre
           const modulator = ctx.createOscillator();
           modulator.type = 'sine';
           modulator.frequency.value = freq * 2;
@@ -276,7 +309,7 @@
           modGain.connect(carrier.frequency);
 
           const env = ctx.createGain();
-          const startOff = idx * 0.07; // tiny stagger so the chord rolls
+          const startOff = idx * 0.07;
           env.gain.setValueAtTime(0.0001, t0 + startOff);
           env.gain.exponentialRampToValueAtTime(0.12, t0 + startOff + 0.02);
           env.gain.exponentialRampToValueAtTime(0.001, t0 + duration);
@@ -287,26 +320,8 @@
           carrier.start(t0 + startOff);
           carrier.stop(t0 + duration + 0.05);
         });
-        // light high-pass shimmer underneath
-        const noiseLen = Math.floor(ctx.sampleRate * duration);
-        const buf = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
-        const nd = buf.getChannelData(0);
-        for (let i = 0; i < noiseLen; i++) nd[i] = (Math.random() * 2 - 1) * 0.05;
-        const src = ctx.createBufferSource();
-        src.buffer = buf;
-        const hp = ctx.createBiquadFilter();
-        hp.type = 'highpass';
-        hp.frequency.value = G6 * 3;
-        const ng = ctx.createGain();
-        ng.gain.setValueAtTime(0.0001, t0);
-        ng.gain.exponentialRampToValueAtTime(0.05, t0 + 0.4);
-        ng.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
-        src.connect(hp).connect(ng).connect(ctx.destination);
-        src.start(t0);
-        src.stop(t0 + duration + 0.05);
       };
 
-      // 5) CRYSTAL CASCADE — fewer, longer twinkles with slow tails.
       const playCrystal = () => {
         const ctx = getCtx();
         const t0 = ctx.currentTime + 0.01;
@@ -322,7 +337,6 @@
           osc.frequency.value = freq;
           const g = ctx.createGain();
           const peak = 0.12 + Math.random() * 0.05;
-          // Long graceful tail per twinkle
           const decay = 0.45 + Math.random() * 0.25;
           g.gain.setValueAtTime(0.00001, tStart);
           g.gain.exponentialRampToValueAtTime(peak, tStart + 0.006);
@@ -333,12 +347,234 @@
         }
       };
 
+      // ========== NEW ASCENDING VARIANTS (6–10) ==========
+
+      // 6) ASCENDING ARPEGGIO — pitch climbs over time. Mirror of cascade.
+      const playAscArpeggio = () => {
+        const ctx = getCtx();
+        const t0 = ctx.currentTime + 0.01;
+        const duration = 2.0;
+        // Low-to-high multipliers of G6, all diatonic to G major.
+        const scale = [1, 1.125, 1.25, 1.5, 1.6875, 2, 2.25, 2.5, 3, 4];
+        const twinkles = 26;
+        for (let i = 0; i < twinkles; i++) {
+          const prog = i / (twinkles - 1);
+          const tStart = t0 + prog * duration * 0.92 + (Math.random() - 0.5) * 0.04;
+          // Pitch ascends as progress increases — small random jitter so
+          // neighbouring notes don't feel mechanical.
+          const idx = Math.min(
+            scale.length - 1,
+            Math.floor(prog * (scale.length - 1) + Math.random() * 1.2),
+          );
+          const freq = G6 * scale[idx];
+          const osc = ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          const g = ctx.createGain();
+          const peak = 0.1 + Math.random() * 0.06;
+          const decay = 0.12 + Math.random() * 0.1;
+          g.gain.setValueAtTime(0.00001, tStart);
+          g.gain.exponentialRampToValueAtTime(peak, tStart + 0.003);
+          g.gain.exponentialRampToValueAtTime(0.0001, tStart + decay);
+          osc.connect(g).connect(ctx.destination);
+          osc.start(tStart);
+          osc.stop(tStart + decay + 0.05);
+        }
+      };
+
+      // 7) STAIRSTEP CLIMB — 8 clearly-stepped G major degrees, each
+      //    with 2–3 sparkle hits before stepping up.
+      const playStairStep = () => {
+        const ctx = getCtx();
+        const t0 = ctx.currentTime + 0.01;
+        const duration = 2.0;
+        // G major scale: G, A, B, D, E, G, B, D (octaves spread)
+        const steps = [1, 1.125, 1.25, 1.5, 1.6875, 2, 2.5, 3];
+        const stepDur = duration / steps.length;
+        steps.forEach((mult, stepIdx) => {
+          const stepStart = t0 + stepIdx * stepDur;
+          // 2 sparkle hits per step (3 on the last for emphasis)
+          const hitsPerStep = stepIdx === steps.length - 1 ? 3 : 2;
+          for (let h = 0; h < hitsPerStep; h++) {
+            const tHit = stepStart + (h / hitsPerStep) * stepDur * 0.6 + Math.random() * 0.02;
+            const freq = G6 * mult;
+            const osc = ctx.createOscillator();
+            osc.type = 'sine';
+            osc.frequency.value = freq;
+            const g = ctx.createGain();
+            const peak = 0.11;
+            const decay = 0.16;
+            g.gain.setValueAtTime(0.00001, tHit);
+            g.gain.exponentialRampToValueAtTime(peak, tHit + 0.003);
+            g.gain.exponentialRampToValueAtTime(0.0001, tHit + decay);
+            osc.connect(g).connect(ctx.destination);
+            osc.start(tHit);
+            osc.stop(tHit + decay + 0.05);
+          }
+        });
+      };
+
+      // 8) RISING SWELL + TWINKLES — sustained sine glissando up + sparkles on top.
+      const playRisingSwell = () => {
+        const ctx = getCtx();
+        const t0 = ctx.currentTime + 0.01;
+        const duration = 2.0;
+
+        // Sustained sine glissando from low G to high G.
+        const sweep = ctx.createOscillator();
+        sweep.type = 'sine';
+        sweep.frequency.setValueAtTime(G6 * 0.5, t0); // start one octave below
+        sweep.frequency.exponentialRampToValueAtTime(G6 * 2, t0 + duration * 0.9); // end at G7
+        const sweepGain = ctx.createGain();
+        sweepGain.gain.setValueAtTime(0.0001, t0);
+        sweepGain.gain.exponentialRampToValueAtTime(0.07, t0 + 0.3);
+        sweepGain.gain.exponentialRampToValueAtTime(0.001, t0 + duration);
+        sweep.connect(sweepGain).connect(ctx.destination);
+        sweep.start(t0);
+        sweep.stop(t0 + duration + 0.05);
+
+        // Twinkles on top, pitch trends upward.
+        const scale = [1, 1.25, 1.5, 2, 2.5, 3, 4];
+        const twinkles = 18;
+        for (let i = 0; i < twinkles; i++) {
+          const prog = i / (twinkles - 1);
+          const tStart = t0 + prog * duration * 0.9 + Math.random() * 0.05;
+          const idx = Math.min(
+            scale.length - 1,
+            Math.floor(prog * (scale.length - 1) + Math.random() * 1.2),
+          );
+          const freq = G6 * scale[idx];
+          const osc = ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.00001, tStart);
+          g.gain.exponentialRampToValueAtTime(0.08, tStart + 0.004);
+          g.gain.exponentialRampToValueAtTime(0.0001, tStart + 0.15);
+          osc.connect(g).connect(ctx.destination);
+          osc.start(tStart);
+          osc.stop(tStart + 0.2);
+        }
+      };
+
+      // 9) MAGIC WAND SWEEP — filter sweep + ascending pitched bursts.
+      const playMagicWand = () => {
+        const ctx = getCtx();
+        const t0 = ctx.currentTime + 0.01;
+        const duration = 2.0;
+
+        // Background: filtered noise sweep climbing in centre frequency.
+        const noiseLen = Math.floor(ctx.sampleRate * duration);
+        const buf = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
+        const nd = buf.getChannelData(0);
+        let b0 = 0,
+          b1 = 0,
+          b2 = 0;
+        for (let i = 0; i < noiseLen; i++) {
+          const w = Math.random() * 2 - 1;
+          b0 = 0.99765 * b0 + w * 0.099046;
+          b1 = 0.963 * b1 + w * 0.2965164;
+          b2 = 0.57 * b2 + w * 1.0526913;
+          nd[i] = (b0 + b1 + b2 + w * 0.1848) * 0.2;
+        }
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.Q.value = 6;
+        // Sweep filter centre from low to very high
+        bp.frequency.setValueAtTime(G6 * 0.4, t0);
+        bp.frequency.exponentialRampToValueAtTime(G6 * 5, t0 + duration * 0.85);
+        const ng = ctx.createGain();
+        ng.gain.setValueAtTime(0.0001, t0);
+        ng.gain.exponentialRampToValueAtTime(0.22, t0 + 0.4);
+        ng.gain.exponentialRampToValueAtTime(0.05, t0 + duration * 0.8);
+        ng.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+        src.connect(bp).connect(ng).connect(ctx.destination);
+        src.start(t0);
+        src.stop(t0 + duration + 0.05);
+
+        // A flurry of ascending pitched bursts on top.
+        const scale = [1, 1.25, 1.5, 2, 2.5, 3, 4, 5];
+        const twinkles = 20;
+        for (let i = 0; i < twinkles; i++) {
+          const prog = i / (twinkles - 1);
+          const tStart = t0 + prog * duration * 0.88 + Math.random() * 0.03;
+          const idx = Math.min(
+            scale.length - 1,
+            Math.floor(prog * (scale.length - 1) + Math.random() * 1.5),
+          );
+          const freq = G6 * scale[idx];
+          const osc = ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.00001, tStart);
+          g.gain.exponentialRampToValueAtTime(0.09, tStart + 0.003);
+          g.gain.exponentialRampToValueAtTime(0.0001, tStart + 0.18);
+          osc.connect(g).connect(ctx.destination);
+          osc.start(tStart);
+          osc.stop(tStart + 0.25);
+        }
+      };
+
+      // 10) BUBBLES RISING — bell-like tones ascending with gentle tails.
+      const playBubblesRising = () => {
+        const ctx = getCtx();
+        const t0 = ctx.currentTime + 0.01;
+        const duration = 2.0;
+        // Diatonic ascending pitches.
+        const scale = [0.75, 1, 1.25, 1.5, 1.6875, 2, 2.5, 3, 3.75, 4.5];
+        const bubbleCount = 12;
+        for (let i = 0; i < bubbleCount; i++) {
+          const prog = i / (bubbleCount - 1);
+          const tStart = t0 + prog * duration * 0.7 + Math.random() * 0.06;
+          const idx = Math.min(
+            scale.length - 1,
+            Math.floor(prog * (scale.length - 1) + Math.random() * 1.2),
+          );
+          const freq = G6 * scale[idx];
+
+          // Each bubble is a sine carrier modulated by a higher sine —
+          // gives a soft bell-ish timbre. Modulation envelope decays
+          // quickly so the tail is pure sine (clean).
+          const mod = ctx.createOscillator();
+          mod.type = 'sine';
+          mod.frequency.value = freq * 2;
+          const modG = ctx.createGain();
+          modG.gain.setValueAtTime(freq * 0.8, tStart);
+          modG.gain.exponentialRampToValueAtTime(0.001, tStart + 0.12);
+          mod.connect(modG);
+
+          const car = ctx.createOscillator();
+          car.type = 'sine';
+          car.frequency.value = freq;
+          modG.connect(car.frequency);
+
+          const env = ctx.createGain();
+          env.gain.setValueAtTime(0.0001, tStart);
+          env.gain.exponentialRampToValueAtTime(0.11, tStart + 0.01);
+          env.gain.exponentialRampToValueAtTime(0.0001, tStart + 0.5);
+          car.connect(env).connect(ctx.destination);
+
+          mod.start(tStart);
+          mod.stop(tStart + 0.6);
+          car.start(tStart);
+          car.stop(tStart + 0.6);
+        }
+      };
+
       const variants = {
         discrete: playDiscrete,
         cascade: playCascade,
         dense: playDense,
         bells: playBells,
         crystal: playCrystal,
+        ascArpeggio: playAscArpeggio,
+        stairStep: playStairStep,
+        risingSwell: playRisingSwell,
+        magicWand: playMagicWand,
+        bubblesRising: playBubblesRising,
       };
 
       document.querySelectorAll('button.play').forEach((btn) => {
