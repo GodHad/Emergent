@@ -223,30 +223,20 @@ function Home() {
     };
 
     // ONE scroll shortly after first paint.
+    //
+    // INTENTIONALLY no keyboard-triggered re-nudges. The previous
+    // implementation re-ran `nudge()` on every visualViewport.resize
+    // event, which meant the page literally scrolled 60 px down and
+    // back every single time the iOS keyboard opened or closed — once
+    // on focus and once on blur, plus extras on autocorrect popovers.
+    // That is what makes the gradient appear "not steady" and the
+    // composer appear to chase the keyboard with a glitch. The one-time
+    // post-paint nudge is still enough to fix the original
+    // safe-area-inset-bottom paint bug it was added for.
     const initialTimer = setTimeout(nudge, 300);
-
-    // ONE scroll after each viewport change (keyboard show/hide, rotation),
-    // debounced so it fires exactly once per event.
-    let resizeTimer = null;
-    const onViewportChange = () => {
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(nudge, 250);
-    };
-
-    if (window.visualViewport) {
-      window.visualViewport.addEventListener('resize', onViewportChange);
-    } else {
-      window.addEventListener('resize', onViewportChange);
-    }
 
     return () => {
       clearTimeout(initialTimer);
-      clearTimeout(resizeTimer);
-      if (window.visualViewport) {
-        window.visualViewport.removeEventListener('resize', onViewportChange);
-      } else {
-        window.removeEventListener('resize', onViewportChange);
-      }
       document.body.style.minHeight = prevMinHeight;
     };
   }, []);
