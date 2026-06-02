@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>glitter sound previews</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: linear-gradient(160deg, #2a1133 0%, #471a45 35%, #7a2f6d 70%, #b04a87 100%);
+        color: #fff;
+        min-height: 100vh;
+      }
+      .wrap {
+        max-width: 640px;
+        margin: 0 auto;
+        padding: 24px 18px 60px;
+      }
+      h1 {
+        font-size: 28px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        margin: 8px 0 4px;
+      }
+      p.lede {
+        opacity: 0.85;
+        font-size: 15px;
+        line-height: 1.45;
+        margin: 0 0 22px;
+      }
+      .card {
+        background: rgba(255, 255, 255, 0.07);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 16px;
+        padding: 16px;
+        margin-bottom: 14px;
+        backdrop-filter: blur(10px);
+      }
+      .card h2 {
+        margin: 0 0 4px;
+        font-size: 18px;
+        font-weight: 600;
+      }
+      .card p {
+        margin: 0 0 12px;
+        font-size: 14px;
+        line-height: 1.45;
+        opacity: 0.82;
+      }
+      button.play {
+        appearance: none;
+        background: rgba(255, 255, 255, 0.92);
+        color: #1a0822;
+        border: 1px solid rgba(0, 0, 0, 0.5);
+        border-radius: 999px;
+        padding: 10px 18px;
+        font-size: 15px;
+        font-weight: 600;
+        cursor: pointer;
+        min-width: 110px;
+      }
+      button.play:active {
+        background: #fff;
+        transform: scale(0.97);
+      }
+      button.play:disabled {
+        opacity: 0.55;
+        cursor: progress;
+      }
+      .footer {
+        margin-top: 24px;
+        font-size: 13px;
+        opacity: 0.7;
+        line-height: 1.5;
+        text-align: center;
+      }
+      .keytag {
+        display: inline-block;
+        font-size: 11px;
+        padding: 2px 8px;
+        background: rgba(255, 255, 255, 0.14);
+        border-radius: 999px;
+        margin-left: 8px;
+        vertical-align: middle;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>glitter sound previews</h1>
+      <p class="lede">
+        five different "glitter" voices, all in high G major, all ~2 seconds.
+        tap <strong>play</strong> on each to hear it. tell neo which one you
+        want (e.g. "use variant 3").
+      </p>
+
+      <div class="card">
+        <h2>1. discrete twinkles <span class="keytag">current</span></h2>
+        <p>~28 sharp short sine bursts scattered across 2 s, with a quiet noise floor underneath. distinct sparkle events.</p>
+        <button class="play" data-variant="discrete">play</button>
+      </div>
+
+      <div class="card">
+        <h2>2. cascading glitter</h2>
+        <p>twinkles tuned in a descending arpeggio — high pitches first, gradually falling. evokes glitter physically tumbling down.</p>
+        <button class="play" data-variant="cascade">play</button>
+      </div>
+
+      <div class="card">
+        <h2>3. dense sparkle cloud</h2>
+        <p>~55 micro-twinkles packed tight, every pitch lighter and shorter. sounds like a thick cloud of fine glitter dust.</p>
+        <button class="play" data-variant="dense">play</button>
+      </div>
+
+      <div class="card">
+        <h2>4. bell choir</h2>
+        <p>five sustained G-major bell tones (G, B, D in two octaves) layered with light shimmer. more melodic, less "glitter", more "magical chime".</p>
+        <button class="play" data-variant="bells">play</button>
+      </div>
+
+      <div class="card">
+        <h2>5. crystal cascade</h2>
+        <p>fewer but longer twinkles (10–14), each with a slow fade-out tail. sparser, dreamy, "wind-chime in slow motion".</p>
+        <button class="play" data-variant="crystal">play</button>
+      </div>
+
+      <p class="footer">
+        all voices end at ~2 s • all in G major • tap any "play" again to retrigger
+      </p>
+    </div>
+
+    <script>
+      // High G — same key as the xylophone voice in the app.
+      const G6 = 1567.98;
+
+      // Lazily-created shared context so iOS only spins one up on the
+      // first user gesture.
+      let sharedCtx = null;
+      const getCtx = () => {
+        if (sharedCtx) return sharedCtx;
+        const Ctor = window.AudioContext || window.webkitAudioContext;
+        sharedCtx = new Ctor();
+        return sharedCtx;
+      };
+
+      // ---------- 5 variants. Each plays directly via Web Audio for
+      // preview purposes — once you pick one we'll port the exact
+      // recipe into /app/frontend/src/lib/sounds.js with the same
+      // OfflineAudioContext + WAV + HTMLAudioElement pipeline.
+
+      // 1) DISCRETE TWINKLES (current production behaviour).
+      const playDiscrete = () => {
+        const ctx = getCtx();
+        const t0 = ctx.currentTime + 0.01;
+        const duration = 2.0;
+        const harmonics = [1, 1.25, 1.5, 2, 2.5, 3, 4];
+        for (let i = 0; i < 28; i++) {
+          const tStart =
+            t0 + (Math.random() * 0.55 + Math.random() * 0.45) * duration * 0.92;
+          const freq = G6 * harmonics[Math.floor(Math.random() * harmonics.length)];
+          const osc = ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          const g = ctx.createGain();
+          const peak = 0.08 + Math.random() * 0.1;
+          const decay = 0.08 + Math.random() * 0.1;
+          g.gain.setValueAtTime(0.00001, tStart);
+          g.gain.exponentialRampToValueAtTime(peak, tStart + 0.003);
+          g.gain.exponentialRampToValueAtTime(0.0001, tStart + decay);
+          osc.connect(g).connect(ctx.destination);
+          osc.start(tStart);
+          osc.stop(tStart + decay + 0.05);
+        }
+        // faint noise floor
+        const noiseLen = Math.floor(ctx.sampleRate * duration);
+        const buf = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
+        const nd = buf.getChannelData(0);
+        for (let i = 0; i < noiseLen; i++) nd[i] = (Math.random() * 2 - 1) * 0.04;
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = G6 * 4;
+        hp.Q.value = 0.7;
+        const ng = ctx.createGain();
+        ng.gain.setValueAtTime(0.0001, t0);
+        ng.gain.exponentialRampToValueAtTime(0.06, t0 + 0.15);
+        ng.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+        src.connect(hp).connect(ng).connect(ctx.destination);
+        src.start(t0);
+        src.stop(t0 + duration + 0.05);
+      };
+
+      // 2) CASCADING glitter — pitch descends over time (high to lower).
+      const playCascade = () => {
+        const ctx = getCtx();
+        const t0 = ctx.currentTime + 0.01;
+        const duration = 2.0;
+        // G-major scale degrees we'll arpeggiate down through.
+        const scale = [5, 4, 3, 2.5, 2, 1.5, 1.25, 1]; // multipliers of G6
+        const twinkles = 24;
+        for (let i = 0; i < twinkles; i++) {
+          const prog = i / (twinkles - 1); // 0 → 1
+          // bias times so events are evenly spread but with slight jitter
+          const tStart = t0 + prog * duration * 0.92 + (Math.random() - 0.5) * 0.04;
+          // pitch descends as prog increases
+          const scaleIdx = Math.floor(prog * (scale.length - 1) + Math.random() * 1.2);
+          const mult = scale[Math.min(scaleIdx, scale.length - 1)];
+          const freq = G6 * mult;
+          const osc = ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          const g = ctx.createGain();
+          const peak = 0.1 + Math.random() * 0.06;
+          const decay = 0.12 + Math.random() * 0.1;
+          g.gain.setValueAtTime(0.00001, tStart);
+          g.gain.exponentialRampToValueAtTime(peak, tStart + 0.003);
+          g.gain.exponentialRampToValueAtTime(0.0001, tStart + decay);
+          osc.connect(g).connect(ctx.destination);
+          osc.start(tStart);
+          osc.stop(tStart + decay + 0.05);
+        }
+      };
+
+      // 3) DENSE sparkle cloud — many tiny bursts, more spectral density.
+      const playDense = () => {
+        const ctx = getCtx();
+        const t0 = ctx.currentTime + 0.01;
+        const duration = 2.0;
+        const harmonics = [1, 1.25, 1.5, 1.875, 2, 2.5, 3, 3.75, 4, 5];
+        for (let i = 0; i < 55; i++) {
+          const tStart = t0 + Math.random() * duration * 0.95;
+          const freq = G6 * harmonics[Math.floor(Math.random() * harmonics.length)];
+          const osc = ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          const g = ctx.createGain();
+          const peak = 0.04 + Math.random() * 0.06; // quieter individually
+          const decay = 0.04 + Math.random() * 0.06; // shorter
+          g.gain.setValueAtTime(0.00001, tStart);
+          g.gain.exponentialRampToValueAtTime(peak, tStart + 0.002);
+          g.gain.exponentialRampToValueAtTime(0.0001, tStart + decay);
+          osc.connect(g).connect(ctx.destination);
+          osc.start(tStart);
+          osc.stop(tStart + decay + 0.03);
+        }
+      };
+
+      // 4) BELL CHOIR — five sustained partials in G major, gently chiming.
+      const playBells = () => {
+        const ctx = getCtx();
+        const t0 = ctx.currentTime + 0.01;
+        const duration = 2.0;
+        // Notes: G6, B6, D7, G7, B7 — G major triad voicing.
+        const notes = [1, 1.25, 1.5, 2, 2.5];
+        notes.forEach((mult, idx) => {
+          const freq = G6 * mult;
+          // a sine + an octave-up FM modulator gives that bell-like timbre
+          const modulator = ctx.createOscillator();
+          modulator.type = 'sine';
+          modulator.frequency.value = freq * 2;
+          const modGain = ctx.createGain();
+          modGain.gain.setValueAtTime(freq * 1.2, t0);
+          modGain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.4);
+          modulator.connect(modGain);
+
+          const carrier = ctx.createOscillator();
+          carrier.type = 'sine';
+          carrier.frequency.value = freq;
+          modGain.connect(carrier.frequency);
+
+          const env = ctx.createGain();
+          const startOff = idx * 0.07; // tiny stagger so the chord rolls
+          env.gain.setValueAtTime(0.0001, t0 + startOff);
+          env.gain.exponentialRampToValueAtTime(0.12, t0 + startOff + 0.02);
+          env.gain.exponentialRampToValueAtTime(0.001, t0 + duration);
+          carrier.connect(env).connect(ctx.destination);
+
+          modulator.start(t0 + startOff);
+          modulator.stop(t0 + duration + 0.05);
+          carrier.start(t0 + startOff);
+          carrier.stop(t0 + duration + 0.05);
+        });
+        // light high-pass shimmer underneath
+        const noiseLen = Math.floor(ctx.sampleRate * duration);
+        const buf = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
+        const nd = buf.getChannelData(0);
+        for (let i = 0; i < noiseLen; i++) nd[i] = (Math.random() * 2 - 1) * 0.05;
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = G6 * 3;
+        const ng = ctx.createGain();
+        ng.gain.setValueAtTime(0.0001, t0);
+        ng.gain.exponentialRampToValueAtTime(0.05, t0 + 0.4);
+        ng.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+        src.connect(hp).connect(ng).connect(ctx.destination);
+        src.start(t0);
+        src.stop(t0 + duration + 0.05);
+      };
+
+      // 5) CRYSTAL CASCADE — fewer, longer twinkles with slow tails.
+      const playCrystal = () => {
+        const ctx = getCtx();
+        const t0 = ctx.currentTime + 0.01;
+        const duration = 2.0;
+        const harmonics = [1, 1.25, 1.5, 2, 2.5, 3];
+        const count = 12;
+        for (let i = 0; i < count; i++) {
+          const prog = i / count;
+          const tStart = t0 + prog * duration * 0.7 + Math.random() * 0.08;
+          const freq = G6 * harmonics[Math.floor(Math.random() * harmonics.length)];
+          const osc = ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          const g = ctx.createGain();
+          const peak = 0.12 + Math.random() * 0.05;
+          // Long graceful tail per twinkle
+          const decay = 0.45 + Math.random() * 0.25;
+          g.gain.setValueAtTime(0.00001, tStart);
+          g.gain.exponentialRampToValueAtTime(peak, tStart + 0.006);
+          g.gain.exponentialRampToValueAtTime(0.0001, tStart + decay);
+          osc.connect(g).connect(ctx.destination);
+          osc.start(tStart);
+          osc.stop(tStart + decay + 0.05);
+        }
+      };
+
+      const variants = {
+        discrete: playDiscrete,
+        cascade: playCascade,
+        dense: playDense,
+        bells: playBells,
+        crystal: playCrystal,
+      };
+
+      document.querySelectorAll('button.play').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const v = btn.getAttribute('data-variant');
+          const fn = variants[v];
+          if (!fn) return;
+          const ctx = getCtx();
+          if (ctx.state === 'suspended') {
+            try {
+              await ctx.resume();
+            } catch (_e) {}
+          }
+          btn.disabled = true;
+          btn.textContent = 'playing…';
+          try {
+            fn();
+          } catch (e) {
+            console.error(e);
+          }
+          setTimeout(() => {
+            btn.disabled = false;
+            btn.textContent = 'play';
+          }, 2200);
+        });
+      });
+    </script>
+  </body>
+</html>
