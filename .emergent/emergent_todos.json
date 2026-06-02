@@ -17,6 +17,6 @@
   },
   {
     "content": "Verify everything: lint, bundle, run backend testing agent for the new payload shape and the new manifest endpoint",
-    "status": "in_progress"
+    "status": "completed"
   }
 ]
