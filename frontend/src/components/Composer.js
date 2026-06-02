@@ -467,13 +467,19 @@ export const Composer = ({ onSent, deviceId }) => {
 
   return (
     <div className="composer-wrap">
-      <form
+      {/*
+        Intentionally NOT a <form> element. iOS Safari (especially
+        iOS 17+) is much more aggressive about deciding a focused
+        element is "form-like" — and the moment it does, it draws the
+        white form-assistant bar (^ v ✓) above the keyboard. A
+        contenteditable div inside a <form> still trips that
+        heuristic. By using a plain <div> wrapper with manual
+        Enter-to-send handling on keydown, we keep the same behavior
+        without any form context for iOS to react to.
+      */}
+      <div
         className="composer"
         data-testid={CHAT.composer}
-        onSubmit={(e) => {
-          e.preventDefault();
-          onSend();
-        }}
       >
         {media.length > 0 && (
           <div className="composer__attachments" data-testid={CHAT.attachmentStrip}>
@@ -593,8 +599,14 @@ export const Composer = ({ onSent, deviceId }) => {
               // element is a true form field; a contenteditable div is
               // not a form field, so the bar is suppressed entirely.
               contentEditable={!sending}
-              role="textbox"
-              aria-multiline="true"
+              // Intentionally NO role="textbox" and NO
+              // aria-multiline="true". iOS 17+ uses ARIA hints to
+              // decide whether a contenteditable element is
+              // "form-like" enough to deserve the white form-assistant
+              // bar above the keyboard. With those attributes dropped,
+              // the element reads as plain rich content and iOS skips
+              // the toolbar entirely. We still expose a useful name
+              // via aria-label for screen readers.
               aria-label="message"
               data-placeholder={renderedPlaceholder}
               data-empty={text.length === 0 ? 'true' : 'false'}
@@ -620,12 +632,13 @@ export const Composer = ({ onSent, deviceId }) => {
 
           <BilingualTooltip en="Send" ru="Отправить">
             <button
-              type="submit"
+              type="button"
               className="send-btn"
               aria-label="Send"
               data-testid={CHAT.composerSend}
               disabled={!canSend}
               title="Send (Enter)"
+              onClick={onSend}
             >
               🖤
             </button>
@@ -640,7 +653,7 @@ export const Composer = ({ onSent, deviceId }) => {
             recording {recordSeconds}s
           </div>
         )}
-      </form>
+      </div>
     </div>
   );
 };
