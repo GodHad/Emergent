@@ -31,10 +31,10 @@
   text-align: center;
 }
 
-/* "Enable notifications" pill — shown only inside the installed PWA when
-   the user hasn't yet granted notification permission. Inside is an exact
-   match to the soft blue radial wash in `.bg-stage`, halo is the same
-   colour boosted +15 % lightness for a clean glow halo. */
+/* "Enable notifications" pill — inside is the soft-blue radial wash
+   from `.bg-stage` at 90 % opacity (10 % less than fully opaque so the
+   page gradient subtly shows through), outlined in the same colour at
+   full opacity for a clean colour-matched edge. No external halo. */
 .notif-btn {
   align-self: center;
   display: inline-flex;
@@ -47,14 +47,12 @@
   font-size: 11pt;
   font-weight: 400;
   color: #000;
-  background: #8bc7ff;
-  border: 1px solid rgba(255, 255, 255, 0.55);
+  background: rgba(139, 199, 255, 0.9);
+  border: 1px solid #8bc7ff;
   cursor: pointer;
   transition: transform 180ms ease, filter 180ms ease;
   user-select: none;
   position: relative;
-  isolation: isolate;
-  --halo-color: #000;
 }
 .notif-btn:hover { filter: brightness(1.05); }
 .notif-btn:active { transform: scale(0.97); }
@@ -102,8 +100,10 @@
   align-items: center;
 }
 
-/* Identity pill buttons — same shape as .notif-btn but with their own
-   colour pulled directly from the background radial washes. */
+/* Identity pill buttons — same shape as .notif-btn, each pill backed
+   by its corresponding radial wash colour at 90 % opacity (so the page
+   gradient subtly shows through), outlined in the same colour at full
+   opacity. No halo glow on these — pure colour-matched chips. */
 .identity-btn {
   display: inline-flex;
   align-items: center;
@@ -114,12 +114,10 @@
   font-size: 11pt;
   font-weight: 400;
   color: #000;
-  border: 1px solid rgba(255, 255, 255, 0.55);
   cursor: pointer;
   transition: transform 180ms ease, filter 180ms ease;
   user-select: none;
   position: relative;
-  isolation: isolate;
   min-width: 96px;
 }
 .identity-btn:hover { filter: brightness(1.05); }
@@ -129,65 +127,21 @@
   outline-offset: 2px;
 }
 
-/* Inside-colour = EXACT match to the corresponding radial wash in
-   .bg-stage. All three buttons now share a black halo for a clean,
-   high-contrast ring against the page gradient. */
+/* Each pill = colour from the matching radial wash in .bg-stage, with
+   90 % alpha (10 % less opaque than fully solid) and a 1 px border in
+   the same hue at full opacity for a slightly punchier outer edge. */
 .identity-btn--danya {
-  background: #bd9fff;     /* matches .bg-stage radial purple */
-  --halo-color: #000;
+  background: rgba(189, 159, 255, 0.9);  /* purple */
+  border: 1px solid #bd9fff;
 }
 .identity-btn--rachel {
-  background: #ff9bc8;     /* matches .bg-stage radial pink   */
-  --halo-color: #000;
+  background: rgba(255, 155, 200, 0.9);  /* pink   */
+  border: 1px solid #ff9bc8;
 }
-/* .notif-btn already declares its blue background + black halo above */
 /* .notif-btn already declares its blue --halo-color above */
 
-/* Halo: 2 px solid ring tight against the pill + a softer blurred glow
-   AROUND it. The blurred layer uses a radial gradient with a fully
-   transparent centre so its colour can never bleed onto the button face
-   and tint it — only the outer edge of the pseudo-element carries the
-   halo colour, and the blur softens the outward edge into a glow.
-   Shared by .identity-btn and .notif-btn. */
-.identity-btn::before,
-.notif-btn::before {
-  content: '';
-  position: absolute;
-  inset: -2px;
-  border-radius: 999px;
-  padding: 2px;
-  background: var(--halo-color);
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  opacity: 0.95;
-  pointer-events: none;
-}
-.identity-btn::after,
-.notif-btn::after {
-  content: '';
-  position: absolute;
-  /* Sit well outside the pill so the brightest part of the glow is
-     never anywhere near the button's interior. */
-  inset: -14px;
-  border-radius: 999px;
-  /* Transparent in the centre (closest-side ≤ 60 %) then ramps to the
-     halo colour at the outer edge — combined with the blur below this
-     creates a clean outward "aura" without tinting the button face. */
-  background: radial-gradient(
-    closest-side,
-    transparent 0%,
-    transparent 60%,
-    var(--halo-color) 100%
-  );
-  filter: blur(8px);
-  opacity: 0.55;
-  z-index: -1;
-  pointer-events: none;
-  animation: glowPulse 2.8s ease-in-out infinite;
-}
+/* (No external halo on these pills — the colour-matched outline is
+   the only outer treatment.) */
 
 .chat-feed {
   list-style: none;
