@@ -21,6 +21,6 @@
   },
   {
     "content": "Test backend push payload structure end-to-end via curl on /api/push/test and /api/posts trigger",
-    "status": "in_progress"
+    "status": "completed"
   }
 ]
