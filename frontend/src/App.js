@@ -427,6 +427,11 @@ function Home() {
     };
   }, [deviceId]);
 
+  // Ref pointing at the most-recent `load` function. Used by the SW
+  // message listener (further below) to trigger an instant refetch when
+  // a push arrives — instead of waiting for the next 8s poll tick.
+  const loadRef = useRef(null);
+
   useEffect(() => {
     let mounted = true;
     let firstLoadDone = false;
@@ -473,14 +478,44 @@ function Home() {
         if (mounted) setLoading(false);
       }
     }
+    loadRef.current = load;
     load();
     // Light polling for cross-device updates (no websockets in v1).
     const t = setInterval(load, 8000);
     return () => {
       mounted = false;
       clearInterval(t);
+      loadRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Listen for `push-received` messages from the service worker. The SW
+  // sends these for EVERY incoming push, including ones whose visible
+  // banner it suppressed because the app is currently focused. Triggering
+  // an instant feed refresh makes the new post pop in immediately rather
+  // than after the next 8s poll — so the chat feels real-time even when
+  // the OS banner is hidden.
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+      return undefined;
+    }
+    const onSwMessage = (event) => {
+      const data = event && event.data;
+      if (!data || typeof data !== 'object') return;
+      if (data.type === 'push-received') {
+        // Fire-and-forget; loadRef will be null only briefly during HMR.
+        try {
+          loadRef.current && loadRef.current();
+        } catch (_e) {
+          /* no-op */
+        }
+      }
+    };
+    navigator.serviceWorker.addEventListener('message', onSwMessage);
+    return () => {
+      navigator.serviceWorker.removeEventListener('message', onSwMessage);
+    };
   }, []);
 
   // Reusable "fast scroll to bottom" — 250 ms ease-out cubic on window.scrollY.

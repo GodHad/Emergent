@@ -766,14 +766,19 @@ async def push_test(device_id: str, as_identity: str = "") -> dict[str, Any]:
     went wrong.
 
     The test banner is intentionally formatted to MIRROR the real banner
-    a user will see when their counterpart posts:
+    a user will see when their counterpart posts, but with a body line
+    that unambiguously confirms enablement:
         Line 1 (bold) — the OPPOSITE identity (i.e. who would actually
                        send them a message)
-        Line 2        — "1 new message"
-    That way the very first thing the user sees confirms the exact
-    layout they'll get for real posts. If `as_identity` is missing/odd
-    we just label the title "new message" — same neutral fallback used
-    for real posts where the sender hadn't picked an identity yet.
+        Line 2        — "notifications enabled"
+    That way the very first banner is a clear "you're set up" message
+    rather than a fake "1 new message" that could confuse the user into
+    thinking a real post arrived. `force_show=true` is included in the
+    payload so the service worker renders this banner even though the
+    user is, by definition, inside the app when this fires.
+    If `as_identity` is missing/unknown we label the title "new message"
+    — same neutral fallback used for real posts where the sender hadn't
+    picked an identity yet.
     """
     if not VAPID_INSTANCE:
         return {"ok": False, "error": "vapid key not loaded on backend"}
@@ -792,10 +797,17 @@ async def push_test(device_id: str, as_identity: str = "") -> dict[str, Any]:
 
     payload = {
         "title": title_line,
-        "body": "1 new message",
+        "body": "notifications enabled",
         "tag": "danya-rachel-test",
         "badge_count": 0,
         "url": "/",
+        # The test push fires immediately after the user taps the "enable
+        # notifications" pill, which means they're definitely inside the
+        # app at that moment. The SW would otherwise suppress in-app
+        # banners — but this one MUST appear so the user gets visible
+        # confirmation that push is wired up end-to-end. force_show=true
+        # bypasses the in-app suppression for this single push.
+        "force_show": True,
     }
     status, reason = await asyncio.to_thread(
         _send_one_push_sync, doc["subscription"], payload

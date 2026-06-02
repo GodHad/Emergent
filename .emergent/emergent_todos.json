@@ -1,22 +1,22 @@
 [
   {
-    "content": "Issue #2: Auto-shrink composer placeholder ('loving you...', etc.) to always fit on one line on narrow phones",
+    "content": "Issue #1 (banner header): strip 'danya & rachel' from <title>, meta description, and manifest.json description so iOS has no fallback source for the app-name header",
     "status": "completed"
   },
   {
-    "content": "Add useLayoutEffect in Composer.js that measures placeholder width via canvas and proportionally shrinks font-size when it would overflow",
+    "content": "Issue #2 (in-app notifications): update sw.js to detect if a client is focused/visible and suppress the banner in that case (always still bump badge + notify the app)",
     "status": "completed"
   },
   {
-    "content": "Restore default font-size as soon as user starts typing (don't shrink the actual content)",
+    "content": "Issue #3 (test push body wording): change /api/push/test body from '1 new message' to 'notifications enabled' so the very first push clearly confirms enablement, and add a force_show flag so it bypasses the in-app suppression from issue #2",
     "status": "completed"
   },
   {
-    "content": "Re-measure on viewport resize, orientation change, and ResizeObserver of textarea (keyboard show/hide)",
+    "content": "Bump SW_VERSION and verify lint + bundle pass",
     "status": "completed"
   },
   {
-    "content": "Verify with esbuild bundle + lint + simulated measurement math across iPhone SE/11/Plus/iPad",
-    "status": "completed"
+    "content": "Run backend testing agent to verify new push_test payload structure and force_show flag are correctly wired",
+    "status": "in_progress"
   }
 ]

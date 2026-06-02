@@ -4,7 +4,15 @@
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
         <meta name="theme-color" content="#000000" />
-        <meta name="description" content="danya & rachel — a private chat-aesthetic blog." />
+        <!--
+          Description is intentionally minimal: iOS uses the meta description
+          (along with apple-mobile-web-app-title, manifest.name, and <title>)
+          to derive the bold "app name" header on Web Push banners when the
+          higher-priority sources are empty. Keeping every one of these
+          sources free of "danya & rachel" lets iOS fall through to nothing
+          and render a clean 2-line banner.
+        -->
+        <meta name="description" content="​" />
 
         <!-- PWA manifest -->
         <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
@@ -32,7 +40,7 @@
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600&display=swap" rel="stylesheet" />
-        <title>danya &amp; rachel</title>
+        <title>​</title>
         <script>window.addEventListener("error",function(e){if(e.error instanceof DOMException&&e.error.name==="DataCloneError"&&e.message&&e.message.includes("PerformanceServerTiming")){e.stopImmediatePropagation();e.preventDefault()}},true);</script>
         <script src="https://assets.emergent.sh/scripts/emergent-main.js"></script>
     </head>

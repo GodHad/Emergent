@@ -5,7 +5,7 @@
 // SW_VERSION is bumped on every meaningful change so iOS Safari re-fetches
 // the worker file and the install/activate handlers re-run. iOS PWAs aggressively
 // cache the SW; bumping this string is the surest way to invalidate that cache.
-const SW_VERSION = '2026-06-02-v4-clean-banner';
+const SW_VERSION = '2026-06-02-v5-in-app-suppress';
 
 /* eslint-disable no-restricted-globals */
 self.addEventListener('install', (event) => {
@@ -28,9 +28,9 @@ self.addEventListener('activate', (event) => {
 
 // Browser receives a push from the server. Show a banner + bump the badge.
 self.addEventListener('push', (event) => {
-  // Always show *something* — even if payload parsing fails, iOS requires
-  // a userVisibleOnly push to display a notification or it may revoke the
-  // subscription permission. So we have a defensive fallback path.
+  // Always parse defensively — even if payload parsing fails, iOS requires
+  // a userVisibleOnly push to display a notification or it may eventually
+  // revoke the subscription permission.
   //
   // Banner formatting contract (matches /app/backend/server.py):
   //   Line 1 (bold): payload.title  — sender identity, e.g. "danya"
@@ -38,13 +38,20 @@ self.addEventListener('push', (event) => {
   // We NEVER fall back to "🖤" as the title because the user explicitly
   // asked for a clean 2-line banner with no emoji noise. "new message"
   // is the neutral, descriptive fallback.
+  //
+  // In-app suppression contract:
+  //   If the app is currently OPEN AND VISIBLE (the user is actively in
+  //   the chat) we do NOT show a banner — it's redundant noise. The badge
+  //   still updates and the app refetches via its 8s poll. The backend
+  //   may set `force_show: true` on payloads that MUST always render
+  //   (e.g. the one-time "notifications enabled" confirmation right after
+  //   the user taps the enable pill).
   let payload = {};
   try {
     if (event.data) {
       try {
         payload = event.data.json();
       } catch (_jsonErr) {
-        // Maybe plain text — try that next.
         try {
           payload = { title: 'new message', body: event.data.text() || 'new post' };
         } catch (_textErr) {
@@ -61,31 +68,41 @@ self.addEventListener('push', (event) => {
   const tag = payload.tag || 'danya-rachel-post';
   const badgeCount = Number(payload.badge_count) || 0;
   const url = payload.url || '/';
+  const forceShow = payload.force_show === true;
 
-  const notificationPromise = self.registration
-    .showNotification(title, {
-      body,
-      tag,
-      renotify: true,
-      icon: '/icon-512.png',
-      badge: '/icon-192.png',
-      // Keep alive while user reads it (default false dismisses fast on macOS).
-      requireInteraction: false,
-      data: { url, post_id: payload.post_id || null, sw_version: SW_VERSION },
-    })
-    .catch((err) => {
-      // If showNotification fails (unusual), fall back to a barebones banner.
-      // Without ANY notification, iOS will eventually drop the push permission.
-      return self.registration.showNotification('new message', {
-        body: 'new post',
-        tag: 'danya-rachel-fallback',
-        icon: '/icon-512.png',
-        data: { fallback: true, error: String(err) },
+  const work = (async () => {
+    // Inspect all open client windows. A client is "actively in-app" if
+    // it's visible AND focused. matchAll with includeUncontrolled:true
+    // sees windows even before they've fully claimed control of the SW.
+    let inApp = false;
+    let clientList = [];
+    try {
+      clientList = await self.clients.matchAll({
+        type: 'window',
+        includeUncontrolled: true,
       });
-    });
+      inApp = clientList.some(
+        (c) => c.visibilityState === 'visible' && c.focused === true,
+      );
+    } catch (_e) {
+      inApp = false;
+    }
 
-  // iOS 16.4+ supports navigator.setAppBadge inside the service worker.
-  const badgePromise = (async () => {
+    // Always tell any open client a new push landed — lets the app
+    // refresh its feed instantly instead of waiting for the next 8s poll.
+    for (const c of clientList) {
+      try {
+        c.postMessage({
+          type: 'push-received',
+          post_id: payload.post_id || null,
+          badge_count: badgeCount,
+        });
+      } catch (_e) {
+        /* no-op */
+      }
+    }
+
+    // Update the OS badge regardless of whether we show a banner.
     try {
       if (badgeCount > 0 && self.navigator && 'setAppBadge' in self.navigator) {
         await self.navigator.setAppBadge(badgeCount);
@@ -93,11 +110,45 @@ self.addEventListener('push', (event) => {
         await self.navigator.clearAppBadge();
       }
     } catch (_e) {
-      // Badging unsupported on this device — silently ignore.
+      /* Badging unsupported on this device — silently ignore. */
+    }
+
+    // Decide whether to display the visible banner.
+    //   - If forceShow is true → ALWAYS show (one-shot test pushes).
+    //   - Else if user is actively in the app → SUPPRESS (in-app pushes are
+    //     redundant; badge + app refresh are enough).
+    //   - Else → show normally.
+    if (!forceShow && inApp) {
+      return;
+    }
+
+    try {
+      await self.registration.showNotification(title, {
+        body,
+        tag,
+        renotify: true,
+        icon: '/icon-512.png',
+        badge: '/icon-192.png',
+        requireInteraction: false,
+        data: { url, post_id: payload.post_id || null, sw_version: SW_VERSION },
+      });
+    } catch (err) {
+      // Without ANY notification, iOS will eventually drop the push
+      // permission, so render a barebones banner as a last resort.
+      try {
+        await self.registration.showNotification('new message', {
+          body: 'new post',
+          tag: 'danya-rachel-fallback',
+          icon: '/icon-512.png',
+          data: { fallback: true, error: String(err) },
+        });
+      } catch (_e) {
+        /* nothing more we can do */
+      }
     }
   })();
 
-  event.waitUntil(Promise.all([notificationPromise, badgePromise]));
+  event.waitUntil(work);
 });
 
 // User tapped the notification — focus the existing app window if any,
