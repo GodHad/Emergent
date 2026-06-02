@@ -509,18 +509,23 @@ async def send_push_to_others(post: Post) -> None:
         body_line = (
             "1 new message" if new_count == 1 else f"{new_count} new messages"
         )
-        # Every push banner now reads the same way:
-        #   Bold line (title)   — "my love"     (the app's display name)
-        #   Regular line (body) — "1 new message" / "N new messages"
-        # The identity picker has been removed entirely; posts are anonymous
-        # and bubble alignment is decided on the client by device_id only.
-        # author_name is intentionally ignored — kept here only so legacy
-        # clients can still post without 422'ing.
-        title_line = "my love"
+        # 2-line iOS banner contract (user's chosen tradeoff):
+        #   iOS auto-renders the manifest.name as a bold "from <name>"
+        #   header at the top of every PWA push banner. That header IS
+        #   our visible "from my love" line. We deliberately suppress
+        #   OUR own bold-title slot by sending a zero-width space (U+200B)
+        #   as the payload title — the SW will pass it through verbatim,
+        #   iOS will render an empty title row, and the only visible
+        #   content becomes:
+        #     Line 1: "from my love"   (iOS-generated from manifest)
+        #     Line 2: "1 new message"  (our body)
+        #   This removes the duplicate "my love" line that was causing
+        #   the 3-line banner.
+        title_line = "\u200b"
         payload = {
             "title": title_line,
             "body": body_line,
-            "author_name": title_line,
+            "author_name": "my love",
             "tag": "danya-rachel-post",
             "badge_count": new_count,
             "url": "/",
@@ -767,9 +772,12 @@ async def push_test(device_id: str) -> dict[str, Any]:
     410 etc.) so the front-end can show a precise error if something
     went wrong.
 
-    The test banner mirrors the real-push 2-line layout exactly:
-        Bold line (title)   — "my love" (the app's display name)
-        Regular line (body) — "notifications enabled"
+    The test banner mirrors the new real-push 2-line layout:
+        Line 1 — "from my love"        (iOS-rendered from manifest.name)
+        Line 2 — "notifications enabled" (our body)
+    Title is intentionally a zero-width space so iOS doesn't render OUR
+    bold title slot — the iOS-rendered "from my love" header IS the
+    bold line.
     `force_show=true` is set so the service worker renders this banner
     even though the user is, by definition, inside the app when the
     test push fires.
@@ -780,12 +788,10 @@ async def push_test(device_id: str) -> dict[str, Any]:
     if not doc or not doc.get("subscription"):
         return {"ok": False, "error": "no subscription for this device"}
 
-    title_line = "my love"
-
     payload = {
-        "title": title_line,
+        "title": "\u200b",
         "body": "notifications enabled",
-        "author_name": title_line,
+        "author_name": "my love",
         "tag": "danya-rachel-test",
         "badge_count": 0,
         "url": "/",

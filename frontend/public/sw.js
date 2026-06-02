@@ -5,7 +5,7 @@
 // SW_VERSION is bumped on every meaningful change so iOS Safari re-fetches
 // the worker file and the install/activate handlers re-run. iOS PWAs aggressively
 // cache the SW; bumping this string is the surest way to invalidate that cache.
-const SW_VERSION = '2026-06-02-v8-strip-banner-header';
+const SW_VERSION = '2026-06-02-v9-suppress-payload-title';
 
 /* eslint-disable no-restricted-globals */
 self.addEventListener('install', (event) => {
@@ -63,7 +63,15 @@ self.addEventListener('push', (event) => {
     payload = { title: 'new message', body: 'new post' };
   }
 
-  const title = payload.title || payload.author_name || 'new message';
+  // We INTENTIONALLY do NOT fall back to author_name or a placeholder
+  // when payload.title is a zero-width space (or any whitespace-only
+  // string). The backend deliberately sends a ZWS title to suppress
+  // OUR bold title slot — iOS will then render only the auto-rendered
+  // "from <manifest.name>" header line + the body, giving a clean
+  // two-line banner. Falling back here would re-introduce the
+  // duplicate bold line we worked so hard to eliminate.
+  const rawTitle = typeof payload.title === 'string' ? payload.title : '';
+  const title = rawTitle.length > 0 ? rawTitle : 'new message';
   // Empty string is INTENTIONAL for the new 2-line banner contract: the
   // bold line is the title (e.g. "1 new message") and the body is left
   // blank so iOS doesn't render an extra row beneath it. We still

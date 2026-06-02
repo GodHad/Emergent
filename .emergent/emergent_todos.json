@@ -1,10 +1,22 @@
 [
   {
-    "content": "Remove the iOS form-assistant bar (white bar with checkmark): take the hidden file input out of iOS's focus order with tabIndex={-1} and aria-hidden, plus add autocomplete/autocorrect/spellCheck off to the textarea so iOS treats it as a standalone field",
+    "content": "Issue 1: Restore manifest.name='my love' so the install dialog title shows again (the ZWS I'd set was suppressing it)",
     "status": "completed"
   },
   {
-    "content": "Rewrite the swoosh voice in sounds.js: change from 2.5s 'sparkly fairy dust' (sustained shimmer + noise) to a 2.0s GLITTER sound (~25 discrete short twinkles scattered across the duration in high-G major)",
+    "content": "Issue 3: Use the user's offered tradeoff — KEEP iOS's auto-rendered 'from my love' app-name header, and REMOVE our payload's bold title (set payload.title to a zero-width space). Banner becomes 2 lines: 'from my love' + 'N new messages'",
     "status": "completed"
+  },
+  {
+    "content": "Issue 2: Lazy-mount the hidden file input. Right now it lives in the DOM all the time — even with tabIndex=-1, iOS Safari still counts it as a focusable field and shows the form-assistant bar. Move to programmatic-create-on-click + auto-remove-after-pick so iOS sees ZERO other inputs while you're typing",
+    "status": "completed"
+  },
+  {
+    "content": "Update SW to pass through empty/whitespace titles verbatim (don't fall back to author_name) + bump SW_VERSION",
+    "status": "completed"
+  },
+  {
+    "content": "Run backend testing agent to verify new payload structure (title=ZWS, body=count phrase, no force_show on real posts)",
+    "status": "in_progress"
   }
 ]

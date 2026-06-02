@@ -58,7 +58,6 @@ export const Composer = ({ onSent, deviceId }) => {
   const [recordSeconds, setRecordSeconds] = useState(0);
   const [placeholder, setPlaceholder] = useState(() => pickPlaceholder());
 
-  const fileInputRef = useRef(null);
   const textareaRef = useRef(null);
   const recorderRef = useRef(null);
   const recordStartRef = useRef(0);
@@ -151,7 +150,60 @@ export const Composer = ({ onSent, deviceId }) => {
     };
   }, [text, renderedPlaceholder]);
 
-  const onPickFiles = () => fileInputRef.current?.click();
+  // Programmatic file picker — DELIBERATELY does not keep a persistent
+  // <input type="file"> in the JSX render tree. Even when hidden +
+  // tabIndex=-1 + aria-hidden, iOS Safari still counts a static file
+  // input as a focusable form field and shows the iOS form-assistant
+  // bar above the keyboard (the bar with up/down field-navigator
+  // arrows + a Done/checkmark icon). By creating the input on-demand
+  // inside the user's click handler and removing it again the moment
+  // the file dialog closes, iOS sees the textarea as the ONLY form
+  // field on the page during normal use → no assistant bar.
+  const onPickFiles = () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*,video/*';
+    input.multiple = true;
+    // Hide it visually + keep it out of any focus / a11y order.
+    input.style.position = 'fixed';
+    input.style.left = '-9999px';
+    input.style.top = '-9999px';
+    input.style.opacity = '0';
+    input.style.pointerEvents = 'none';
+    input.setAttribute('tabindex', '-1');
+    input.setAttribute('aria-hidden', 'true');
+
+    // Clean up the element after EITHER a file is selected OR the
+    // dialog is cancelled. We can't always detect cancel reliably on
+    // iOS, so we also remove on a 'focus' return to the page as a
+    // belt-and-braces safety net.
+    const cleanup = () => {
+      try {
+        if (input.parentNode) input.parentNode.removeChild(input);
+      } catch (_e) {
+        /* no-op */
+      }
+      window.removeEventListener('focus', onFocusReturn);
+    };
+    const onFocusReturn = () => {
+      // Defer slightly so the change event has a chance to fire first.
+      setTimeout(cleanup, 200);
+    };
+
+    input.addEventListener('change', async (e) => {
+      try {
+        await onFilesSelected(e);
+      } finally {
+        cleanup();
+      }
+    });
+    window.addEventListener('focus', onFocusReturn);
+
+    document.body.appendChild(input);
+    // Must be called synchronously within the user-gesture handler so
+    // iOS allows the picker to open.
+    input.click();
+  };
 
   const onFilesSelected = async (e) => {
     const list = Array.from(e.target.files || []);
@@ -414,25 +466,6 @@ export const Composer = ({ onSent, deviceId }) => {
                 <PaperclipIcon size={20} />
               </button>
             </BilingualTooltip>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*,video/*"
-              multiple
-              hidden
-              // Take this input OUT of iOS's form-navigator order. iOS
-              // Safari counts even `hidden` file inputs as focusable form
-              // fields, and any time it sees ≥2 fields it shows the
-              // form-assistant bar above the keyboard (the bar with the
-              // up/down field-navigation arrows + a Done/checkmark
-              // button). Setting tabIndex=-1 + aria-hidden makes iOS
-              // treat this input as inert, leaving the composer textarea
-              // as the only navigable field → no bar.
-              tabIndex={-1}
-              aria-hidden="true"
-              onChange={onFilesSelected}
-              data-testid={CHAT.composerAttachInput}
-            />
             <BilingualTooltip en="Voice dictation" ru="Голосовой ввод">
               <button
                 type="button"
