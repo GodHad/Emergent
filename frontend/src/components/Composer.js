@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { CHAT } from '@/constants/testIds';
 import {
@@ -72,6 +72,83 @@ export const Composer = ({ onSent, deviceId, identity }) => {
     el.style.height = 'auto';
     el.style.height = `${Math.min(140, el.scrollHeight)}px`;
   }, [text]);
+
+  // Auto-shrink the textarea font ONLY while the placeholder is visible
+  // (i.e. while the user hasn't typed anything yet) so that rotating
+  // phrases like "loving you...", "how're you...", "beautiful..." always
+  // render on a single line — even on narrow iPhones where the default
+  // size would otherwise wrap to two lines.
+  //
+  // We use a hidden canvas to measure the placeholder's exact rendered
+  // width in the textarea's exact computed font, then clamp the font
+  // size down by the ratio needed to fit within the available content
+  // width. As soon as the user starts typing, we drop the override so
+  // their actual content renders at the original (larger) size.
+  const renderedPlaceholder = recording
+    ? `recording... ${recordSeconds}s`
+    : dictating
+      ? 'transcribing...'
+      : placeholder;
+  const [placeholderFontPx, setPlaceholderFontPx] = useState(null);
+
+  useLayoutEffect(() => {
+    // If user is typing, restore default sizing immediately.
+    if (text.length > 0) {
+      setPlaceholderFontPx(null);
+      return undefined;
+    }
+    const el = textareaRef.current;
+    if (!el || typeof window === 'undefined') return undefined;
+
+    let canvas = null;
+
+    const measure = () => {
+      const styles = window.getComputedStyle(el);
+      const padL = parseFloat(styles.paddingLeft) || 0;
+      const padR = parseFloat(styles.paddingRight) || 0;
+      const available = el.clientWidth - padL - padR;
+      if (available <= 0) return;
+
+      const defaultFontPx = parseFloat(styles.fontSize) || 18;
+      const weight = styles.fontWeight || 'normal';
+      const family = styles.fontFamily || 'sans-serif';
+      const style = styles.fontStyle || 'normal';
+
+      if (!canvas) canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      ctx.font = `${style} ${weight} ${defaultFontPx}px ${family}`;
+      // Add a 4px breathing buffer so we don't sit razor-close to the edge.
+      const measured = ctx.measureText(renderedPlaceholder).width + 4;
+
+      if (measured <= available) {
+        // Fits comfortably — let CSS govern.
+        setPlaceholderFontPx((prev) => (prev == null ? prev : null));
+        return;
+      }
+      // Shrink proportionally; never go below 10px (legibility floor).
+      const shrunk = Math.max(10, Math.floor((available / measured) * defaultFontPx));
+      setPlaceholderFontPx((prev) => (prev === shrunk ? prev : shrunk));
+    };
+
+    measure();
+
+    // Re-measure on viewport changes (rotation, keyboard, narrow → wide).
+    let ro = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(() => measure());
+      ro.observe(el);
+    }
+    window.addEventListener('resize', measure);
+    window.addEventListener('orientationchange', measure);
+
+    return () => {
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('orientationchange', measure);
+      if (ro) ro.disconnect();
+    };
+  }, [text, renderedPlaceholder]);
 
   const onPickFiles = () => fileInputRef.current?.click();
 
@@ -412,10 +489,15 @@ export const Composer = ({ onSent, deviceId, identity }) => {
             <textarea
               ref={textareaRef}
               className="composer__input"
-              placeholder={recording ? `recording... ${recordSeconds}s` : dictating ? 'transcribing...' : placeholder}
+              placeholder={renderedPlaceholder}
               value={text}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={onKeyDown}
+              style={
+                placeholderFontPx != null
+                  ? { fontSize: `${placeholderFontPx}px` }
+                  : undefined
+              }
               onFocus={(e) => {
                 // iOS PWA safety net: when the keyboard appears, make sure
                 // the textarea remains visible by asking the browser to

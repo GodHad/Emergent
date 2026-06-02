@@ -1,26 +1,22 @@
 [
   {
-    "content": "Strip iOS app-name headers: set apple-mobile-web-app-title and manifest.json name/short_name to zero-width space so iOS does NOT prepend an app name above the push title",
+    "content": "Issue #2: Auto-shrink composer placeholder ('loving you...', etc.) to always fit on one line on narrow phones",
     "status": "completed"
   },
   {
-    "content": "Fix /push/test endpoint to use a real sender name (the opposite identity) and mirror real banner format (title=sender, body='1 new message') instead of hardcoded 🖤",
+    "content": "Add useLayoutEffect in Composer.js that measures placeholder width via canvas and proportionally shrinks font-size when it would overflow",
     "status": "completed"
   },
   {
-    "content": "Harden send_push_to_others: if author_name is empty, fall back to neutral 'new message' (NOT 🖤) so the banner stays clean",
+    "content": "Restore default font-size as soon as user starts typing (don't shrink the actual content)",
     "status": "completed"
   },
   {
-    "content": "Update sw.js to drop the 🖤 fallback in favor of a neutral default; bump SW_VERSION to force iOS to re-fetch the service worker",
+    "content": "Re-measure on viewport resize, orientation change, and ResizeObserver of textarea (keyboard show/hide)",
     "status": "completed"
   },
   {
-    "content": "Update App.js to pass user's identity as ?as_identity=<name> query param when calling /api/push/test",
-    "status": "completed"
-  },
-  {
-    "content": "Test backend push payload structure end-to-end via curl on /api/push/test and /api/posts trigger",
+    "content": "Verify with esbuild bundle + lint + simulated measurement math across iPhone SE/11/Plus/iPad",
     "status": "completed"
   }
 ]
