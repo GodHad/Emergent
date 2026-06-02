@@ -54,7 +54,7 @@
   user-select: none;
   position: relative;
   isolation: isolate;
-  --halo-color: #d8ecff;
+  --halo-color: #000;
 }
 .notif-btn:hover { filter: brightness(1.05); }
 .notif-btn:active { transform: scale(0.97); }
@@ -130,17 +130,17 @@
 }
 
 /* Inside-colour = EXACT match to the corresponding radial wash in
-   .bg-stage. Halo = same hue with lightness boosted +15 percentage
-   points so it reads as a brighter glow ring around the button. */
+   .bg-stage. All three buttons now share a black halo for a clean,
+   high-contrast ring against the page gradient. */
 .identity-btn--danya {
   background: #bd9fff;     /* matches .bg-stage radial purple */
-  --halo-color: #f2ecff;   /* +15 % lightness */
+  --halo-color: #000;
 }
 .identity-btn--rachel {
   background: #ff9bc8;     /* matches .bg-stage radial pink   */
-  --halo-color: #ffe8f2;   /* +15 % lightness */
+  --halo-color: #000;
 }
-/* .notif-btn already declares its blue background + halo above */
+/* .notif-btn already declares its blue background + black halo above */
 /* .notif-btn already declares its blue --halo-color above */
 
 /* Halo: 2px solid ring + a softer blurred glow pulsing behind it.
