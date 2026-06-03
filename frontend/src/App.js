@@ -332,6 +332,10 @@ function Home() {
     const vv = window.visualViewport;
     let maxHeight = vv.height;
     let wasKbOpen = false;
+    // One-shot lock for the keyboard-close white-bar nudge (see comment
+    // block below where it's used). Prevents the nudge from re-entering
+    // itself via the scrollTo → visualViewport.resize event chain.
+    let nudgeScheduled = false;
 
     const isStandalone =
       window.matchMedia?.('(display-mode: standalone)').matches ||
@@ -368,37 +372,42 @@ function Home() {
         isKbOpen ? '0px' : 'max(env(safe-area-inset-bottom), 12px)',
       );
 
-      // KEYBOARD-CLOSE white-bar killer.
-      // When the keyboard slides DOWN, iOS sometimes leaves a transient
-      // strip of un-painted browser chrome (white) at the bottom of the
-      // screen. The proven fix (same trick the splash screen uses on
-      // initial mount) is:
-      //   1. Temporarily make body slightly TALLER than the viewport so
-      //      a real scroll is actually possible.
-      //   2. ScrollTo a non-zero Y — this forces iOS to repaint the
-      //      safe-area band with the page's actual background.
-      //   3. ScrollTo back to 0 and strip the temporary height.
-      // A bare scrollTo(0, 1) without the height bump is a no-op because
-      // the body IS already the viewport height — that's why my earlier
-      // 1-px nudge didn't actually clear the white bar.
+      // KEYBOARD-CLOSE white-bar killer (round 13 — locked, one-shot).
       //
-      // We wait 320 ms (slightly longer than iOS's ~280 ms keyboard
-      // close animation) so the safe-area env() values have settled.
-      if (wasKbOpen && !isKbOpen) {
+      // Background: iOS PWA standalone occasionally leaves a transient
+      // strip of un-painted browser chrome (white) at the very bottom of
+      // the screen after the keyboard slides down. Manually scrolling
+      // forces a repaint.
+      //
+      // Round 12 tried to automate that scroll on every keyboard-close,
+      // but the visualViewport.resize event fires repeatedly during the
+      // close animation AND during the scrollTo inside the nudge — that
+      // re-entrancy made the bar flicker on/off rapidly.
+      //
+      // This round adds a one-shot lock: the nudge can fire AT MOST ONCE
+      // per close event. The lock is released only when the keyboard
+      // opens again (so the next close cycle is allowed to nudge once).
+      if (wasKbOpen && !isKbOpen && !nudgeScheduled) {
+        nudgeScheduled = true;
         setTimeout(() => {
           const body = document.body;
           const prevMinHeight = body.style.minHeight;
           body.style.minHeight = 'calc(100dvh + 80px)';
-          // Two-frame scroll dance — first scroll commits the repaint,
-          // second restores the original scroll position to 0.
           requestAnimationFrame(() => {
             try { window.scrollTo(0, 60); } catch (_e) { /* no-op */ }
             requestAnimationFrame(() => {
               try { window.scrollTo(0, 0); } catch (_e) { /* no-op */ }
               body.style.minHeight = prevMinHeight;
+              // Stay LOCKED until the keyboard reopens — prevents the
+              // visualViewport's post-nudge resize events from triggering
+              // a second pass through the same close transition.
             });
           });
         }, 320);
+      }
+      if (isKbOpen) {
+        // Re-arm the one-shot lock now that a new open/close cycle has begun.
+        nudgeScheduled = false;
       }
       wasKbOpen = isKbOpen;
     };
