@@ -1,16 +1,28 @@
-// Reusable SVG icons rendered with a soft neon rainbow gradient fill.
-// Each icon accepts size + className props. The gradient is defined inline
-// (with a per-icon unique id so multiple instances coexist).
+// Reusable SVG icons rendered with a soft pastel pink → yellow → green
+// gradient fill. Each icon accepts size + className props. The gradient
+// is defined inline (with a per-icon unique id so multiple instances
+// coexist).
 import React from 'react';
 
-// Punchier "soft neon" stops (saturation bumped per user request).
-const rainbowStops = (
+// Default 3-stop gradient — pink → yellow → green, evenly distributed.
+// Used by the mic, the audio-symbol composer button, the play/pause
+// controls, and the close button.
+const defaultStops = (
   <>
-    <stop offset="0%" stopColor="#FF85C0" />
-    <stop offset="22%" stopColor="#FFE49B" />
-    <stop offset="48%" stopColor="#88E0B5" />
-    <stop offset="72%" stopColor="#5BE6B0" />
-    <stop offset="100%" stopColor="#FFC080" />
+    <stop offset="0%" stopColor="#FF85C0" />   {/* pastel pink */}
+    <stop offset="50%" stopColor="#FFE49B" />  {/* pastel yellow */}
+    <stop offset="100%" stopColor="#88E0B5" /> {/* pastel green */}
+  </>
+);
+
+// Paperclip variant — less pink (the pink stop is a much softer, paler
+// blush so the gradient skews towards yellow + green visually). Still
+// 3 stops at 0/50/100 % so the dispersion is even across the icon.
+const paperclipStops = (
+  <>
+    <stop offset="0%" stopColor="#FFCBB8" />   {/* very pale blush — much less pink presence */}
+    <stop offset="50%" stopColor="#FFE49B" />  {/* pastel yellow */}
+    <stop offset="100%" stopColor="#88E0B5" /> {/* pastel green */}
   </>
 );
 
@@ -26,7 +38,7 @@ export function PaperclipIcon({ size = 20, className = '' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true">
       <defs>
-        <linearGradient id={id} gradientTransform="rotate(135)">{rainbowStops}</linearGradient>
+        <linearGradient id={id} gradientTransform="rotate(135)">{paperclipStops}</linearGradient>
       </defs>
       <path
         fill="none"
@@ -45,7 +57,7 @@ export function MicIcon({ size = 20, className = '' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true">
       <defs>
-        <linearGradient id={id} gradientTransform="rotate(135)">{rainbowStops}</linearGradient>
+        <linearGradient id={id} gradientTransform="rotate(135)">{defaultStops}</linearGradient>
       </defs>
       <path fill={`url(#${id})`} d="M12 14a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v5a3 3 0 0 0 3 3Z" />
       <path
@@ -64,7 +76,7 @@ export function AudioWaveIcon({ size = 20, className = '' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true">
       <defs>
-        <linearGradient id={id} x1="0%" y1="0%" x2="100%" y2="100%">{rainbowStops}</linearGradient>
+        <linearGradient id={id} x1="0%" y1="0%" x2="100%" y2="100%">{defaultStops}</linearGradient>
       </defs>
       <g fill={`url(#${id})`}>
         <rect x="2" y="10" width="2.6" height="4" rx="1.3" />
@@ -82,7 +94,7 @@ export function PlayIcon({ size = 18, className = '' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true">
       <defs>
-        <linearGradient id={id} gradientTransform="rotate(135)">{rainbowStops}</linearGradient>
+        <linearGradient id={id} gradientTransform="rotate(135)">{defaultStops}</linearGradient>
       </defs>
       <path fill={`url(#${id})`} d="M7 5v14l12-7z" />
     </svg>
@@ -94,7 +106,7 @@ export function PauseIcon({ size = 18, className = '' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true">
       <defs>
-        <linearGradient id={id} gradientTransform="rotate(135)">{rainbowStops}</linearGradient>
+        <linearGradient id={id} gradientTransform="rotate(135)">{defaultStops}</linearGradient>
       </defs>
       <rect x="6" y="5" width="4" height="14" rx="1" fill={`url(#${id})`} />
       <rect x="14" y="5" width="4" height="14" rx="1" fill={`url(#${id})`} />
@@ -107,7 +119,7 @@ export function CloseIcon({ size = 12, className = '' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true">
       <defs>
-        <linearGradient id={id} gradientTransform="rotate(135)">{rainbowStops}</linearGradient>
+        <linearGradient id={id} gradientTransform="rotate(135)">{defaultStops}</linearGradient>
       </defs>
       <path
         fill="none"

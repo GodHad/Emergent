@@ -36,10 +36,9 @@ export const Waveform = ({ duration = 0, maxWidth = 240, height = 22, className 
       <defs>
         <linearGradient id={gradId} gradientTransform="rotate(0)">
           <stop offset="0%" stopColor="#FF85C0" />
-          <stop offset="22%" stopColor="#FFE49B" />
-          <stop offset="48%" stopColor="#88E0B5" />
-          <stop offset="72%" stopColor="#5BE6B0" />
-          <stop offset="100%" stopColor="#FFC080" />
+          <stop offset="35%" stopColor="#FFC4A8" />
+          <stop offset="70%" stopColor="#FFE49B" />
+          <stop offset="100%" stopColor="#88E0B5" />
         </linearGradient>
       </defs>
       {heights.map((h, i) => {

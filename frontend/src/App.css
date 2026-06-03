@@ -47,7 +47,7 @@
   font-size: 11pt;
   font-weight: 400;
   color: #000;
-  background: rgba(139, 199, 255, 0.9);
+  background: rgba(136, 224, 181, 0.9);
   border: 1px solid #000;
   cursor: pointer;
   transition: transform 180ms ease, filter 180ms ease;
@@ -132,7 +132,7 @@
    matches the page's existing divider strokes (e.g. the "select one:"
    divider just above and the date-separator rules). */
 .identity-btn--danya {
-  background: rgba(189, 159, 255, 0.9);  /* purple */
+  background: rgba(255, 228, 155, 0.9);  /* yellow */
   border: 1px solid #000;
 }
 .identity-btn--rachel {
@@ -903,8 +903,8 @@ a#emergent-badge {
        region directly behind / below it. */
     background:
       radial-gradient(ellipse 90% 80% at 18% 14%, #ff9bc8 0%, rgba(255, 155, 200, 0) 62%),
-      radial-gradient(ellipse 95% 85% at 84% 20%, #bd9fff 0%, rgba(189, 159, 255, 0) 62%),
-      radial-gradient(ellipse 120% 100% at 50% 95%, #8bc7ff 0%, rgba(139, 199, 255, 0) 62%),
+      radial-gradient(ellipse 95% 85% at 84% 20%, #FFE49B 0%, rgba(255, 228, 155, 0) 62%),
+      radial-gradient(ellipse 120% 100% at 50% 95%, #88E0B5 0%, rgba(136, 224, 181, 0) 62%),
       linear-gradient(135deg, #ff66ac 0%, #FFD66B 50%, #5FD2A0 100%);
     background-size: 100vw 100vh;
     background-position: 0 0;
@@ -984,8 +984,8 @@ a#emergent-badge {
           .bg-stage element's negative offset (top:-80px, left:-20px). */
   background:
     radial-gradient(ellipse 90% 80% at 18% 14%, #ff9bc8 0%, rgba(255, 155, 200, 0) 62%),
-    radial-gradient(ellipse 95% 85% at 84% 20%, #bd9fff 0%, rgba(189, 159, 255, 0) 62%),
-    radial-gradient(ellipse 120% 100% at 50% 95%, #8bc7ff 0%, rgba(139, 199, 255, 0) 62%),
+    radial-gradient(ellipse 95% 85% at 84% 20%, #FFE49B 0%, rgba(255, 228, 155, 0) 62%),
+    radial-gradient(ellipse 120% 100% at 50% 95%, #88E0B5 0%, rgba(136, 224, 181, 0) 62%),
     linear-gradient(135deg, #ff66ac 0%, #FFD66B 50%, #5FD2A0 100%);
   background-size: 100vw 100vh;
   background-position: 20px 80px;
