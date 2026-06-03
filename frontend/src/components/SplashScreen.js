@@ -89,6 +89,17 @@ export const SplashScreen = () => {
 
   return (
     <div className="splash" role="presentation" data-testid="splash-screen">
+      {/*
+        Title sits at the top of the splash. Heart grows large beneath it,
+        filling the space between the title and the credits block. Per user
+        direction the heart is NOT vertically centered — it's positioned
+        high so its top edge tucks just under the title, and it expands
+        DOWN to roughly the previous heart-bottom position.
+      */}
+      <div className="splash__title" data-testid="splash-title">
+        danya &amp; rachel
+      </div>
+
       <svg
         className="splash__heart"
         viewBox="0 0 100 90"

@@ -813,16 +813,38 @@ a#emergent-badge {
   text-align: center;
 }
 
+/* "danya & rachel" — anchored to the top of the splash, sitting just
+   under the iOS safe-area inset / status bar. The heart starts immediately
+   below this title and expands down to fill the rest of the available
+   vertical space (up to the credits block). */
+.splash__title {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 6vh);
+  left: 0;
+  right: 0;
+  color: #fff;
+  font-size: clamp(28px, 7vw, 56px);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
 .splash__heart {
   position: absolute;
-  /* top: 38% means the TOP of the heart sits at 38% of the screen.
-     With a heart height of ~150-200px, the heart's CENTRE lands at
-     roughly 45-47% of the viewport — i.e. just above the middle,
-     regardless of iOS safe-area insets. */
-  top: 38%;
+  /* Per user direction (round-4 refinement): bigger heart that fills the
+     space between the title (top) and the credits block (bottom). The
+     heart's CENTRE is intentionally NOT the middle of the screen — it
+     sits high, tucked just under the title.
+
+     Sizing: width grows from ~70vw on small phones up to a 380px cap on
+     larger viewports. With the heart's 100:90 viewBox the rendered height
+     is ~0.9× width, so on a typical 390px phone the heart is roughly
+     260×234 px — about 30–32% of the viewport height. */
+  top: 18%;
   left: 50%;
   transform: translateX(-50%);
-  width: clamp(140px, 42vw, 240px);
+  width: clamp(220px, 78vw, 380px);
   height: auto;
   display: block;
 }
