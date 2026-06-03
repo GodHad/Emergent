@@ -18,7 +18,8 @@
 - PWA behaviors:
   - Installable to iOS home screen (standalone mode), custom splash.
   - Push notifications for new posts (iOS 16.4+).
-- **Stability objective (current focus):** eliminate the recurring iOS PWA **bottom white bar** that appears after the virtual keyboard closes, restoring the fully immersive, edge-to-edge aesthetic.
+- **Stability objective (current focus):** eliminate the recurring iOS PWA **bottom white bar** that appears after the virtual keyboard closes.
+- **Engineering objective (new):** unblock reliable automated UI testing by providing a **runtime “lite mode”** that disables GPU/paint-heavy effects in headless browsers (Playwright), without affecting real users.
 
 **Status update**
 - **Phase 1 (Core POC): COMPLETE** — translation + Whisper (word timestamps) + dictation validated.
@@ -26,6 +27,7 @@
 - **Phase 3 (Polish + Stability): IN PROGRESS**
   - ✅ iOS composer keyboard drifting: **FIXED (user confirmed)**.
   - 🔴 **P0 iOS PWA white bar on keyboard close:** **fix implemented in preview, awaiting iPhone production verification**.
+  - ✅ **Playwright headless crash blocker:** mitigated via **runtime lite mode** (verified by screenshot capture in Playwright).
 - **Push banner formatting:** refined for strict 2-line aesthetic.
   - 🟡 Previously user-verified as “fixed”; latest adjustment applied in preview and awaits production iPhone verification.
 - **Phase 4 (Day/Night Palette System): COMPLETE in preview** — two saved palettes + automatic time-of-day switching.
@@ -138,6 +140,42 @@
 🟡 **In verification**
 - Latest payload changes target a strict 2-line aesthetic (see Phase 5.5).
 - Must be validated on real iOS push banners (production).
+
+#### 3.4 Automated testing stability — Playwright crash mitigation (NEW)
+**Problem:**
+- Playwright E2E was crashing with `Target crashed` during page load due to a combination of:
+  - canvas animations (sparkle rain, cursor trail)
+  - `backdrop-filter: blur(...)`
+  - `filter: blur(...)` glow
+  - multi-layer stacked radial gradients and large fixed composited layers
+
+✅ **Solution implemented: runtime “lite mode”**
+- Triggered by:
+  - URL param `?lite=1` (also `lite=true|yes`), OR
+  - user agent match: `HeadlessChrome` / `Playwright` / `Puppeteer`
+
+**Bootstrapping requirement (important):**
+- `html.lite-mode` class is set **synchronously** in an inline `<script>` in `public/index.html` **before React mounts**, so the first paint is already lightweight.
+
+**Lite-mode behavior:**
+- **App.js gates** (do not mount):
+  - `<BackgroundGradient />`
+  - `<SparkleRainCanvas />`
+  - `<CursorTrail />`
+- **App.js disables** in lite mode (effect early-return):
+  - service worker registration
+  - push subscription / badge clearing
+  - `visibilitychange` listener that triggers the above
+- **CSS under `html.lite-mode`** (index.css):
+  - disable `backdrop-filter` on bubbles, composer, tooltips, audio preview
+  - disable `.bubble--glow` blur + animation
+  - replace stacked-radial backgrounds (`body::before`, `.bg-stage__floor`, `.app-title::before`) with **only** `var(--bg-gradient)`
+  - remove compositing hints (`transform: translateZ(0)`, `will-change`) from large fixed layers
+  - defence-in-depth: hide sparkle/cursor elements if ever mounted
+
+**Verification:**
+- ✅ Playwright now loads `/?lite=1` successfully; screenshot captured; DOM assertions passed (title rendered, empty-state visible, composer visible; sparkle/bg-stage absent).
+- ✅ Detector logic sanity-checked: real UA + no param → FULL; headless UA or param → LITE.
 
 ---
 
@@ -281,7 +319,16 @@
      - Confirm **NO white bar** at the bottom.
      - Confirm you do **not** need to scroll to “fix” it.
 
-2. **User verification in production (iPhone) — Day/Night + assets**
+2. **Automated verification in preview (Playwright) — now unblocked**
+   - Use `?lite=1` in Playwright runs.
+   - Add/maintain a minimal E2E smoke suite:
+     - app loads
+     - composer visible
+     - send text post (mock or live)
+     - verify bubble appears
+   - (Optional) add a second run without `?lite=1` for non-headless/manual visual checks only.
+
+3. **User verification in production (iPhone) — Day/Night + assets**
    - Confirm:
      - Day palette during 07:00–18:59.
      - Night palette at/after 19:00.
@@ -289,14 +336,14 @@
      - Composer 3rd button (audio-wave) uses B3 layout and swaps day/night correctly.
      - Audio bubble waveform + play/pause remain V4 and look coherent.
 
-3. **Push notification validation (real device)**
+4. **Push notification validation (real device)**
    - Trigger a new post from another device.
    - Confirm banner content:
      - bold: “from my love”
      - body: “N new messages”
    - If iOS still shows 3 visible content rows, collect screenshot and we’ll iterate.
 
-4. **If white bar persists after Round 14**
+5. **If white bar persists after Round 14**
    - Implement fallback: permanent `safe-area-strip` fixed element (GPU-layered) to guarantee bottom paint.
 
 ---
@@ -311,6 +358,7 @@
 - Composer audio record button (AudioWaveIcon) uses B3 pink-loop and swaps day/night.
 - Build clean (esbuild 0 errors). Backend healthy.
 - **Round 14 white-bar fix implemented:** containers now use `100lvh` instead of `100dvh` and repaint hack removed.
+- ✅ **Automated test stability:** Playwright can load the app in **lite mode** without crashing.
 
 🟡 Pending user verification
 - Confirm **iOS PWA white bar is eliminated** after keyboard close (no manual scroll needed).
@@ -327,6 +375,13 @@
     - `.app-shell`, `.app-page` in `App.css`
   - Removed `.bg-repaint` CSS and the `scheduleBgRepaint()` JS mechanism (wrong root cause).
   - Added documentation comments explaining why `lvh` is required on iOS PWA.
+- **Playwright crash mitigation via runtime lite mode (NEW):**
+  - Trigger: `?lite=1` OR UA match `HeadlessChrome|Playwright|Puppeteer`.
+  - `html.lite-mode` set **synchronously** in `public/index.html` before React mounts.
+  - App.js skips mounting heavy visuals: BackgroundGradient, SparkleRainCanvas, CursorTrail.
+  - App.js skips SW + push/badge effects in lite mode.
+  - index.css disables backdrop-filter, glow blur, and simplifies background paints in lite mode.
+  - Verified Playwright loads `/?lite=1` and can capture screenshots + evaluate DOM.
 - **Day/Night palette system**: completed in preview.
   - Tokenized CSS gradients across `index.css` and `App.css`.
   - Added `useTimeOfDayTheme()` and an early theme script in `index.html`.

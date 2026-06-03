@@ -26,6 +26,7 @@ import {
   primeAudioOnFirstGesture,
 } from '@/lib/sounds';
 import { useTimeOfDayTheme } from '@/lib/theme';
+import { isLiteMode } from '@/lib/perfMode';
 
 const POSTS_CACHE_KEY = 'danya-rachel-posts-cache-v1';
 
@@ -70,6 +71,21 @@ function computeGlowingIds(posts) {
 }
 
 function Home() {
+  // Lite-mode flag: snapshot once on mount. Triggered by `?lite=1` URL
+  // param or a HeadlessChrome / Playwright user agent. When true we skip
+  // mounting the two expensive canvases (sparkle rain + cursor trail) so
+  // headless Chromium does not OOM-crash during page load, which has been
+  // blocking the testing agent for many iterations. CSS rules in
+  // index.css under `html.lite-mode` further drop backdrop-filter and
+  // the glow blur for the same reason. See /app/frontend/src/lib/perfMode.js.
+  const [liteMode] = useState(() => isLiteMode());
+  useEffect(() => {
+    if (liteMode && typeof document !== 'undefined') {
+      document.documentElement.classList.add('lite-mode');
+    }
+    return undefined;
+  }, [liteMode]);
+
   // Lazy-init from localStorage so the feed shows INSTANTLY on every launch,
   // long before the first network fetch resolves.
   const [posts, setPosts] = useState(() => readCachedPosts() || []);
@@ -459,6 +475,12 @@ function Home() {
   // (iOS only allows permission prompts during a real user-initiated event).
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
+    // In lite mode (automated testing) we skip ALL of: service-worker
+    // registration, push subscription, badge clearing, and the
+    // visibilitychange listener that triggers them. They're the only
+    // remaining sources of background work that could pressure a
+    // software-rendered headless Chromium beyond its memory budget.
+    if (liteMode) return undefined;
     registerServiceWorker().catch(() => {});
 
     const syncPermission = () => {
@@ -529,7 +551,7 @@ function Home() {
         );
       }
     };
-  }, [deviceId]);
+  }, [deviceId, liteMode]);
 
   // Ref pointing at the most-recent `load` function. Used by the SW
   // message listener (further below) to trigger an instant refetch when
@@ -825,9 +847,9 @@ function Home() {
   return (
     <div className="app-shell" data-testid={CHAT.page}>
       <SplashScreen />
-      <BackgroundGradient />
-      <SparkleRainCanvas />
-      <CursorTrail />
+      {!liteMode && <BackgroundGradient />}
+      {!liteMode && <SparkleRainCanvas />}
+      {!liteMode && <CursorTrail />}
       <div className="app-page">
         <h1 className="app-title" data-testid={CHAT.title}>
           danya 🖤 rachel

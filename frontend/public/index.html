@@ -86,6 +86,31 @@
             }
           })();
         </script>
+        <!--
+          Lite-mode bootstrap (mirrors /app/frontend/src/lib/perfMode.js).
+          MUST run synchronously here — applying the class via a React
+          useEffect is too late: the first paint already uses the heavy
+          visual stack (radial gradient pile-up, backdrop-filters, canvas
+          allocations) and headless Chromium can crash mid-mount before
+          our effect ever fires. Setting `html.lite-mode` BEFORE React
+          mounts means the CSS rules under that selector apply on the
+          very first paint.
+        -->
+        <script>
+          (function () {
+            try {
+              var p = new URLSearchParams(window.location.search || '');
+              var v = p.get('lite');
+              var ua = (navigator && navigator.userAgent) || '';
+              if (
+                v === '1' || v === 'true' || v === 'yes' ||
+                /HeadlessChrome|Headless|Puppeteer|Playwright/i.test(ua)
+              ) {
+                document.documentElement.classList.add('lite-mode');
+              }
+            } catch (_e) { /* no-op */ }
+          })();
+        </script>
         <script>window.addEventListener("error",function(e){if(e.error instanceof DOMException&&e.error.name==="DataCloneError"&&e.message&&e.message.includes("PerformanceServerTiming")){e.stopImmediatePropagation();e.preventDefault()}},true);</script>
         <script src="https://assets.emergent.sh/scripts/emergent-main.js"></script>
     </head>
