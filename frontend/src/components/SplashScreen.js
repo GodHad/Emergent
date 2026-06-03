@@ -96,10 +96,21 @@ export const SplashScreen = () => {
         aria-hidden="true"
       >
         <defs>
+          {/*
+            Diagonal gradient: pink at top-left → yellow at middle → green
+            at bottom-right (per latest user direction).
+
+            Stop colors come from the active theme via CSS variables
+            (--c-icon-1/2/3), so the splash heart automatically swaps to
+            the night palette (pink → purple → blue) at 19:00 local.
+            We use `style` because SVG <stop>'s color is a CSS property
+            and `stop-color` as a plain attribute does not understand
+            `var(--…)`.
+          */}
           <linearGradient id="splashHeartGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%"  stopColor="#ff7fb8" />
-            <stop offset="50%" stopColor="#FFE49B" />
-            <stop offset="100%" stopColor="#88E0B5" />
+            <stop offset="0%"   style={{ stopColor: 'var(--c-icon-1)' }} />
+            <stop offset="50%"  style={{ stopColor: 'var(--c-icon-2)' }} />
+            <stop offset="100%" style={{ stopColor: 'var(--c-icon-3)' }} />
           </linearGradient>
         </defs>
         {/* Geometric heart (option #3) — sharper bottom point, modern

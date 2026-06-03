@@ -3,43 +3,61 @@
   <head>
     <meta charset="utf-8" />
     <title>icon source</title>
+    <!--
+      Parameterized icon source. Switch palette via:
+        /icon-source.html?theme=day   (default — pink / yellow / green)
+        /icon-source.html?theme=night (pink / purple / blue)
+
+      Used by tests/generate_icons.py to render PWA icons for both palettes.
+    -->
     <style>
-      html,
-      body {
-        margin: 0;
-        padding: 0;
-        width: 100%;
-        height: 100%;
-        background: #000; /* fallback so iOS squircle masking has a base */
+      html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; }
+      :root[data-theme="day"] {
+        --c1: #FF66AC;
+        --c2: #FFD66B;
+        --c3: #5FD2A0;
+        --c1-light: #ffb1d6;
+        --c2-light: #FFE49B;
+        --c3-light: #b6efd1;
+      }
+      :root[data-theme="night"] {
+        --c1: #ff7fb8;
+        --c2: #b695ff;
+        --c3: #7fbdff;
+        --c1-light: #ffb1d6;
+        --c2-light: #c9b3ff;
+        --c3-light: #9fd1ff;
       }
       .icon-stage {
-        width: 100vw;
-        height: 100vh;
-        position: relative;
-        overflow: hidden;
-        /* Three-color radial pastel-neon gradient (matches the app background) */
+        width: 100vw; height: 100vh;
+        position: relative; overflow: hidden;
         background:
-          radial-gradient(ellipse 90% 80% at 18% 16%, #ffb1d6 0%, rgba(255, 177, 214, 0) 60%),
-          radial-gradient(ellipse 95% 85% at 84% 22%, #c9b3ff 0%, rgba(201, 179, 255, 0) 60%),
-          radial-gradient(ellipse 110% 95% at 50% 92%, #9fd1ff 0%, rgba(159, 209, 255, 0) 60%),
-          linear-gradient(135deg, #ff7fb8 0%, #b695ff 50%, #7fbdff 100%);
-        display: flex;
-        align-items: center;
-        justify-content: center;
+          radial-gradient(ellipse 90% 80% at 18% 16%, var(--c1-light) 0%, transparent 60%),
+          radial-gradient(ellipse 95% 85% at 84% 22%, var(--c2-light) 0%, transparent 60%),
+          radial-gradient(ellipse 110% 95% at 50% 92%, var(--c3-light) 0%, transparent 60%),
+          linear-gradient(135deg, var(--c1) 0%, var(--c2) 50%, var(--c3) 100%);
+        display: flex; align-items: center; justify-content: center;
       }
       .heart {
-        width: 58%;
-        height: auto;
+        width: 58%; height: auto;
         filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.18));
       }
     </style>
+    <script>
+      // Apply theme BEFORE the icon-stage paints, so headless screenshots
+      // never capture the wrong palette.
+      (function () {
+        var p = new URLSearchParams(location.search);
+        var t = p.get('theme') === 'night' ? 'night' : 'day';
+        document.documentElement.setAttribute('data-theme', t);
+      })();
+    </script>
   </head>
   <body>
     <div class="icon-stage">
       <!--
         Geometric heart silhouette (option #3): sharper, more modern point at
-        the bottom, slightly less plump than the iOS shape. Rounded lobes on
-        top transition into straight-ish lines that meet at a defined point.
+        the bottom, slightly less plump than the iOS shape.
       -->
       <svg
         class="heart"

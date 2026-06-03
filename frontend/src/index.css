@@ -4,19 +4,20 @@
 
 /* ---------------------------------------------------------------------------
    dayna ❤ rachel  — base theme
+   ---------------------------------------------------------------------------
+   We support TWO saved palettes that auto-switch by local time of day:
+
+     DAY   (07:00 – 18:59) — pink / yellow / green (default)
+     NIGHT (19:00 – 06:59) — pink / purple / blue
+
+   The switch is implemented by setting `data-theme="day" | "night"` on
+   <html>. Layout / typography / bubble / sparkle / composer tokens live
+   on `:root` so they are shared between themes. Color tokens that change
+   between day and night live on `:root[data-theme="..."]`.
 --------------------------------------------------------------------------- */
 :root {
   --font-sans: Verdana, Geneva, Tahoma, sans-serif;
   --text: #000000;
-
-  /* 3 vivid neon-pastel colors: pink, purple, blue.  These are the directly
-     saturated values (no CSS filter required) — they match what the sticky
-     header used to look like when it had a saturate(160%) backdrop-filter. */
-  --bg-1: #ff66ac;   /* neon-pastel pink, deeper   */
-  --bg-2: #FFD66B;   /* neon-pastel yellow, deeper */
-  --bg-3: #5FD2A0;   /* neon-pastel green, deeper  */
-
-  --bg-gradient: linear-gradient(135deg, #ff66ac 0%, #FFD66B 50%, #5FD2A0 100%);
 
   --bubble-bg: rgba(255, 255, 255, 0.5);
   --composer-bg: rgba(255, 255, 255, 0.22);
@@ -37,8 +38,55 @@
   --sparkle: rgba(0, 0, 0, 0.85);
   --sparkle-dim: rgba(0, 0, 0, 0.35);
 
-  --glow-gradient: linear-gradient(135deg, #ff85c0 0%, #FFE49B 50%, #88E0B5 100%);
   --glow-size: 10px;
+}
+
+/* === DAY palette (default) ===========================================
+   pink / yellow / green
+--------------------------------------------------------------------- */
+:root,
+:root[data-theme="day"] {
+  /* Background base colors used in the 135deg primary gradient. */
+  --bg-1: #FF66AC;   /* neon-pastel pink   */
+  --bg-2: #FFD66B;   /* neon-pastel yellow */
+  --bg-3: #5FD2A0;   /* neon-pastel mint   */
+
+  /* Lighter accents used in the radial wash layer (body::before,
+     .app-title::before, .bg-stage__floor). */
+  --bg-1-light: #ff9bc8;
+  --bg-2-light: #FFE49B;
+  --bg-3-light: #88E0B5;
+
+  /* SVG icon gradient stops (composer paperclip / mic / send heart /
+     audio wave inside the composer). Slightly more saturated than the
+     bg tokens so the icon glyphs read crisp against the bubble bar. */
+  --c-icon-1: #FF66AC;
+  --c-icon-2: #FFE049;
+  --c-icon-3: #3FE2A5;
+
+  /* Composed gradients used directly in CSS. */
+  --bg-gradient: linear-gradient(135deg, #FF66AC 0%, #FFD66B 50%, #5FD2A0 100%);
+  --glow-gradient: linear-gradient(135deg, #ff85c0 0%, #FFE49B 50%, #88E0B5 100%);
+}
+
+/* === NIGHT palette ===================================================
+   pink / purple / blue (revived prior palette)
+--------------------------------------------------------------------- */
+:root[data-theme="night"] {
+  --bg-1: #FF66AC;   /* same pink anchor */
+  --bg-2: #A47BFF;   /* neon-pastel purple */
+  --bg-3: #58AEFF;   /* neon-pastel blue   */
+
+  --bg-1-light: #ffb1d6;
+  --bg-2-light: #c9b3ff;
+  --bg-3-light: #9fd1ff;
+
+  --c-icon-1: #FF66AC;
+  --c-icon-2: #A47BFF;
+  --c-icon-3: #58AEFF;
+
+  --bg-gradient: linear-gradient(135deg, #FF66AC 0%, #A47BFF 50%, #58AEFF 100%);
+  --glow-gradient: linear-gradient(135deg, #ff85c0 0%, #c4a5ff 50%, #8fb8ff 100%);
 }
 
 /* Global resets that keep our design intact regardless of CRA defaults. */
@@ -96,11 +144,15 @@ body::before {
   bottom: -400px;
   width: calc(100vw + 400px);
   height: calc(100vh + 600px);
+  /* Theme-aware. All hard hex values replaced by CSS tokens so the day
+     and night palettes swap together. `transparent` keyword for the
+     outer stop gives us a clean alpha fade without baking RGB triplets
+     into rgba() calls (which would not theme). */
   background:
-    radial-gradient(ellipse 90% 80% at 18% 14%, #ff9bc8 0%, rgba(255, 155, 200, 0) 62%),
-    radial-gradient(ellipse 95% 85% at 84% 20%, #FFE49B 0%, rgba(255, 228, 155, 0) 62%),
-    radial-gradient(ellipse 120% 100% at 50% 95%, #88E0B5 0%, rgba(136, 224, 181, 0) 62%),
-    linear-gradient(135deg, #ff66ac 0%, #FFD66B 50%, #5FD2A0 100%);
+    radial-gradient(ellipse 90% 80% at 18% 14%, var(--bg-1-light) 0%, transparent 62%),
+    radial-gradient(ellipse 95% 85% at 84% 20%, var(--bg-2-light) 0%, transparent 62%),
+    radial-gradient(ellipse 120% 100% at 50% 95%, var(--bg-3-light) 0%, transparent 62%),
+    var(--bg-gradient);
   z-index: -1;
   pointer-events: none;
   /* Keep on its own GPU layer so iOS doesn't drop the paint during

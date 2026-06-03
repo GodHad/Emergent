@@ -25,6 +25,7 @@ import {
   playTranslation,
   primeAudioOnFirstGesture,
 } from '@/lib/sounds';
+import { useTimeOfDayTheme } from '@/lib/theme';
 
 const POSTS_CACHE_KEY = 'danya-rachel-posts-cache-v1';
 
@@ -838,6 +839,10 @@ function Home() {
 }
 
 function App() {
+  // Apply the day/night palette based on local time of day (07:00–18:59 =
+  // day, 19:00–06:59 = night). The hook also re-evaluates every 60s and
+  // when the tab regains visibility, so a sleeping phone flips on wake.
+  useTimeOfDayTheme();
   return <Home />;
 }
 

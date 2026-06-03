@@ -1,48 +1,52 @@
-// Reusable SVG icons rendered with a soft pastel pink → yellow → green
-// gradient fill. Each icon accepts size + className props. The gradient
-// is defined inline (with a per-icon unique id so multiple instances
-// coexist).
+// Reusable SVG icons rendered with a soft pastel gradient fill.
+// Each icon accepts size + className props. The gradient is defined inline
+// (with a per-icon unique id so multiple instances coexist) and the stop
+// COLORS come from CSS variables (--c-icon-1/2/3), which makes the icons
+// automatically re-theme when <html data-theme="…"> changes.
+//
+// Day:   pink (#FF66AC) → yellow (#FFE049) → mint (#3FE2A5)
+// Night: pink (#FF66AC) → purple (#A47BFF) → blue (#58AEFF)
+//
+// IMPORTANT: SVG <stop>'s `stop-color` attribute is a CSS property, so
+// `var(--c-icon-1)` works only via the `style` prop, NOT via the
+// `stopColor` JSX attribute. We use style to be safe.
 import React from 'react';
 
-// Default gradient — DRAMATICALLY SWAG mode (mic + audio wave).
-//
-// Six neon-saturated stops. The cycle used to be pink → yellow → mint →
-// pink → yellow → mint, which put a SECOND pink hit at the 60 % mark.
-// On a rotate(135) gradient that 60 % stop lands in the bottom-left
-// corner of each icon — visible as a small pink smudge in the bottom
-// corner of the microphone. Per user request, that second pink is now
-// mint so the bottom-left reads as clean green. The remaining cycle is
-// pink → yellow → mint → MINT → yellow → mint, which keeps the
-// holographic Y2K feel (yellow still returns at 80 %) without the
-// stray pink in the wrong spot.
-const defaultStops = (
-  <>
-    <stop offset="0%"   stopColor="#FF66AC" />  {/* background-match pink */}
-    <stop offset="20%"  stopColor="#FFE049" />  {/* neon yellow */}
-    <stop offset="40%"  stopColor="#3FE2A5" />  {/* neon mint */}
-    <stop offset="60%"  stopColor="#3FE2A5" />  {/* was pink — now mint, killing the bottom-left pink smudge */}
-    <stop offset="80%"  stopColor="#FFE049" />  {/* loop back to yellow */}
-    <stop offset="100%" stopColor="#3FE2A5" />  {/* loop back to mint */}
-  </>
-);
+// Six-stop "SWAG" cyclic gradient — used by mic, audio wave, play/pause/close.
+// Cycle: c1 → c2 → c3 → c3 → c2 → c3. The doubled mid-mint stop kills a
+// stray pink smudge that used to land in the bottom-left of the icon on
+// the previous version (rotate(135) gradient interaction).
+function SwagStops() {
+  return (
+    <>
+      <stop offset="0%"   style={{ stopColor: 'var(--c-icon-1)' }} />
+      <stop offset="20%"  style={{ stopColor: 'var(--c-icon-2)' }} />
+      <stop offset="40%"  style={{ stopColor: 'var(--c-icon-3)' }} />
+      <stop offset="60%"  style={{ stopColor: 'var(--c-icon-3)' }} />
+      <stop offset="80%"  style={{ stopColor: 'var(--c-icon-2)' }} />
+      <stop offset="100%" style={{ stopColor: 'var(--c-icon-3)' }} />
+    </>
+  );
+}
 
-// Paperclip uses a SEPARATE simpler 3-stop gradient — pink → yellow →
-// mint in equal-thirds (33/33/33) running TOP-DOWN per user request.
-// Same colour family as the swag gradient (so the buttons still feel
-// like a set) but a calmer single-pass distribution.
-const paperclipStops = (
-  <>
-    <stop offset="0%"   stopColor="#FF66AC" />  {/* pink at top */}
-    <stop offset="50%"  stopColor="#FFE049" />  {/* yellow in the middle */}
-    <stop offset="100%" stopColor="#3FE2A5" />  {/* mint at the bottom */}
-  </>
-);
+// Three-stop simple top-down gradient — used by paperclip.
+// Equal thirds: c1 (top) → c2 (mid) → c3 (bottom).
+function VerticalThirdsStops() {
+  return (
+    <>
+      <stop offset="0%"   style={{ stopColor: 'var(--c-icon-1)' }} />
+      <stop offset="50%"  style={{ stopColor: 'var(--c-icon-2)' }} />
+      <stop offset="100%" style={{ stopColor: 'var(--c-icon-3)' }} />
+    </>
+  );
+}
 
 let _uid = 0;
 function useUid(prefix) {
-  // Generate a stable-ish id per render; React.useId would be cleaner but
-  // we keep it simple.
-  return React.useMemo(() => `${prefix}-${++_uid}-${Math.random().toString(36).slice(2, 7)}`, [prefix]);
+  return React.useMemo(
+    () => `${prefix}-${++_uid}-${Math.random().toString(36).slice(2, 7)}`,
+    [prefix],
+  );
 }
 
 export function PaperclipIcon({ size = 20, className = '' }) {
@@ -50,7 +54,9 @@ export function PaperclipIcon({ size = 20, className = '' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true">
       <defs>
-        <linearGradient id={id} x1="0%" y1="0%" x2="0%" y2="100%">{paperclipStops}</linearGradient>
+        <linearGradient id={id} x1="0%" y1="0%" x2="0%" y2="100%">
+          <VerticalThirdsStops />
+        </linearGradient>
       </defs>
       <path
         fill="none"
@@ -69,7 +75,9 @@ export function MicIcon({ size = 20, className = '' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true">
       <defs>
-        <linearGradient id={id} gradientTransform="rotate(135)">{defaultStops}</linearGradient>
+        <linearGradient id={id} gradientTransform="rotate(135)">
+          <SwagStops />
+        </linearGradient>
       </defs>
       <path fill={`url(#${id})`} d="M12 14a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v5a3 3 0 0 0 3 3Z" />
       <path
@@ -88,7 +96,9 @@ export function AudioWaveIcon({ size = 20, className = '' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true">
       <defs>
-        <linearGradient id={id} x1="0%" y1="0%" x2="100%" y2="100%">{defaultStops}</linearGradient>
+        <linearGradient id={id} x1="0%" y1="0%" x2="100%" y2="100%">
+          <SwagStops />
+        </linearGradient>
       </defs>
       <g fill={`url(#${id})`}>
         <rect x="2" y="10" width="2.6" height="4" rx="1.3" />
@@ -106,7 +116,9 @@ export function PlayIcon({ size = 18, className = '' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true">
       <defs>
-        <linearGradient id={id} gradientTransform="rotate(135)">{defaultStops}</linearGradient>
+        <linearGradient id={id} gradientTransform="rotate(135)">
+          <SwagStops />
+        </linearGradient>
       </defs>
       <path fill={`url(#${id})`} d="M7 5v14l12-7z" />
     </svg>
@@ -118,7 +130,9 @@ export function PauseIcon({ size = 18, className = '' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true">
       <defs>
-        <linearGradient id={id} gradientTransform="rotate(135)">{defaultStops}</linearGradient>
+        <linearGradient id={id} gradientTransform="rotate(135)">
+          <SwagStops />
+        </linearGradient>
       </defs>
       <rect x="6" y="5" width="4" height="14" rx="1" fill={`url(#${id})`} />
       <rect x="14" y="5" width="4" height="14" rx="1" fill={`url(#${id})`} />
@@ -131,7 +145,9 @@ export function CloseIcon({ size = 12, className = '' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true">
       <defs>
-        <linearGradient id={id} gradientTransform="rotate(135)">{defaultStops}</linearGradient>
+        <linearGradient id={id} gradientTransform="rotate(135)">
+          <SwagStops />
+        </linearGradient>
       </defs>
       <path
         fill="none"

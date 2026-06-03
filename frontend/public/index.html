@@ -68,6 +68,24 @@
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600&display=swap" rel="stylesheet" />
         <title>my love</title>
+        <!--
+          Set the initial day/night palette BEFORE React renders so the
+          first paint is already in the right theme. The React hook in
+          App.js (`useTimeOfDayTheme`) keeps this attribute in sync at
+          runtime (re-checks every 60s + on tab visibility change).
+          Cutoffs: 07:00 → day, 19:00 → night. Local time.
+        -->
+        <script>
+          (function () {
+            try {
+              var h = new Date().getHours();
+              var theme = (h >= 7 && h < 19) ? 'day' : 'night';
+              document.documentElement.setAttribute('data-theme', theme);
+            } catch (_e) {
+              document.documentElement.setAttribute('data-theme', 'day');
+            }
+          })();
+        </script>
         <script>window.addEventListener("error",function(e){if(e.error instanceof DOMException&&e.error.name==="DataCloneError"&&e.message&&e.message.includes("PerformanceServerTiming")){e.stopImmediatePropagation();e.preventDefault()}},true);</script>
         <script src="https://assets.emergent.sh/scripts/emergent-main.js"></script>
     </head>
