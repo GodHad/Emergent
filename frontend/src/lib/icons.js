@@ -4,21 +4,30 @@
 // coexist).
 import React from 'react';
 
-// Default 3-stop gradient — pink → yellow → mint, evenly distributed.
-// Used by all three composer buttons (paperclip, mic, audio symbol) AND
-// the play / pause / close icons. Equal parts pink, yellow, mint per
-// user request.
+// Default gradient — DRAMATICALLY SWAG mode.
+//
+// Six neon-saturated stops cycling pink → yellow → mint → pink → yellow
+// → mint across the gradient. The double-cycle means each icon shows
+// two full passes of the rainbow, creating that holographic / Y2K
+// chromatic feel. The pink stop matches the background gradient's pink
+// (#FF66AC) so the buttons read as part of the same colour family as
+// the page they sit on.
 const defaultStops = (
   <>
-    <stop offset="0%" stopColor="#FF85C0" />   {/* pastel pink */}
-    <stop offset="50%" stopColor="#FFE49B" />  {/* pastel yellow */}
-    <stop offset="100%" stopColor="#A8E6CF" /> {/* pastel mint */}
+    <stop offset="0%"   stopColor="#FF66AC" />  {/* background-match pink */}
+    <stop offset="20%"  stopColor="#FFE049" />  {/* neon yellow */}
+    <stop offset="40%"  stopColor="#3FE2A5" />  {/* neon mint */}
+    <stop offset="60%"  stopColor="#FF66AC" />  {/* loop back to pink */}
+    <stop offset="80%"  stopColor="#FFE049" />  {/* loop back to yellow */}
+    <stop offset="100%" stopColor="#3FE2A5" />  {/* loop back to mint */}
   </>
 );
 
-// Paperclip uses the same equal-parts gradient as every other composer
-// button now — user wanted all three of paperclip / mic / audio symbol
-// to share an identical pink + yellow + mint distribution.
+// Paperclip uses the same swag colour cycle BUT applied as a RADIAL
+// gradient (centred) rather than a linear one — per user request the
+// paperclip should look more obviously radial than the other two
+// buttons (mic + audio wave keep the linear 135° rotation, which the
+// user said looks correct on those shapes).
 const paperclipStops = defaultStops;
 
 let _uid = 0;
@@ -33,7 +42,7 @@ export function PaperclipIcon({ size = 20, className = '' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true">
       <defs>
-        <linearGradient id={id} gradientTransform="rotate(135)">{paperclipStops}</linearGradient>
+        <radialGradient id={id} cx="50%" cy="50%" r="65%">{paperclipStops}</radialGradient>
       </defs>
       <path
         fill="none"
