@@ -251,7 +251,6 @@ function Home() {
       left: '',
       right: '',
       width: '',
-      htmlOverflow: '',
       scrollY: 0,
       locked: false,
     };
@@ -264,7 +263,6 @@ function Home() {
       saved.left = document.body.style.left;
       saved.right = document.body.style.right;
       saved.width = document.body.style.width;
-      saved.htmlOverflow = document.documentElement.style.overflow;
       saved.scrollY = window.scrollY;
 
       document.body.style.position = 'fixed';
@@ -272,12 +270,13 @@ function Home() {
       document.body.style.left = '0';
       document.body.style.right = '0';
       document.body.style.width = '100%';
-      // Belt-and-suspenders: also lock the html element's overflow.
-      // Without this, iOS Safari can still scroll <html> when an input
-      // gains focus (even though body is fixed). That secondary scroll
-      // is what was dragging the position-fixed composer up into the
-      // middle of the screen on the latest deploy.
-      document.documentElement.style.overflow = 'hidden';
+      // NOTE: we INTENTIONALLY do NOT also lock html.overflow here.
+      // A previous experiment (round 10) added `html { overflow: hidden }`
+      // alongside the body-position-fixed lock — that combination caused
+      // iOS to leave a transient un-painted white bar at the bottom of
+      // the screen after the keyboard closed, and the bar refused to be
+      // cleared even by programmatic scroll nudges. Sticking with the
+      // body-only lock that worked previously.
       saved.locked = true;
     };
 
@@ -288,7 +287,6 @@ function Home() {
       document.body.style.left = saved.left;
       document.body.style.right = saved.right;
       document.body.style.width = saved.width;
-      document.documentElement.style.overflow = saved.htmlOverflow;
       // Restore the original scroll position — without this, the
       // browser jumps to scroll 0 when body is un-fixed.
       window.scrollTo(0, saved.scrollY);
@@ -332,10 +330,6 @@ function Home() {
     const vv = window.visualViewport;
     let maxHeight = vv.height;
     let wasKbOpen = false;
-    // One-shot lock for the keyboard-close white-bar nudge (see comment
-    // block below where it's used). Prevents the nudge from re-entering
-    // itself via the scrollTo → visualViewport.resize event chain.
-    let nudgeScheduled = false;
 
     const isStandalone =
       window.matchMedia?.('(display-mode: standalone)').matches ||
@@ -372,43 +366,13 @@ function Home() {
         isKbOpen ? '0px' : 'max(env(safe-area-inset-bottom), 12px)',
       );
 
-      // KEYBOARD-CLOSE white-bar killer (round 13 — locked, one-shot).
-      //
-      // Background: iOS PWA standalone occasionally leaves a transient
-      // strip of un-painted browser chrome (white) at the very bottom of
-      // the screen after the keyboard slides down. Manually scrolling
-      // forces a repaint.
-      //
-      // Round 12 tried to automate that scroll on every keyboard-close,
-      // but the visualViewport.resize event fires repeatedly during the
-      // close animation AND during the scrollTo inside the nudge — that
-      // re-entrancy made the bar flicker on/off rapidly.
-      //
-      // This round adds a one-shot lock: the nudge can fire AT MOST ONCE
-      // per close event. The lock is released only when the keyboard
-      // opens again (so the next close cycle is allowed to nudge once).
-      if (wasKbOpen && !isKbOpen && !nudgeScheduled) {
-        nudgeScheduled = true;
-        setTimeout(() => {
-          const body = document.body;
-          const prevMinHeight = body.style.minHeight;
-          body.style.minHeight = 'calc(100dvh + 80px)';
-          requestAnimationFrame(() => {
-            try { window.scrollTo(0, 60); } catch (_e) { /* no-op */ }
-            requestAnimationFrame(() => {
-              try { window.scrollTo(0, 0); } catch (_e) { /* no-op */ }
-              body.style.minHeight = prevMinHeight;
-              // Stay LOCKED until the keyboard reopens — prevents the
-              // visualViewport's post-nudge resize events from triggering
-              // a second pass through the same close transition.
-            });
-          });
-        }, 320);
-      }
-      if (isKbOpen) {
-        // Re-arm the one-shot lock now that a new open/close cycle has begun.
-        nudgeScheduled = false;
-      }
+      // No keyboard-close nudge here — earlier experiments (rounds 12 & 13)
+      // tried to programmatically scroll-nudge iOS after keyboard close to
+      // clear the bottom white-bar artifact. Those nudges ended up causing
+      // a visible flicker (re-entrancy via visualViewport resize events
+      // emitted during the scrollTo itself). The proper one-time safe-area
+      // repaint already happens on initial app mount via SplashScreen.js's
+      // scroll-nudge — that's the fix the user explicitly remembered.
       wasKbOpen = isKbOpen;
     };
 
