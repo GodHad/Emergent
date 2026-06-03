@@ -25,9 +25,12 @@
 - **Phase 3 (Polish + Stability): COMPLETE / USER-VERIFIED**
   - ✅ iOS composer keyboard drifting: **FIXED (user confirmed)**.
   - ✅ iOS push notification banner formatting: **FIXED (user confirmed)**.
-  - ✅ Remaining icon/splash gradient tweaks: **DONE in preview**.
 - **Phase 4 (Day/Night Palette System): COMPLETE in preview** — two saved palettes + automatic time-of-day switching.
   - 🟡 Awaiting **user verification on iPhone in production** (requires redeploy + iOS cache hard reset).
+- **Phase 5 (User refinements / asset decisions): COMPLETE in preview**
+  - ✅ Home icon: Day palette locked (pink→yellow→green diagonal) per user.
+  - ✅ Splash: restored “previous” black splash with **linear** pink→purple→blue heart (hardcoded, always the same).
+  - ✅ Audio surface: waveform + play/pause locked to V4 audio gradient (pink→peach→yellow→mint).
 
 ---
 
@@ -96,11 +99,6 @@
 2. **iOS push notification banner formatting**
    - Banner now appears correctly (2 lines) per user confirmation.
 
-✅ **COMPLETED (preview)**
-3. **Icon/splash gradient adjustments**
-   - Splash heart gradient: diagonal **top-left → bottom-right**.
-   - Paperclip: preserved calm 3-stop top-down gradient.
-
 ---
 
 ### Phase 4 — Day/Night Palette System
@@ -125,7 +123,7 @@
 3. **Scope of theme change (implemented)**
    - Background gradient (all layers: body, title strip, floor, blobs).
    - Composer icons palette via CSS variables.
-   - Splash heart palette via CSS variables.
+   - **Note:** Splash does *not* follow day/night anymore (see Phase 5); splash is intentionally hardcoded.
    - App icon sets generated for both palettes (see limitation below).
 
 4. **Known iOS PWA limitation (documented)**
@@ -139,21 +137,19 @@
      - `--bg-1/2/3`, `--bg-1-light/2-light/3-light`, `--bg-gradient`, `--glow-gradient`.
 
 2. **Time-of-day theme controller**
-   - New file: `/app/frontend/src/lib/theme.js`
+   - `/app/frontend/src/lib/theme.js`
      - `useTimeOfDayTheme()` hook
      - `getThemeForDate()` helper
 
 3. **No theme-flash on load**
    - `public/index.html` includes a synchronous inline script that sets `data-theme` before React renders.
 
-4. **Theme-aware SVG icon gradients**
-   - `src/lib/icons.js` now uses CSS variables for SVG stop colors:
+4. **Theme-aware SVG icon gradients (composer surfaces)**
+   - `src/lib/icons.js` uses CSS variables for SVG stop colors:
      - `--c-icon-1/2/3` via the `style` prop (required for SVG var() reliability).
+   - Affected icons (theme-aware): paperclip, mic, audio-wave, close (and any other swag/thirds icons).
 
-5. **Theme-aware splash heart**
-   - `src/components/SplashScreen.js` heart gradient is diagonal and uses `--c-icon-1/2/3`.
-
-6. **Parameterized icon source + generated icon sets**
+5. **Parameterized icon source + generated icon sets**
    - `public/icon-source.html` supports `?theme=day|night`.
    - `tests/generate_icons.py` generates:
      - Day: `icon-192.png`, `icon-512.png`, `icon-1024.png`, `apple-touch-icon.png`
@@ -173,27 +169,69 @@
 
 ---
 
+### Phase 5 — User refinements (assets + audio coherence)
+**Goal:** apply user-directed artistic decisions that override/extend prior theming rules.
+
+✅ **COMPLETE in preview**
+
+#### 5.1 Home icon strategy
+- **Home icon remains Day palette** (pink→yellow→green diagonal).
+- Manifest continues to point at Day icons.
+- Night icon files remain available as alternates, but not used by default.
+
+#### 5.2 Splash screen (restored “previous splash”)
+- Splash remains:
+  - **Black background** (CSS `.splash { background: #000; }`).
+  - **Geometric heart** shape (matches home icon silhouette).
+  - Heart fill is **hardcoded linear diagonal** gradient:
+    - `#ff7fb8` → `#b695ff` → `#7fbdff`.
+- Splash is intentionally **NOT theme-aware** so it reads the same at every launch.
+- iOS one-time safe-area paint scroll nudge remains intact.
+
+#### 5.3 Audio surface locked to V4 gradient
+- User selected **V4** audio gradient:
+  - **pink → peach → yellow → mint** (4 stops, horizontal)
+  - `#FF85C0` → `#FFC4A8` → `#FFE49B` → `#88E0B5`
+- **Waveform** (`components/Waveform.js`) already uses V4.
+- **Play / Pause icons** updated to match V4 via `V4AudioStops` helper in `lib/icons.js`.
+- Locking applies to:
+  - Audio post player play/pause buttons.
+  - Composer audio preview play/pause button.
+- These audio elements are intentionally **NOT theme-aware** so audio surfaces remain consistent across day/night.
+
+#### 5.4 Preview artifacts for user review
+- Comparison sheet of historical waveform gradients:
+  - `/_preview/audio_variants.png`
+- Verified outputs:
+  - `/_preview/splash_restored.png`
+  - `/_preview/audio_button_v4.png`
+
+---
+
 ## 3) Next Actions
 1. **User verification in production (iPhone)**
    - Redeploy production.
    - Perform iOS hard reset (delete app + clear website data + reinstall).
    - Confirm:
-     - Day palette in daytime.
-     - Automatic switch to Night at 19:00.
-     - Composer icons and splash heart follow the palette.
+     - Day palette during 07:00–18:59.
+     - Night palette at/after 19:00.
+     - Composer icons follow day/night theme.
+     - Splash matches restored black + pink/purple/blue look.
+     - Audio bubble waveform + play/pause are the V4 gradient and look coherent.
 
-2. (Optional, after verification) Decide icon strategy
-   - If you want the Home Screen icon to be Day-only (recommended), keep manifest pointing to Day icons.
-   - If you want a Night-only build, swap manifest + apple-touch-icon to night files and reinstall.
+2. (Optional) Decide whether any additional audio elements should be V4-locked
+   - If there are other audio-related icons (e.g., an “audio” attachment glyph) that should match V4, list them and apply the same stop set.
 
 ---
 
 ## 4) Success Criteria
 ✅ Achieved in preview
-- Two palettes exist (Day + Night).
-- Auto-switch by time works (07:00/19:00 cutoffs).
-- Background layers + composer icons + splash heart all re-theme.
-- Night icon PNG set generated and stored.
+- Day/Night palettes exist and switch automatically by time.
+- Background layers and composer icon set are theme-aware.
+- Home icon uses Day palette.
+- Splash is restored: black background + linear diagonal pink/purple/blue heart.
+- Audio waveform and play/pause share the same V4 gradient for a coherent audio surface.
+- All changes build clean (esbuild 0 errors).
 
 🟡 Pending user verification
 - Confirm behavior on iPhone production build after redeploy + cache hard reset.
@@ -207,5 +245,7 @@
   - Tokenized CSS gradients across `index.css` and `App.css`.
   - Added `useTimeOfDayTheme()` and an early theme script in `index.html`.
   - Re-themed SVG icon gradients via CSS variables.
-  - Splash heart diagonal gradient uses theme tokens.
   - Parameterized icon-source and generated Day + Night PNG sets.
+- **Phase 5 refinements (preview)**:
+  - Splash reverted to black + linear diagonal pink/purple/blue heart (hardcoded).
+  - Audio chosen gradient = V4; play/pause updated to match waveform.

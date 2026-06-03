@@ -97,32 +97,23 @@ export const SplashScreen = () => {
       >
         <defs>
           {/*
-            Splash heart — ALWAYS uses the night palette as a RADIAL
-            gradient (pink center → purple mid → blue edge), regardless
-            of the current day/night auto-theme. This is an intentional
-            branded splash moment that should look the same on every
-            launch.
+            Splash heart — restored to the original linear diagonal
+            pink → purple → blue gradient against the splash's black
+            backdrop. This is the "previous splash" the user explicitly
+            asked to bring back.
 
-            Radial focal point is slightly offset toward the upper-left
-            of the heart to give the shape a soft "lit from above"
-            highlight rather than a perfectly centered bullseye.
+            Colors are hardcoded (not theme tokens) so the splash always
+            reads the same on every launch — it is an intentional branded
+            moment, not a time-of-day surface.
 
-            Stop colors are hardcoded (NOT theme tokens) because we
-            want the splash to remain the night-palette radial even
-            during the daytime auto-theme window.
+            Direction: top-left (pink) → bottom-right (blue), traversing
+            purple at the midpoint.
           */}
-          <radialGradient
-            id="splashHeartGradient"
-            cx="40%"
-            cy="35%"
-            r="75%"
-            fx="40%"
-            fy="35%"
-          >
-            <stop offset="0%"   stopColor="#FF66AC" />
-            <stop offset="50%"  stopColor="#A47BFF" />
-            <stop offset="100%" stopColor="#58AEFF" />
-          </radialGradient>
+          <linearGradient id="splashHeartGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%"   stopColor="#ff7fb8" />
+            <stop offset="50%"  stopColor="#b695ff" />
+            <stop offset="100%" stopColor="#7fbdff" />
+          </linearGradient>
         </defs>
         {/* Geometric heart (option #3) — sharper bottom point, modern
             minimal silhouette. Matches the home-screen app icon. */}

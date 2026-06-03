@@ -41,6 +41,22 @@ function VerticalThirdsStops() {
   );
 }
 
+// V4 "audio" gradient — pink → peach → yellow → mint, four hardcoded stops,
+// horizontal direction. Used by both <Waveform/> (audio-bubble bars) AND
+// the play / pause buttons inside the audio bubble, so the entire audio
+// surface reads as one coherent gradient. Locked to V4 (NOT theme-aware)
+// because the user explicitly chose this palette for audio surfaces.
+function V4AudioStops() {
+  return (
+    <>
+      <stop offset="0%"   stopColor="#FF85C0" />
+      <stop offset="35%"  stopColor="#FFC4A8" />
+      <stop offset="70%"  stopColor="#FFE49B" />
+      <stop offset="100%" stopColor="#88E0B5" />
+    </>
+  );
+}
+
 let _uid = 0;
 function useUid(prefix) {
   return React.useMemo(
@@ -116,8 +132,11 @@ export function PlayIcon({ size = 18, className = '' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true">
       <defs>
-        <linearGradient id={id} gradientTransform="rotate(135)">
-          <SwagStops />
+        {/* V4 audio gradient — matches the audio-bubble waveform so the
+            play button and the bars read as one coherent surface.
+            Horizontal direction (rotate(0)) to match Waveform. */}
+        <linearGradient id={id} gradientTransform="rotate(0)">
+          <V4AudioStops />
         </linearGradient>
       </defs>
       <path fill={`url(#${id})`} d="M7 5v14l12-7z" />
@@ -130,8 +149,10 @@ export function PauseIcon({ size = 18, className = '' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true">
       <defs>
-        <linearGradient id={id} gradientTransform="rotate(135)">
-          <SwagStops />
+        {/* V4 audio gradient — same as PlayIcon for visual continuity
+            while the user is mid-playback. */}
+        <linearGradient id={id} gradientTransform="rotate(0)">
+          <V4AudioStops />
         </linearGradient>
       </defs>
       <rect x="6" y="5" width="4" height="14" rx="1" fill={`url(#${id})`} />
