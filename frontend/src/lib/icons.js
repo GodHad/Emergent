@@ -12,6 +12,8 @@ import React from 'react';
 // chromatic feel. The pink stop matches the background gradient's pink
 // (#FF66AC) so the buttons read as part of the same colour family as
 // the page they sit on.
+//
+// Used by mic + audio wave (and play / pause / close).
 const defaultStops = (
   <>
     <stop offset="0%"   stopColor="#FF66AC" />  {/* background-match pink */}
@@ -23,12 +25,17 @@ const defaultStops = (
   </>
 );
 
-// Paperclip uses the same swag colour cycle BUT applied as a RADIAL
-// gradient (centred) rather than a linear one — per user request the
-// paperclip should look more obviously radial than the other two
-// buttons (mic + audio wave keep the linear 135° rotation, which the
-// user said looks correct on those shapes).
-const paperclipStops = defaultStops;
+// Paperclip uses a SEPARATE simpler 3-stop gradient — pink → yellow →
+// mint in equal-thirds (33/33/33) running TOP-DOWN per user request.
+// Same colour family as the swag gradient (so the buttons still feel
+// like a set) but a calmer single-pass distribution.
+const paperclipStops = (
+  <>
+    <stop offset="0%"   stopColor="#FF66AC" />  {/* pink at top */}
+    <stop offset="50%"  stopColor="#FFE049" />  {/* yellow in the middle */}
+    <stop offset="100%" stopColor="#3FE2A5" />  {/* mint at the bottom */}
+  </>
+);
 
 let _uid = 0;
 function useUid(prefix) {
@@ -42,7 +49,7 @@ export function PaperclipIcon({ size = 20, className = '' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true">
       <defs>
-        <radialGradient id={id} cx="50%" cy="50%" r="65%">{paperclipStops}</radialGradient>
+        <linearGradient id={id} x1="0%" y1="0%" x2="0%" y2="100%">{paperclipStops}</linearGradient>
       </defs>
       <path
         fill="none"

@@ -98,8 +98,7 @@ export const SplashScreen = () => {
         <defs>
           <linearGradient id="splashHeartGradient" x1="0%" y1="0%" x2="0%" y2="100%">
             <stop offset="0%"  stopColor="#ff7fb8" />
-            <stop offset="40%" stopColor="#ff7fb8" />
-            <stop offset="70%" stopColor="#FFE49B" />
+            <stop offset="50%" stopColor="#FFE49B" />
             <stop offset="100%" stopColor="#88E0B5" />
           </linearGradient>
         </defs>
