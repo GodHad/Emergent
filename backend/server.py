@@ -509,17 +509,16 @@ async def send_push_to_others(post: Post) -> None:
         body_line = (
             "1 new message" if new_count == 1 else f"{new_count} new messages"
         )
-        # 2-line iOS banner contract (user's chosen tradeoff, refined):
-        #   iOS auto-renders the manifest.name as a bold "from <name>"
-        #   header line. We render OUR title slot as a black heart so
-        #   iOS doesn't reserve an empty row for it — the heart fills
-        #   the space cleanly. Final banner:
-        #     Line 1: "from my love"   (iOS-generated from manifest)
-        #     Line 2: "🖤"             (our title)
-        #     Line 3: "1 new message"  (our body)
-        #   Per the user's explicit fallback request, the heart is the
-        #   accepted alternative to making iOS drop the title row.
-        title_line = "🖤"
+        # 2-line iOS banner (user's locked spec):
+        #   Bold line: "from my love"   (notification title — the app's
+        #                                "title" per user terminology)
+        #   Regular:   "1 new message" / "N new messages"
+        #
+        # iOS also renders its own thin app-name header above this — that
+        # is iOS-mandatory chrome and is NOT counted by the user as one of
+        # the two banner lines. The two lines BELOW the header now read
+        # exactly as requested with no emoji noise and no third row.
+        title_line = "from my love"
         payload = {
             "title": title_line,
             "body": body_line,

@@ -24,13 +24,16 @@
 - **Phase 2 (V1 App Development): COMPLETE** — full stack implemented and deployed.
 - **Phase 3 (Polish + Stability): COMPLETE / USER-VERIFIED**
   - ✅ iOS composer keyboard drifting: **FIXED (user confirmed)**.
-  - ✅ iOS push notification banner formatting: **FIXED (user confirmed)**.
+- **Push banner formatting:** now being refined again to meet a stricter 2-line aesthetic.
+  - 🟡 Previously user-verified as “fixed”; **Round 5 adjustment applied in preview** (see Phase 5.5) and awaits production iPhone verification.
 - **Phase 4 (Day/Night Palette System): COMPLETE in preview** — two saved palettes + automatic time-of-day switching.
   - 🟡 Awaiting **user verification on iPhone in production** (requires redeploy + iOS cache hard reset).
 - **Phase 5 (User refinements / asset decisions): COMPLETE in preview**
   - ✅ Home icon: Day palette locked (pink→yellow→green diagonal) per user.
-  - ✅ Splash: restored “previous” black splash with **linear** pink→purple→blue heart (hardcoded, always the same).
-  - ✅ Audio surface: waveform + play/pause locked to V4 audio gradient (pink→peach→yellow→mint).
+  - ✅ Splash: restored black splash with **linear** pink→purple→blue heart (hardcoded palette) **and now includes title + larger heart**.
+  - ✅ Audio surface coherence updated:
+    - Audio waveform + play/pause remain V4-locked.
+    - Composer’s AudioWave (record) button updated to B3 pink-loop layout and theme-aware.
 
 ---
 
@@ -92,12 +95,13 @@
 ### Phase 3 — Polish + Stability
 **Goal:** stabilize iOS PWA behaviors and finalize the Day look.
 
-✅ **COMPLETED / USER-VERIFIED**
+✅ **COMPLETED / USER-VERIFIED (keyboard)**
 1. **iOS composer keyboard drift**
    - Composer sticks to keyboard reliably in iOS PWA standalone.
 
-2. **iOS push notification banner formatting**
-   - Banner now appears correctly (2 lines) per user confirmation.
+🟡 **Push notification banner formatting — active refinement**
+- Round 5 changed payload title/body to target a strict 2-line aesthetic (see Phase 5.5).
+- Must be validated on real iOS banners (production).
 
 ---
 
@@ -123,7 +127,7 @@
 3. **Scope of theme change (implemented)**
    - Background gradient (all layers: body, title strip, floor, blobs).
    - Composer icons palette via CSS variables.
-   - **Note:** Splash does *not* follow day/night anymore (see Phase 5); splash is intentionally hardcoded.
+   - **Note:** Splash does *not* follow day/night (see Phase 5); splash is intentionally hardcoded.
    - App icon sets generated for both palettes (see limitation below).
 
 4. **Known iOS PWA limitation (documented)**
@@ -146,8 +150,7 @@
 
 4. **Theme-aware SVG icon gradients (composer surfaces)**
    - `src/lib/icons.js` uses CSS variables for SVG stop colors:
-     - `--c-icon-1/2/3` via the `style` prop (required for SVG var() reliability).
-   - Affected icons (theme-aware): paperclip, mic, audio-wave, close (and any other swag/thirds icons).
+     - `--c-icon-1/2/3` via the `style` prop.
 
 5. **Parameterized icon source + generated icon sets**
    - `public/icon-source.html` supports `?theme=day|night`.
@@ -169,7 +172,7 @@
 
 ---
 
-### Phase 5 — User refinements (assets + audio coherence)
+### Phase 5 — User refinements (assets + audio coherence + push)
 **Goal:** apply user-directed artistic decisions that override/extend prior theming rules.
 
 ✅ **COMPLETE in preview**
@@ -179,32 +182,57 @@
 - Manifest continues to point at Day icons.
 - Night icon files remain available as alternates, but not used by default.
 
-#### 5.2 Splash screen (restored “previous splash”)
+#### 5.2 Splash screen (“original splash” restored + title + bigger heart)
 - Splash remains:
   - **Black background** (CSS `.splash { background: #000; }`).
   - **Geometric heart** shape (matches home icon silhouette).
   - Heart fill is **hardcoded linear diagonal** gradient:
     - `#ff7fb8` → `#b695ff` → `#7fbdff`.
+  - Title text added at top:
+    - **“danya & rachel”**.
+  - Heart resized and repositioned to fill the space under the title:
+    - `.splash__heart` width: `clamp(220px, 78vw, 380px)`
+    - anchored at `top: 18%` so it’s larger but **not lower** than before.
 - Splash is intentionally **NOT theme-aware** so it reads the same at every launch.
 - iOS one-time safe-area paint scroll nudge remains intact.
 
-#### 5.3 Audio surface locked to V4 gradient
+#### 5.3 Audio bubble surface locked to V4 gradient (playback + waveform)
 - User selected **V4** audio gradient:
   - **pink → peach → yellow → mint** (4 stops, horizontal)
   - `#FF85C0` → `#FFC4A8` → `#FFE49B` → `#88E0B5`
-- **Waveform** (`components/Waveform.js`) already uses V4.
-- **Play / Pause icons** updated to match V4 via `V4AudioStops` helper in `lib/icons.js`.
+- **Waveform** (`components/Waveform.js`) uses V4.
+- **Play / Pause icons** are V4-locked via `V4AudioStops` in `lib/icons.js`.
 - Locking applies to:
   - Audio post player play/pause buttons.
   - Composer audio preview play/pause button.
-- These audio elements are intentionally **NOT theme-aware** so audio surfaces remain consistent across day/night.
+- These elements are intentionally **NOT theme-aware** so audio playback surfaces remain consistent across day/night.
 
-#### 5.4 Preview artifacts for user review
-- Comparison sheet of historical waveform gradients:
-  - `/_preview/audio_variants.png`
-- Verified outputs:
-  - `/_preview/splash_restored.png`
-  - `/_preview/audio_button_v4.png`
+#### 5.4 Composer “Audio post” record button (AudioWaveIcon) uses B3 layout, theme-aware
+- Updated **AudioWaveIcon** gradient layout to **B3 pink-loop**:
+  - 6-stop pattern with a loop-back at 60%:
+    - `c1 → c2 → c3 → c1 → c2 → c3`
+- Implemented as `B3PinkLoopStops()` in `src/lib/icons.js`.
+- Uses CSS variables `--c-icon-1/2/3` so it **auto-swaps** by theme:
+  - Day: pink → yellow → mint → pink → yellow → mint
+  - Night: pink → purple → blue → pink → purple → blue
+- Other composer icons unchanged:
+  - PaperclipIcon: VerticalThirdsStops (theme-aware)
+  - MicIcon: SwagStops mint-replacement (theme-aware)
+  - CloseIcon: SwagStops (theme-aware)
+
+#### 5.5 iOS push notification: strict 2-line banner attempt (Round 5)
+- Goal: user-visible 2-line banner content:
+  - **Bold line:** `from my love`
+  - **Regular line:** `1 new message` / `N new messages`
+- Backend change (`/app/backend/server.py`, `send_push_to_others`):
+  - `title`: `"🖤"` → `"from my love"`
+  - `body`: unchanged
+- Note: iOS may still show its own system header (app name) above these lines.
+  - This is iOS-mandatory chrome and not controllable from web push.
+
+#### 5.6 Preview artifacts for user review (generated)
+- Composer audio-wave B3 day+night preview:
+  - `/_preview/audiowave_b3_both.png`
 
 ---
 
@@ -215,12 +243,16 @@
    - Confirm:
      - Day palette during 07:00–18:59.
      - Night palette at/after 19:00.
-     - Composer icons follow day/night theme.
-     - Splash matches restored black + pink/purple/blue look.
-     - Audio bubble waveform + play/pause are the V4 gradient and look coherent.
+     - Splash: black background + title “danya & rachel” + larger heart + diagonal pink/purple/blue.
+     - Composer 3rd button (audio-wave) uses B3 layout and swaps day/night correctly.
+     - Audio bubble waveform + play/pause remain V4 and look coherent.
 
-2. (Optional) Decide whether any additional audio elements should be V4-locked
-   - If there are other audio-related icons (e.g., an “audio” attachment glyph) that should match V4, list them and apply the same stop set.
+2. **Push notification validation (real device)**
+   - Trigger a new post from another device.
+   - Confirm banner content:
+     - bold: “from my love”
+     - body: “N new messages”
+   - If iOS still shows 3 visible content rows, collect screenshot and we’ll iterate (limitations may require alternative formatting).
 
 ---
 
@@ -229,23 +261,29 @@
 - Day/Night palettes exist and switch automatically by time.
 - Background layers and composer icon set are theme-aware.
 - Home icon uses Day palette.
-- Splash is restored: black background + linear diagonal pink/purple/blue heart.
-- Audio waveform and play/pause share the same V4 gradient for a coherent audio surface.
-- All changes build clean (esbuild 0 errors).
+- Splash: black background + title + larger heart + hardcoded diagonal pink/purple/blue gradient.
+- Audio playback surface is coherent (V4 waveform + play/pause).
+- Composer audio record button (AudioWaveIcon) uses B3 pink-loop and swaps day/night.
+- Build clean (esbuild 0 errors). Backend healthy.
 
 🟡 Pending user verification
 - Confirm behavior on iPhone production build after redeploy + cache hard reset.
+- Confirm push notification banner renders as intended on iOS.
 
 ---
 
 ## 5) Recent Fixes
 - **iOS composer keyboard drifting**: fixed; user confirmed stable.
-- **iOS push notification banner formatting**: fixed; user confirmed stable.
 - **Day/Night palette system**: completed in preview.
   - Tokenized CSS gradients across `index.css` and `App.css`.
   - Added `useTimeOfDayTheme()` and an early theme script in `index.html`.
   - Re-themed SVG icon gradients via CSS variables.
   - Parameterized icon-source and generated Day + Night PNG sets.
-- **Phase 5 refinements (preview)**:
-  - Splash reverted to black + linear diagonal pink/purple/blue heart (hardcoded).
-  - Audio chosen gradient = V4; play/pause updated to match waveform.
+- **Splash updates (Round 5)**:
+  - Added title “danya & rachel”.
+  - Enlarged heart to fill title-to-credits space without pushing it lower.
+- **Audio UI updates (Round 5)**:
+  - Composer audio-wave icon switched to B3 pink-loop (theme-aware).
+  - Audio playback waveform + play/pause remain V4-locked.
+- **Push notification banner (Round 5)**:
+  - Backend payload title changed to `from my love` to target a strict 2-line content look.

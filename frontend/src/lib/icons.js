@@ -12,10 +12,10 @@
 // `stopColor` JSX attribute. We use style to be safe.
 import React from 'react';
 
-// Six-stop "SWAG" cyclic gradient — used by mic, audio wave, play/pause/close.
-// Cycle: c1 → c2 → c3 → c3 → c2 → c3. The doubled mid-mint stop kills a
-// stray pink smudge that used to land in the bottom-left of the icon on
-// the previous version (rotate(135) gradient interaction).
+// Six-stop "SWAG" cyclic gradient — used by MicIcon + CloseIcon (mid-app
+// icons). Cycle: c1 → c2 → c3 → c3 → c2 → c3. The doubled mid-end stop at
+// 60% replaces the pink loop-back, which kills a stray pink smudge that
+// used to land in the bottom-left of the icon on the previous version.
 function SwagStops() {
   return (
     <>
@@ -23,6 +23,28 @@ function SwagStops() {
       <stop offset="20%"  style={{ stopColor: 'var(--c-icon-2)' }} />
       <stop offset="40%"  style={{ stopColor: 'var(--c-icon-3)' }} />
       <stop offset="60%"  style={{ stopColor: 'var(--c-icon-3)' }} />
+      <stop offset="80%"  style={{ stopColor: 'var(--c-icon-2)' }} />
+      <stop offset="100%" style={{ stopColor: 'var(--c-icon-3)' }} />
+    </>
+  );
+}
+
+// "B3" gradient — vivid 6-stop swag with a PINK LOOP-BACK at 60%. Visually
+// it's the SwagStops pattern but the doubled-mid stop is c1 instead of c3,
+// which yields a richer second pink "wave" diagonally across the icon.
+//
+// Per the user, this is the audio-post button's chosen palette in BOTH
+// the day and the night theme — the colors come from CSS variables so
+// it auto-swaps:
+//    Day:   pink → yellow → mint → pink → yellow → mint
+//    Night: pink → purple → blue → pink → purple → blue
+function B3PinkLoopStops() {
+  return (
+    <>
+      <stop offset="0%"   style={{ stopColor: 'var(--c-icon-1)' }} />
+      <stop offset="20%"  style={{ stopColor: 'var(--c-icon-2)' }} />
+      <stop offset="40%"  style={{ stopColor: 'var(--c-icon-3)' }} />
+      <stop offset="60%"  style={{ stopColor: 'var(--c-icon-1)' }} />
       <stop offset="80%"  style={{ stopColor: 'var(--c-icon-2)' }} />
       <stop offset="100%" style={{ stopColor: 'var(--c-icon-3)' }} />
     </>
@@ -112,8 +134,12 @@ export function AudioWaveIcon({ size = 20, className = '' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true">
       <defs>
+        {/* B3 — vivid 6-stop swag with a pink loop-back. Theme-aware: the
+            colors come from CSS variables, so the bars are pink/yellow/mint
+            during the day window and pink/purple/blue at night.
+            Chosen by the user for the audio-post (record) button. */}
         <linearGradient id={id} x1="0%" y1="0%" x2="100%" y2="100%">
-          <SwagStops />
+          <B3PinkLoopStops />
         </linearGradient>
       </defs>
       <g fill={`url(#${id})`}>
