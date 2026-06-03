@@ -5,7 +5,7 @@
 // SW_VERSION is bumped on every meaningful change so iOS Safari re-fetches
 // the worker file and the install/activate handlers re-run. iOS PWAs aggressively
 // cache the SW; bumping this string is the surest way to invalidate that cache.
-const SW_VERSION = '2026-06-03-v13-zws-title';
+const SW_VERSION = '2026-06-03-v14-title-only-final';
 
 /* eslint-disable no-restricted-globals */
 self.addEventListener('install', (event) => {
@@ -63,17 +63,17 @@ self.addEventListener('push', (event) => {
     payload = { title: 'new message', body: 'new post' };
   }
 
-  // 2-line iOS banner contract (round-8 — regular-weight message).
+  // 2-line iOS banner contract (round-9 — final, accepted compromise).
   //
-  // Backend now sends:
-  //   title = "\u200B"  (zero-width space — keeps the title slot non-empty
-  //                       so iOS won't auto-fill it with "From <name>",
-  //                       but renders invisibly)
-  //   body  = "N new messages"  (regular-weight count line)
+  // The backend now sends the count message in the TITLE slot and leaves
+  // body blank — this is the only iOS-supported way to get exactly 2
+  // visible rows (auto header + one content row) with no blank gap.
   //
-  // We pass both through verbatim. The body is ALWAYS non-empty in this
-  // contract, so the includeBody flag is `true`, but we still keep the
-  // conditional in showNotification below as a safety net.
+  //   title  = "N new messages"
+  //   body   = ""                  (we drop it from showNotification opts)
+  //
+  // See the comment in `server.py::send_push_to_others` for the full
+  // iOS constraint analysis.
   const rawTitle = typeof payload.title === 'string' ? payload.title : '';
   const title = rawTitle;
   const rawBody = typeof payload.body === 'string' ? payload.body : '';

@@ -509,31 +509,31 @@ async def send_push_to_others(post: Post) -> None:
         body_line = (
             "1 new message" if new_count == 1 else f"{new_count} new messages"
         )
-        # 2-line iOS banner (round-8 — regular-weight message).
+        # 2-line iOS banner (round-9 — accepted compromise).
         #
-        # Previous attempt (title=count, body="") successfully suppressed
-        # the iOS "From My Love" auto-fill, but iOS rendered the count
-        # message in BOLD because it lived in the title slot. The user
-        # wants the second line in REGULAR weight.
+        # iOS web push has a HARD constraint we cannot break:
+        #   • If the notification's title is empty, iOS auto-fills it with
+        #     "From <manifest.name>" → an unwanted bold line.
+        #   • If the notification's title is a zero-width / invisible
+        #     character (ZWSP, ZWNJ, WORD JOINER, etc.) iOS still RESERVES
+        #     the title row → a visible blank bold gap above the body.
+        #   • The Web Notification API offers no font-weight override on
+        #     either the title or the body — title is always bold, body is
+        #     always regular.
         #
-        # Strategy: send a U+200B (zero-width space) as the title. iOS
-        # treats this as a non-empty title (so it does NOT auto-fill with
-        # "From <name>") but the glyph itself renders as zero-width — so
-        # visually the bold title row is empty. The body then carries the
-        # count message in regular weight on the line below.
+        # Given those constraints, the ONLY way to render exactly two
+        # visible rows (iOS-auto header + one content row) with NO blank
+        # gap is to put the count message IN the title slot and omit the
+        # body entirely. The message is therefore bold — that's an iOS
+        # limitation, not a design choice on our side.
         #
-        # Expected result on iOS:
-        #   Header (iOS chrome) : "my love"                 ← small/gray
-        #   Title slot (bold)   : "" (zero-width, invisible)
-        #   Body (regular)      : "N new messages"
-        #
-        # The empty title row is collapsed by iOS on most banners — when
-        # it isn't, the visible content is still: app-name header + regular
-        # message line, which is what the user asked for.
-        title_line = "\u200B"
+        # Banner result on iOS:
+        #     Header (iOS chrome) : "my love"             ← auto
+        #     Title (bold)        : "N new messages"      ← ours
+        title_line = body_line
         payload = {
             "title": title_line,
-            "body": body_line,
+            "body": "",            # intentionally blank — sw.js drops it
             "author_name": "my love",
             "tag": "danya-rachel-post",
             "badge_count": new_count,
