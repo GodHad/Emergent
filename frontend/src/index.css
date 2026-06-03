@@ -131,8 +131,18 @@ body,
 html {
   /* Same gradient as <body> so any iOS PWA viewport quirk that exposes
      the html element behind body still blends seamlessly — no solid
-     coloured strip can show through at the bottom. */
-  background: var(--bg-gradient);
+     coloured strip can show through at the bottom.
+
+     `background-color: var(--bg-3)` is a SOLID FALLBACK matching the
+     gradient's bottom-color stop. If iOS Safari standalone fails to
+     paint the gradient image in the safe-area-inset-bottom zone during
+     keyboard transitions (which has been the recurring source of the
+     "white bar on close" bug), the solid colour underneath shows
+     instead — and because the colour matches what the gradient WOULD
+     have painted at that y-position, the user sees a seamless
+     bottom-edge of the same green / blue, NOT a white strip. */
+  background-color: var(--bg-3);
+  background-image: var(--bg-gradient);
   background-attachment: scroll;
   background-size: cover;
   background-repeat: no-repeat;
@@ -144,8 +154,10 @@ body {
   /* Solid pastel base + the static gradient fallback. The animated
      <BackgroundGradient /> sits on top of this with z-index: 0.  Importantly
      we do NOT use background-attachment: fixed here — on iOS Safari that
-     can cause a white strip at the bottom in PWA standalone mode. */
-  background: var(--bg-gradient);
+     can cause a white strip at the bottom in PWA standalone mode.
+     Same solid-fallback strategy as <html> above (see comment). */
+  background-color: var(--bg-3);
+  background-image: var(--bg-gradient);
   background-size: cover;
   background-repeat: no-repeat;
   -webkit-font-smoothing: antialiased;
