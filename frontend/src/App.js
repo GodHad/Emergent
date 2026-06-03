@@ -316,16 +316,26 @@ function Home() {
   //
   // Strategy: track the MAXIMUM visualViewport height we've ever seen as
   // our "screen height" baseline. The difference between that baseline and
-  // the current visualViewport height ≈ keyboard height. This is more
-  // reliable than `window.innerHeight - visualViewport.height` which on
-  // iOS PWA standalone often reports 0 (because the layout viewport also
-  // shrinks when the keyboard is up).
+  // the current visualViewport height ≈ keyboard height.
+  //
+  // IMPORTANT iOS quirk: on iOS PWA STANDALONE mode, iOS positions
+  // `position: fixed` elements relative to the visualViewport (i.e., above
+  // the keyboard automatically), so adding an extra kb-offset lift DOUBLES
+  // the offset and pushes the composer to the upper-middle of the screen.
+  // In browser Safari (non-PWA), iOS positions fixed against the layout
+  // viewport (behind the keyboard), so kb-offset = keyboard height is
+  // required. We branch on `isStandalone`.
   useEffect(() => {
     if (typeof window === 'undefined' || !window.visualViewport) return undefined;
 
     const root = document.documentElement;
     const vv = window.visualViewport;
     let maxHeight = vv.height;
+    let wasKbOpen = false;
+
+    const isStandalone =
+      window.matchMedia?.('(display-mode: standalone)').matches ||
+      window.navigator?.standalone === true;
 
     const update = () => {
       // Whenever we see a TALLER visual viewport, that's a new max (i.e.
@@ -334,7 +344,12 @@ function Home() {
       const kb = Math.max(0, Math.round(maxHeight - vv.height));
       const isKbOpen = kb > 80;
       // Treat anything under 80 px as noise (system bars / safe areas).
-      root.style.setProperty('--kb-offset', `${isKbOpen ? kb : 0}px`);
+
+      // kb-offset = how much to lift composer ABOVE the layout-viewport
+      // bottom. In standalone PWA we set it to 0 because iOS already
+      // positions fixed elements above the keyboard via visualViewport.
+      const liftPx = isStandalone ? 0 : (isKbOpen ? kb : 0);
+      root.style.setProperty('--kb-offset', `${liftPx}px`);
 
       // While the keyboard is up, iOS often KEEPS reporting
       // env(safe-area-inset-bottom) at the full home-indicator value
@@ -352,6 +367,19 @@ function Home() {
         '--composer-bottom-pad',
         isKbOpen ? '0px' : 'max(env(safe-area-inset-bottom), 12px)',
       );
+
+      // KEYBOARD-CLOSE white-bar killer.
+      // When the keyboard slides DOWN, iOS sometimes leaves a transient
+      // strip of un-painted browser chrome (white) at the bottom of the
+      // screen. The fix is a 1-pixel scroll nudge that forces iOS to
+      // repaint the bottom safe-area band with our body::before gradient.
+      if (wasKbOpen && !isKbOpen) {
+        requestAnimationFrame(() => {
+          window.scrollTo(0, 1);
+          requestAnimationFrame(() => window.scrollTo(0, 0));
+        });
+      }
+      wasKbOpen = isKbOpen;
     };
 
     update();
