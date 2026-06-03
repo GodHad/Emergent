@@ -509,24 +509,24 @@ async def send_push_to_others(post: Post) -> None:
         body_line = (
             "1 new message" if new_count == 1 else f"{new_count} new messages"
         )
-        # 2-line iOS banner (user's locked spec, take 3):
+        # 2-line iOS banner (round-7 — final).
         #
-        # iOS automatically shows the manifest `name` (or "from <name>") as
-        # the banner's HEADER line — that's iOS-mandatory and not under our
-        # control. The user explicitly does NOT want a SECOND bold line
-        # inside the notification body. So we send the title as an EMPTY
-        # STRING which iOS treats as "no title row" — the body then becomes
-        # the ONLY content line inside the banner. Result:
+        # iOS web-push notification layout we're targeting:
+        #   ┌─────────────────────────────────────────┐
+        #   │ [icon] my love                          │  ← iOS-rendered header
+        #   │ N new messages                          │  ← OUR title (bold)
+        #   └─────────────────────────────────────────┘
         #
-        #     Bold/Header  : "from my love"   (iOS-generated from manifest)
-        #     Regular line : "N new messages" (our body)
-        #
-        # The service worker (`public/sw.js`) must therefore pass the empty
-        # title through verbatim and MUST NOT fall back to "new message".
-        title_line = ""
+        # Critically, iOS auto-fills the TITLE slot with "From <name>" when
+        # we send an empty title — which was producing a redundant 3rd row
+        # under the header. To stop the auto-fill, we now put the count
+        # message INTO the title slot and omit the body entirely. The
+        # message is bold (because it lives in the title slot) but there is
+        # only ONE message line, no duplicate "From My Love", no extra row.
+        title_line = body_line
         payload = {
             "title": title_line,
-            "body": body_line,
+            "body": "",            # intentionally blank — sw.js drops it
             "author_name": "my love",
             "tag": "danya-rachel-post",
             "badge_count": new_count,

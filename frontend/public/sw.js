@@ -5,7 +5,7 @@
 // SW_VERSION is bumped on every meaningful change so iOS Safari re-fetches
 // the worker file and the install/activate handlers re-run. iOS PWAs aggressively
 // cache the SW; bumping this string is the surest way to invalidate that cache.
-const SW_VERSION = '2026-06-03-v11-empty-title';
+const SW_VERSION = '2026-06-03-v12-title-only';
 
 /* eslint-disable no-restricted-globals */
 self.addEventListener('install', (event) => {
@@ -63,21 +63,18 @@ self.addEventListener('push', (event) => {
     payload = { title: 'new message', body: 'new post' };
   }
 
-  // 2-line iOS banner contract (round-6, take 3):
-  //   The backend sends `title: ""` so iOS does NOT render a bold title
-  //   row inside the banner content. iOS auto-renders the manifest `name`
-  //   (or "from <name>") as the banner's small header line, and the body
-  //   becomes the sole content line. Result on iOS:
+  // 2-line iOS banner contract (round-7 — final).
   //
-  //     Header (iOS chrome) : "from my love"
-  //     Content (regular)   : "N new messages"
-  //
-  //   Therefore we MUST pass the title through verbatim — even an empty
-  //   string — and MUST NOT fall back to "new message" or any other
-  //   placeholder when the title is empty.
+  // Backend now sends the count message ("N new messages") in the TITLE
+  // slot and leaves `body` blank. iOS auto-renders its app-name header
+  // line ("my love") above the title slot. To keep the banner at exactly
+  // 2 visible lines we MUST omit `body` entirely from showNotification
+  // options when it is empty — passing `body: ""` makes iOS render an
+  // empty row underneath the title, which the user does NOT want.
   const rawTitle = typeof payload.title === 'string' ? payload.title : '';
-  const title = rawTitle;  // pass through (empty is intentional)
-  const body = typeof payload.body === 'string' ? payload.body : 'new post';
+  const title = rawTitle;  // pass through; backend guarantees non-empty
+  const rawBody = typeof payload.body === 'string' ? payload.body : '';
+  const includeBody = rawBody.length > 0;
   const tag = payload.tag || 'danya-rachel-post';
   const badgeCount = Number(payload.badge_count) || 0;
   const url = payload.url || '/';
@@ -136,15 +133,19 @@ self.addEventListener('push', (event) => {
     }
 
     try {
-      await self.registration.showNotification(title, {
-        body,
+      // Build options without `body` when the backend marked it blank.
+      // This is essential for the 2-line iOS banner: any string for
+      // `body` — including "" — causes iOS to reserve a third row.
+      const opts = {
         tag,
         renotify: true,
         icon: '/icon-512.png',
         badge: '/icon-192.png',
         requireInteraction: false,
         data: { url, post_id: payload.post_id || null, sw_version: SW_VERSION },
-      });
+      };
+      if (includeBody) opts.body = rawBody;
+      await self.registration.showNotification(title, opts);
     } catch (err) {
       // Without ANY notification, iOS will eventually drop the push
       // permission, so render a barebones banner as a last resort.
