@@ -4,27 +4,22 @@
 // coexist).
 import React from 'react';
 
-// Default 3-stop gradient — pink → yellow → green, evenly distributed.
-// Used by the mic, the audio-symbol composer button, the play/pause
-// controls, and the close button.
+// Default 3-stop gradient — pink → yellow → mint, evenly distributed.
+// Used by all three composer buttons (paperclip, mic, audio symbol) AND
+// the play / pause / close icons. Equal parts pink, yellow, mint per
+// user request.
 const defaultStops = (
   <>
     <stop offset="0%" stopColor="#FF85C0" />   {/* pastel pink */}
     <stop offset="50%" stopColor="#FFE49B" />  {/* pastel yellow */}
-    <stop offset="100%" stopColor="#88E0B5" /> {/* pastel green */}
+    <stop offset="100%" stopColor="#A8E6CF" /> {/* pastel mint */}
   </>
 );
 
-// Paperclip variant — less pink (the pink stop is a much softer, paler
-// blush so the gradient skews towards yellow + green visually). Still
-// 3 stops at 0/50/100 % so the dispersion is even across the icon.
-const paperclipStops = (
-  <>
-    <stop offset="0%" stopColor="#FFCBB8" />   {/* very pale blush — much less pink presence */}
-    <stop offset="50%" stopColor="#FFE49B" />  {/* pastel yellow */}
-    <stop offset="100%" stopColor="#88E0B5" /> {/* pastel green */}
-  </>
-);
+// Paperclip uses the same equal-parts gradient as every other composer
+// button now — user wanted all three of paperclip / mic / audio symbol
+// to share an identical pink + yellow + mint distribution.
+const paperclipStops = defaultStops;
 
 let _uid = 0;
 function useUid(prefix) {
