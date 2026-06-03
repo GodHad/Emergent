@@ -200,17 +200,17 @@ body::before {
   right: -200px;
   bottom: -400px;
   width: calc(100vw + 400px);
-  /* Use `lvh` (largest viewport height) — STABLE across keyboard
-     show/hide on iOS PWA standalone. With plain `100vh` (or `dvh`),
-     iOS Safari + `interactive-widget=resizes-content` shrinks the
-     value when the keyboard opens, which COMPRESSES this gradient
-     layer into the visible strip and pushes the dark --bg-3
-     (green/blue) end of the gradient right up under the composer
-     pill — the user sees that as a green/blue block. `lvh` keeps
-     the gradient sized to the full physical screen, so the keyboard
-     simply hides the lower half and the visible portion stays in
-     the upper (pink/yellow) range of the gradient. */
-  height: calc(100lvh + 600px);
+  /* Gradient sizing source — see `/app/frontend/src/lib/useStableViewportHeight.js`.
+     The CSS variable `--app-stable-h` is a JS-maintained pixel value
+     pinned to the LARGEST `window.innerHeight` ever observed (reset
+     only on orientation change). It NEVER shrinks when the iOS
+     keyboard opens. Using it here keeps the gradient anchored to the
+     full physical screen height, so the keyboard simply hides the
+     lower half and the visible portion stays in the gradient's upper
+     (pink / yellow) range — no green/blue compression under the
+     composer pill. Fallback chain is `100lvh` → `100vh` for browsers
+     that have not yet run JS / don't support `lvh`. */
+  height: calc(var(--app-stable-h, 100lvh) + 600px);
   /* Theme-aware. Uses CSS tokens but with proper hue-matched alpha-0
      stops (rgba(<rgb>, 0)) instead of the `transparent` keyword. The
      keyword is shorthand for `rgba(0,0,0,0)` which causes iOS Safari to

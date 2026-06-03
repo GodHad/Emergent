@@ -26,6 +26,7 @@ import {
   primeAudioOnFirstGesture,
 } from '@/lib/sounds';
 import { useTimeOfDayTheme } from '@/lib/theme';
+import { useStableViewportHeight } from '@/lib/useStableViewportHeight';
 import { isLiteMode, shouldSkipCanvases } from '@/lib/perfMode';
 
 const POSTS_CACHE_KEY = 'danya-rachel-posts-cache-v1';
@@ -906,10 +907,18 @@ function Home() {
 }
 
 function App() {
-  // Apply the day/night palette based on local time of day (07:00–18:59 =
-  // day, 19:00–06:59 = night). The hook also re-evaluates every 60s and
-  // when the tab regains visibility, so a sleeping phone flips on wake.
+  // Apply the day/night palette based on local time of day
+  // (07:00–20:59 = day, 21:00–06:59 = night). The hook re-evaluates
+  // every 60 s and on tab visibility change, so a sleeping phone flips
+  // on wake.
   useTimeOfDayTheme();
+  // Maintain a JS-driven `--app-stable-h` CSS variable that NEVER
+  // shrinks when the iOS keyboard opens. Used by the gradient-painting
+  // layers (`.bg-stage__floor`, `body::before`, `.app-title::before`)
+  // so the gradient does not compress when the keyboard appears —
+  // otherwise the gradient's `--bg-3` corner gets pushed under the
+  // composer pill as a green/blue block. See useStableViewportHeight.js.
+  useStableViewportHeight();
   return <Home />;
 }
 

@@ -945,11 +945,11 @@ a#emergent-badge {
       radial-gradient(ellipse 110% 95% at 14% 84%, var(--bg-2-light) 0%, rgba(var(--bg-2-light-rgb), 0) 72%),
       radial-gradient(ellipse 90% 80% at 50% 95%, var(--bg-3-light) 0%, rgba(var(--bg-3-light-rgb), 0) 62%),
       var(--bg-gradient);
-    /* `100lvh` not `100vh` — must MIRROR the change made in
-       `.bg-stage__floor` so the title strip's gradient continues to
-       align pixel-for-pixel with the rest of the page background
-       across iOS PWA keyboard show/hide cycles. */
-    background-size: 100vw 100lvh;
+    /* MUST mirror `.bg-stage__floor` — see comments there. Uses the JS
+       stable-height variable so the title strip's gradient stays
+       pixel-aligned with the rest of the page background across iOS
+       PWA keyboard cycles. */
+    background-size: 100vw var(--app-stable-h, 100lvh);
     background-position: 0 0;
     background-repeat: no-repeat;
   }
@@ -992,17 +992,14 @@ a#emergent-badge {
   right: -20px;
   bottom: -300px;
   width: calc(100vw + 40px);
-  /* `100lvh` (largest viewport height) instead of `100vh` — stable
-     across iOS PWA keyboard show/hide. With `100vh`, iOS Safari +
-     `interactive-widget=resizes-content` shrinks the value when the
-     keyboard appears, compressing this entire gradient stack into the
-     visible strip and pushing the gradient's --bg-3 (green/blue) end
-     right up under the composer pill (the user sees that as a
-     "green/blue block"). `lvh` keeps the gradient at full physical
-     screen height so the keyboard simply hides the lower half and the
-     visible portion stays in the gradient's upper (pink / yellow)
-     range. Same reasoning as body::before in index.css. */
-  height: calc(100lvh + 400px);
+  /* See body::before in index.css and useStableViewportHeight.js — the
+     JS-driven `--app-stable-h` pixel value is the only viewport-height
+     source on iOS PWA standalone that DOES NOT shrink when the keyboard
+     opens (`100lvh` collapses too, contrary to spec, when
+     `interactive-widget=resizes-content` is set). Without this the
+     gradient compresses on keyboard open and pushes `--bg-3` under the
+     composer pill as a green/blue block. */
+  height: calc(var(--app-stable-h, 100lvh) + 400px);
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
@@ -1039,13 +1036,12 @@ a#emergent-badge {
     radial-gradient(ellipse 110% 95% at 14% 84%, var(--bg-2-light) 0%, rgba(var(--bg-2-light-rgb), 0) 72%),
     radial-gradient(ellipse 90% 80% at 50% 95%, var(--bg-3-light) 0%, rgba(var(--bg-3-light-rgb), 0) 62%),
     var(--bg-gradient);
-  /* `100lvh` instead of `100vh` — see comments on `.bg-stage` and
-     `body::before` for the iOS PWA keyboard-compression reasoning.
-     The gradient layer must stay anchored to the FULL screen height
-     so the visible portion always lies in the upper (pink / yellow)
-     range when the keyboard is open, rather than getting compressed
-     so the --bg-3 (green / blue) corner is forced under the pill. */
-  background-size: 100vw 100lvh;
+  /* JS-driven `--app-stable-h` is the only sizing source that doesn't
+     collapse with the iOS PWA keyboard — see useStableViewportHeight.js
+     and the matching comments on `.bg-stage` / `body::before`. Keeps
+     the gradient at full screen height so the green/blue corner never
+     gets compressed up under the composer. */
+  background-size: 100vw var(--app-stable-h, 100lvh);
   background-position: 20px 80px;
   background-repeat: no-repeat;
   /* Fallback solid colour fills the overshoot region (beyond the 100vw ×
