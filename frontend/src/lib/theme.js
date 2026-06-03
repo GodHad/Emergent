@@ -6,8 +6,8 @@
 //   NIGHT — pink / purple / blue
 //
 // Switching is automatic based on the user's local clock:
-//   07:00 – 18:59  => day
-//   19:00 – 06:59  => night
+//   07:00 – 20:59  => day
+//   21:00 – 06:59  => night
 //
 // The theme is applied by setting `data-theme` on <html>. All theme-aware
 // styling lives in `index.css` under `:root[data-theme="day"]` and
@@ -16,8 +16,8 @@
 // -----------------------------------------------------------------------------
 import { useEffect } from 'react';
 
-export const DAY_START_HOUR = 7;    // inclusive  → 07:00
-export const NIGHT_START_HOUR = 19; // inclusive  → 19:00
+export const DAY_START_HOUR = 7;    // inclusive  → 07:00 (7 am)
+export const NIGHT_START_HOUR = 21; // inclusive  → 21:00 (9 pm)
 
 export function getThemeForDate(date = new Date()) {
   const h = date.getHours();

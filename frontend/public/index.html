@@ -79,7 +79,12 @@
           (function () {
             try {
               var h = new Date().getHours();
-              var theme = (h >= 7 && h < 19) ? 'day' : 'night';
+              // Day window: 07:00–20:59 (7 am to 9 pm). Night: 21:00–06:59.
+              // KEEP IN SYNC with DAY_START_HOUR / NIGHT_START_HOUR in
+              // /app/frontend/src/lib/theme.js — both have to agree or
+              // the page will flash the wrong palette for one frame on
+              // first paint before React's effect runs.
+              var theme = (h >= 7 && h < 21) ? 'day' : 'night';
               document.documentElement.setAttribute('data-theme', theme);
             } catch (_e) {
               document.documentElement.setAttribute('data-theme', 'day');
