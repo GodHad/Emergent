@@ -126,17 +126,18 @@ export const SplashScreen = () => {
             <stop offset="100%" stopColor="#7fbdff" />
           </linearGradient>
         </defs>
-        {/* Geometric heart (option #3) — sharper bottom point, modern
-            minimal silhouette. Matches the home-screen app icon. */}
+        {/* H5 — Apple-style iOS heart (smoother iOS curves, slight bump
+            at the top dip, softer overall silhouette than the previous
+            geometric one). Picked by the user in round 6. */}
         <path
           fill="url(#splashHeartGradient)"
           d="M50 88
-             L 8 46
-             C -2 30, 6 8, 26 6
-             C 38 5, 47 12, 50 24
-             C 53 12, 62 5, 74 6
-             C 94 8, 102 30, 92 46
-             L 50 88 Z"
+             C 20 70, 4 52, 4 30
+             C 4 14, 16 6, 28 6
+             C 40 6, 48 14, 50 24
+             C 52 14, 60 6, 72 6
+             C 84 6, 96 14, 96 30
+             C 96 52, 80 70, 50 88 Z"
         />
       </svg>
 
