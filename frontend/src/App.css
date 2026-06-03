@@ -846,8 +846,9 @@ a#emergent-badge {
 
      The 3cm vertical offset added to the top position pushes the heart
      down below the prior baseline so the title has more breathing room
-     above the heart. */
-  top: calc(18% + 3cm);
+     above the heart. Round-6 refinement: heart pulled back up by 1cm
+     (net offset now +2cm) so it sits a touch higher under the title. */
+  top: calc(18% + 2cm);
   left: 50%;
   transform: translateX(-50%);
   width: clamp(220px, 78vw, 380px);

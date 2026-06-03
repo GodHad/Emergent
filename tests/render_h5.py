@@ -8,7 +8,7 @@ HTML = """<!doctype html>
   body{display:flex;align-items:center;justify-content:center;background:#222;font-family:Verdana,sans-serif}
   .f{width:390px;height:800px;background:#000;color:#fff;border-radius:36px;position:relative;overflow:hidden;box-shadow:0 30px 60px rgba(0,0,0,0.4)}
   .t{position:absolute;top:calc(6vh + 2cm);left:0;right:0;color:#fff;font-size:clamp(28px,7vw,56px);font-weight:400;letter-spacing:-0.02em;line-height:1.1;white-space:nowrap;text-align:center}
-  .h{position:absolute;top:calc(18% + 3cm);left:50%;transform:translateX(-50%);width:clamp(220px,78vw,380px);height:auto;display:block}
+  .h{position:absolute;top:calc(18% + 2cm);left:50%;transform:translateX(-50%);width:clamp(220px,78vw,380px);height:auto;display:block}
   .c{position:absolute;bottom:4vh;left:0;right:0;text-align:center;font-size:11pt;line-height:1.55;color:#fff}
   .g{height:12px}
 </style></head><body>
