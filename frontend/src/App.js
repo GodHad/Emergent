@@ -26,7 +26,6 @@ import {
   primeAudioOnFirstGesture,
 } from '@/lib/sounds';
 import { useTimeOfDayTheme } from '@/lib/theme';
-import { useStableViewportHeight } from '@/lib/useStableViewportHeight';
 import { isLiteMode, shouldSkipCanvases } from '@/lib/perfMode';
 
 const POSTS_CACHE_KEY = 'danya-rachel-posts-cache-v1';
@@ -912,13 +911,6 @@ function App() {
   // every 60 s and on tab visibility change, so a sleeping phone flips
   // on wake.
   useTimeOfDayTheme();
-  // Maintain a JS-driven `--app-stable-h` CSS variable that NEVER
-  // shrinks when the iOS keyboard opens. Used by the gradient-painting
-  // layers (`.bg-stage__floor`, `body::before`, `.app-title::before`)
-  // so the gradient does not compress when the keyboard appears —
-  // otherwise the gradient's `--bg-3` corner gets pushed under the
-  // composer pill as a green/blue block. See useStableViewportHeight.js.
-  useStableViewportHeight();
   return <Home />;
 }
 
