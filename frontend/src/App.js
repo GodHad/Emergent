@@ -371,13 +371,34 @@ function Home() {
       // KEYBOARD-CLOSE white-bar killer.
       // When the keyboard slides DOWN, iOS sometimes leaves a transient
       // strip of un-painted browser chrome (white) at the bottom of the
-      // screen. The fix is a 1-pixel scroll nudge that forces iOS to
-      // repaint the bottom safe-area band with our body::before gradient.
+      // screen. The proven fix (same trick the splash screen uses on
+      // initial mount) is:
+      //   1. Temporarily make body slightly TALLER than the viewport so
+      //      a real scroll is actually possible.
+      //   2. ScrollTo a non-zero Y — this forces iOS to repaint the
+      //      safe-area band with the page's actual background.
+      //   3. ScrollTo back to 0 and strip the temporary height.
+      // A bare scrollTo(0, 1) without the height bump is a no-op because
+      // the body IS already the viewport height — that's why my earlier
+      // 1-px nudge didn't actually clear the white bar.
+      //
+      // We wait 320 ms (slightly longer than iOS's ~280 ms keyboard
+      // close animation) so the safe-area env() values have settled.
       if (wasKbOpen && !isKbOpen) {
-        requestAnimationFrame(() => {
-          window.scrollTo(0, 1);
-          requestAnimationFrame(() => window.scrollTo(0, 0));
-        });
+        setTimeout(() => {
+          const body = document.body;
+          const prevMinHeight = body.style.minHeight;
+          body.style.minHeight = 'calc(100dvh + 80px)';
+          // Two-frame scroll dance — first scroll commits the repaint,
+          // second restores the original scroll position to 0.
+          requestAnimationFrame(() => {
+            try { window.scrollTo(0, 60); } catch (_e) { /* no-op */ }
+            requestAnimationFrame(() => {
+              try { window.scrollTo(0, 0); } catch (_e) { /* no-op */ }
+              body.style.minHeight = prevMinHeight;
+            });
+          });
+        }, 320);
       }
       wasKbOpen = isKbOpen;
     };
