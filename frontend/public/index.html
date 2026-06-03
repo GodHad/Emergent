@@ -101,6 +101,10 @@
             try {
               var p = new URLSearchParams(window.location.search || '');
               var v = p.get('lite');
+              // Explicit OFF wins over UA auto-detect — lets us load the
+              // FULL visual stack in Playwright for debugging issues that
+              // only manifest with the production gradient layers.
+              if (v === '0' || v === 'false' || v === 'no') return;
               var ua = (navigator && navigator.userAgent) || '';
               if (
                 v === '1' || v === 'true' || v === 'yes' ||

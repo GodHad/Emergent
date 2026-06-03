@@ -1,30 +1,22 @@
 [
   {
-    "content": "Switch min-height: 100dvh → 100lvh on html, body, #root, .app-shell, .app-page (with 100vh fallback)",
+    "content": "Split perfMode into two flags: isLiteMode (CSS overrides, explicit only) + shouldSkipCanvases (auto-detect headless)",
     "status": "completed"
   },
   {
-    "content": "Remove the now-useless .bg-repaint mechanism (CSS class + the scheduleBgRepaint timeout in App.js)",
+    "content": "Diagnose green/blue block: iOS PWA `100vh` shrinks with keyboard, compressing gradient + pushing --bg-3 corner under composer",
     "status": "completed"
   },
   {
-    "content": "Run frontend build/lint to verify no regressions",
+    "content": "Switch gradient-layer sizing 100vh → 100lvh on body::before, .bg-stage, .bg-stage__floor, .app-title::before",
+    "status": "completed"
+  },
+  {
+    "content": "Verify in Playwright that CSS now compiles with 100lvh and no regressions",
     "status": "completed"
   },
   {
     "content": "Hand off to user for iPhone redeploy + hard cache reset test",
     "status": "in_progress"
-  },
-  {
-    "content": "Lite-mode for automated testing: detector + bootstrap script + CSS overrides + component gates",
-    "status": "completed"
-  },
-  {
-    "content": "Verify Playwright successfully loads ?lite=1 without renderer crash",
-    "status": "completed"
-  },
-  {
-    "content": "Verify isLiteMode() returns FULL for real users and LITE only for headless/explicit-flag",
-    "status": "completed"
   }
 ]

@@ -26,7 +26,7 @@ import {
   primeAudioOnFirstGesture,
 } from '@/lib/sounds';
 import { useTimeOfDayTheme } from '@/lib/theme';
-import { isLiteMode } from '@/lib/perfMode';
+import { isLiteMode, shouldSkipCanvases } from '@/lib/perfMode';
 
 const POSTS_CACHE_KEY = 'danya-rachel-posts-cache-v1';
 
@@ -71,14 +71,16 @@ function computeGlowingIds(posts) {
 }
 
 function Home() {
-  // Lite-mode flag: snapshot once on mount. Triggered by `?lite=1` URL
-  // param or a HeadlessChrome / Playwright user agent. When true we skip
-  // mounting the two expensive canvases (sparkle rain + cursor trail) so
-  // headless Chromium does not OOM-crash during page load, which has been
-  // blocking the testing agent for many iterations. CSS rules in
-  // index.css under `html.lite-mode` further drop backdrop-filter and
-  // the glow blur for the same reason. See /app/frontend/src/lib/perfMode.js.
+  // Two independent perf flags — see /app/frontend/src/lib/perfMode.js.
+  //   liteMode: explicit `?lite=1` → adds CSS overrides (also implies
+  //             skipCanvases). Used by automated smoke tests.
+  //   skipCanvases: any headless UA OR liteMode → don't mount the
+  //             expensive 60fps canvases. Lets me debug VISUAL issues
+  //             in Playwright with the production background stack
+  //             intact, since real Chromium without GPU acceleration
+  //             OOM-crashes on the sparkle + cursor canvases.
   const [liteMode] = useState(() => isLiteMode());
+  const [skipCanvases] = useState(() => shouldSkipCanvases());
   useEffect(() => {
     if (liteMode && typeof document !== 'undefined') {
       document.documentElement.classList.add('lite-mode');
@@ -475,12 +477,12 @@ function Home() {
   // (iOS only allows permission prompts during a real user-initiated event).
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
-    // In lite mode (automated testing) we skip ALL of: service-worker
+    // In any headless / lite context we skip ALL of: service-worker
     // registration, push subscription, badge clearing, and the
-    // visibilitychange listener that triggers them. They're the only
-    // remaining sources of background work that could pressure a
-    // software-rendered headless Chromium beyond its memory budget.
-    if (liteMode) return undefined;
+    // visibilitychange listener that triggers them. They're remaining
+    // sources of background work that could pressure a software-rendered
+    // headless Chromium beyond its memory budget.
+    if (skipCanvases) return undefined;
     registerServiceWorker().catch(() => {});
 
     const syncPermission = () => {
@@ -551,7 +553,7 @@ function Home() {
         );
       }
     };
-  }, [deviceId, liteMode]);
+  }, [deviceId, skipCanvases]);
 
   // Ref pointing at the most-recent `load` function. Used by the SW
   // message listener (further below) to trigger an instant refetch when
@@ -848,8 +850,8 @@ function Home() {
     <div className="app-shell" data-testid={CHAT.page}>
       <SplashScreen />
       {!liteMode && <BackgroundGradient />}
-      {!liteMode && <SparkleRainCanvas />}
-      {!liteMode && <CursorTrail />}
+      {!skipCanvases && <SparkleRainCanvas />}
+      {!skipCanvases && <CursorTrail />}
       <div className="app-page">
         <h1 className="app-title" data-testid={CHAT.title}>
           danya 🖤 rachel

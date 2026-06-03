@@ -945,7 +945,11 @@ a#emergent-badge {
       radial-gradient(ellipse 110% 95% at 14% 84%, var(--bg-2-light) 0%, rgba(var(--bg-2-light-rgb), 0) 72%),
       radial-gradient(ellipse 90% 80% at 50% 95%, var(--bg-3-light) 0%, rgba(var(--bg-3-light-rgb), 0) 62%),
       var(--bg-gradient);
-    background-size: 100vw 100vh;
+    /* `100lvh` not `100vh` — must MIRROR the change made in
+       `.bg-stage__floor` so the title strip's gradient continues to
+       align pixel-for-pixel with the rest of the page background
+       across iOS PWA keyboard show/hide cycles. */
+    background-size: 100vw 100lvh;
     background-position: 0 0;
     background-repeat: no-repeat;
   }
@@ -988,9 +992,17 @@ a#emergent-badge {
   right: -20px;
   bottom: -300px;
   width: calc(100vw + 40px);
-  /* 100vh (not 100dvh) — on iOS PWA standalone the URL bar never exists
-     so 100vh is reliable and includes the full device height. */
-  height: calc(100vh + 400px);
+  /* `100lvh` (largest viewport height) instead of `100vh` — stable
+     across iOS PWA keyboard show/hide. With `100vh`, iOS Safari +
+     `interactive-widget=resizes-content` shrinks the value when the
+     keyboard appears, compressing this entire gradient stack into the
+     visible strip and pushing the gradient's --bg-3 (green/blue) end
+     right up under the composer pill (the user sees that as a
+     "green/blue block"). `lvh` keeps the gradient at full physical
+     screen height so the keyboard simply hides the lower half and the
+     visible portion stays in the gradient's upper (pink / yellow)
+     range. Same reasoning as body::before in index.css. */
+  height: calc(100lvh + 400px);
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
@@ -1027,7 +1039,13 @@ a#emergent-badge {
     radial-gradient(ellipse 110% 95% at 14% 84%, var(--bg-2-light) 0%, rgba(var(--bg-2-light-rgb), 0) 72%),
     radial-gradient(ellipse 90% 80% at 50% 95%, var(--bg-3-light) 0%, rgba(var(--bg-3-light-rgb), 0) 62%),
     var(--bg-gradient);
-  background-size: 100vw 100vh;
+  /* `100lvh` instead of `100vh` — see comments on `.bg-stage` and
+     `body::before` for the iOS PWA keyboard-compression reasoning.
+     The gradient layer must stay anchored to the FULL screen height
+     so the visible portion always lies in the upper (pink / yellow)
+     range when the keyboard is open, rather than getting compressed
+     so the --bg-3 (green / blue) corner is forced under the pill. */
+  background-size: 100vw 100lvh;
   background-position: 20px 80px;
   background-repeat: no-repeat;
   /* Fallback solid colour fills the overshoot region (beyond the 100vw ×
