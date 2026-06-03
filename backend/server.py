@@ -509,24 +509,31 @@ async def send_push_to_others(post: Post) -> None:
         body_line = (
             "1 new message" if new_count == 1 else f"{new_count} new messages"
         )
-        # 2-line iOS banner (round-7 — final).
+        # 2-line iOS banner (round-8 — regular-weight message).
         #
-        # iOS web-push notification layout we're targeting:
-        #   ┌─────────────────────────────────────────┐
-        #   │ [icon] my love                          │  ← iOS-rendered header
-        #   │ N new messages                          │  ← OUR title (bold)
-        #   └─────────────────────────────────────────┘
+        # Previous attempt (title=count, body="") successfully suppressed
+        # the iOS "From My Love" auto-fill, but iOS rendered the count
+        # message in BOLD because it lived in the title slot. The user
+        # wants the second line in REGULAR weight.
         #
-        # Critically, iOS auto-fills the TITLE slot with "From <name>" when
-        # we send an empty title — which was producing a redundant 3rd row
-        # under the header. To stop the auto-fill, we now put the count
-        # message INTO the title slot and omit the body entirely. The
-        # message is bold (because it lives in the title slot) but there is
-        # only ONE message line, no duplicate "From My Love", no extra row.
-        title_line = body_line
+        # Strategy: send a U+200B (zero-width space) as the title. iOS
+        # treats this as a non-empty title (so it does NOT auto-fill with
+        # "From <name>") but the glyph itself renders as zero-width — so
+        # visually the bold title row is empty. The body then carries the
+        # count message in regular weight on the line below.
+        #
+        # Expected result on iOS:
+        #   Header (iOS chrome) : "my love"                 ← small/gray
+        #   Title slot (bold)   : "" (zero-width, invisible)
+        #   Body (regular)      : "N new messages"
+        #
+        # The empty title row is collapsed by iOS on most banners — when
+        # it isn't, the visible content is still: app-name header + regular
+        # message line, which is what the user asked for.
+        title_line = "\u200B"
         payload = {
             "title": title_line,
-            "body": "",            # intentionally blank — sw.js drops it
+            "body": body_line,
             "author_name": "my love",
             "tag": "danya-rachel-post",
             "badge_count": new_count,

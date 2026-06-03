@@ -5,7 +5,7 @@
 // SW_VERSION is bumped on every meaningful change so iOS Safari re-fetches
 // the worker file and the install/activate handlers re-run. iOS PWAs aggressively
 // cache the SW; bumping this string is the surest way to invalidate that cache.
-const SW_VERSION = '2026-06-03-v12-title-only';
+const SW_VERSION = '2026-06-03-v13-zws-title';
 
 /* eslint-disable no-restricted-globals */
 self.addEventListener('install', (event) => {
@@ -63,16 +63,19 @@ self.addEventListener('push', (event) => {
     payload = { title: 'new message', body: 'new post' };
   }
 
-  // 2-line iOS banner contract (round-7 — final).
+  // 2-line iOS banner contract (round-8 — regular-weight message).
   //
-  // Backend now sends the count message ("N new messages") in the TITLE
-  // slot and leaves `body` blank. iOS auto-renders its app-name header
-  // line ("my love") above the title slot. To keep the banner at exactly
-  // 2 visible lines we MUST omit `body` entirely from showNotification
-  // options when it is empty — passing `body: ""` makes iOS render an
-  // empty row underneath the title, which the user does NOT want.
+  // Backend now sends:
+  //   title = "\u200B"  (zero-width space — keeps the title slot non-empty
+  //                       so iOS won't auto-fill it with "From <name>",
+  //                       but renders invisibly)
+  //   body  = "N new messages"  (regular-weight count line)
+  //
+  // We pass both through verbatim. The body is ALWAYS non-empty in this
+  // contract, so the includeBody flag is `true`, but we still keep the
+  // conditional in showNotification below as a safety net.
   const rawTitle = typeof payload.title === 'string' ? payload.title : '';
-  const title = rawTitle;  // pass through; backend guarantees non-empty
+  const title = rawTitle;
   const rawBody = typeof payload.body === 'string' ? payload.body : '';
   const includeBody = rawBody.length > 0;
   const tag = payload.tag || 'danya-rachel-post';
