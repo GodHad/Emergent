@@ -215,6 +215,18 @@ body::before {
   will-change: transform;
 }
 
+/* Non-scrolling paint refresh hook.
+   When the composer scroll-lock unlocks (keyboard slides down), JS adds
+   this class to <body> for one frame. The 0.01-px transform delta
+   invalidates body::before's GPU layer so iOS HAS to re-composite it —
+   which clears the transient white-bar artifact that iOS PWA standalone
+   sometimes leaves at the bottom of the screen after the keyboard
+   closes. Invisible to the user (sub-pixel transform), no layout shift,
+   no scroll, no visualViewport resize → no flicker. */
+body.bg-repaint::before {
+  transform: translateZ(0.01px);
+}
+
 code {
   font-family:
     source-code-pro, Menlo, Monaco, Consolas, "Courier New", monospace;

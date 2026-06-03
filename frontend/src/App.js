@@ -251,6 +251,7 @@ function Home() {
       left: '',
       right: '',
       width: '',
+      htmlOverflow: '',
       scrollY: 0,
       locked: false,
     };
@@ -263,6 +264,7 @@ function Home() {
       saved.left = document.body.style.left;
       saved.right = document.body.style.right;
       saved.width = document.body.style.width;
+      saved.htmlOverflow = document.documentElement.style.overflow;
       saved.scrollY = window.scrollY;
 
       document.body.style.position = 'fixed';
@@ -270,14 +272,42 @@ function Home() {
       document.body.style.left = '0';
       document.body.style.right = '0';
       document.body.style.width = '100%';
-      // NOTE: we INTENTIONALLY do NOT also lock html.overflow here.
-      // A previous experiment (round 10) added `html { overflow: hidden }`
-      // alongside the body-position-fixed lock — that combination caused
-      // iOS to leave a transient un-painted white bar at the bottom of
-      // the screen after the keyboard closed, and the bar refused to be
-      // cleared even by programmatic scroll nudges. Sticking with the
-      // body-only lock that worked previously.
+      // ALSO lock html.overflow. Without this, iOS Safari still
+      // honours touch-drag gestures on the viewport and can scroll
+      // the html element behind a position-fixed body — that drag
+      // is what was pulling the composer behind the keyboard. The
+      // white-bar issue we saw before (when this was on) is now
+      // handled separately via a non-scrolling paint refresh after
+      // each unlock (see scheduleBgRepaint() below).
+      document.documentElement.style.overflow = 'hidden';
       saved.locked = true;
+    };
+
+    // After the body unlock, iOS sometimes leaves a transient strip of
+    // un-painted browser chrome (white) at the very bottom of the screen
+    // — the body::before paint layer needs a kick to re-composite.
+    //
+    // Previous attempt (rounds 12 & 13) tried `scrollTo(0, 60)` for the
+    // kick; the scroll motion produced visualViewport resize events that
+    // re-entered the same code and made the bar flicker on/off.
+    //
+    // This implementation uses a CSS-class toggle instead: adding the
+    // class applies a 0.01-px translateZ to body::before, which is
+    // invisible to the user but invalidates the GPU layer so iOS has
+    // to repaint it. Removing the class one frame later restores the
+    // baseline transform. No scroll, no resize, no flicker.
+    const scheduleBgRepaint = () => {
+      // 350 ms ≈ slightly longer than iOS's ~280 ms keyboard slide-down
+      // animation, so env(safe-area-inset-bottom) and dvh have settled
+      // by the time we ask iOS to repaint.
+      setTimeout(() => {
+        document.body.classList.add('bg-repaint');
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            document.body.classList.remove('bg-repaint');
+          });
+        });
+      }, 350);
     };
 
     const unlock = () => {
@@ -287,10 +317,14 @@ function Home() {
       document.body.style.left = saved.left;
       document.body.style.right = saved.right;
       document.body.style.width = saved.width;
+      document.documentElement.style.overflow = saved.htmlOverflow;
       // Restore the original scroll position — without this, the
       // browser jumps to scroll 0 when body is un-fixed.
       window.scrollTo(0, saved.scrollY);
       saved.locked = false;
+      // Kick iOS to repaint body::before after the keyboard finishes
+      // sliding down. Kills the transient white bar at the bottom.
+      scheduleBgRepaint();
     };
 
     const onFocusIn = (e) => {
