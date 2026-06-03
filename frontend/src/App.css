@@ -1,7 +1,14 @@
 /* dayna ❤ rachel — app-specific styles */
 
 .app-shell {
-  min-height: 100dvh;
+  /* See index.css for why we use 100lvh (with 100vh fallback) instead of
+     100dvh — iOS PWA standalone caches stale dvh values when the keyboard
+     closes, leaving an unpainted "white bar" strip until the user scrolls
+     to force a re-layout. lvh is the maximum viewport height and never
+     shrinks for the keyboard, so the layout containers always extend past
+     the physical screen bottom in every keyboard state. */
+  min-height: 100vh;
+  min-height: 100lvh;
   position: relative;
   isolation: isolate;
   text-align: left;
@@ -13,7 +20,9 @@
   padding: 20px 18px 0;
   display: flex;
   flex-direction: column;
-  min-height: 100dvh;
+  /* Mirrors .app-shell — see comment above for rationale. */
+  min-height: 100vh;
+  min-height: 100lvh;
   position: relative;
   z-index: 1;
 }

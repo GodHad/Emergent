@@ -283,33 +283,6 @@ function Home() {
       saved.locked = true;
     };
 
-    // After the body unlock, iOS sometimes leaves a transient strip of
-    // un-painted browser chrome (white) at the very bottom of the screen
-    // — the body::before paint layer needs a kick to re-composite.
-    //
-    // Previous attempt (rounds 12 & 13) tried `scrollTo(0, 60)` for the
-    // kick; the scroll motion produced visualViewport resize events that
-    // re-entered the same code and made the bar flicker on/off.
-    //
-    // This implementation uses a CSS-class toggle instead: adding the
-    // class applies a 0.01-px translateZ to body::before, which is
-    // invisible to the user but invalidates the GPU layer so iOS has
-    // to repaint it. Removing the class one frame later restores the
-    // baseline transform. No scroll, no resize, no flicker.
-    const scheduleBgRepaint = () => {
-      // 350 ms ≈ slightly longer than iOS's ~280 ms keyboard slide-down
-      // animation, so env(safe-area-inset-bottom) and dvh have settled
-      // by the time we ask iOS to repaint.
-      setTimeout(() => {
-        document.body.classList.add('bg-repaint');
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            document.body.classList.remove('bg-repaint');
-          });
-        });
-      }, 350);
-    };
-
     const unlock = () => {
       if (!saved.locked) return;
       document.body.style.position = saved.position;
@@ -322,9 +295,14 @@ function Home() {
       // browser jumps to scroll 0 when body is un-fixed.
       window.scrollTo(0, saved.scrollY);
       saved.locked = false;
-      // Kick iOS to repaint body::before after the keyboard finishes
-      // sliding down. Kills the transient white bar at the bottom.
-      scheduleBgRepaint();
+      // NOTE: a previous round added a `.bg-repaint` GPU-kick here to
+      // try to clear a transient "white bar" at the bottom of the screen
+      // after the keyboard closed. That experiment was based on the
+      // wrong root cause — the bar was a *layout-cache* bug from iOS's
+      // slow `100dvh` recompute, not a paint-layer issue. The proper
+      // fix is in index.css / App.css: layout containers now use
+      // `100lvh` (stable across keyboard transitions) instead of
+      // `100dvh` (which lags). No GPU kick is needed any more.
     };
 
     const onFocusIn = (e) => {

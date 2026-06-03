@@ -18,22 +18,19 @@
 - PWA behaviors:
   - Installable to iOS home screen (standalone mode), custom splash.
   - Push notifications for new posts (iOS 16.4+).
+- **Stability objective (current focus):** eliminate the recurring iOS PWA **bottom white bar** that appears after the virtual keyboard closes, restoring the fully immersive, edge-to-edge aesthetic.
 
 **Status update**
 - **Phase 1 (Core POC): COMPLETE** — translation + Whisper (word timestamps) + dictation validated.
 - **Phase 2 (V1 App Development): COMPLETE** — full stack implemented and deployed.
-- **Phase 3 (Polish + Stability): COMPLETE / USER-VERIFIED**
+- **Phase 3 (Polish + Stability): IN PROGRESS**
   - ✅ iOS composer keyboard drifting: **FIXED (user confirmed)**.
-- **Push banner formatting:** now being refined again to meet a stricter 2-line aesthetic.
-  - 🟡 Previously user-verified as “fixed”; **Round 5 adjustment applied in preview** (see Phase 5.5) and awaits production iPhone verification.
+  - 🔴 **P0 iOS PWA white bar on keyboard close:** **fix implemented in preview, awaiting iPhone production verification**.
+- **Push banner formatting:** refined for strict 2-line aesthetic.
+  - 🟡 Previously user-verified as “fixed”; latest adjustment applied in preview and awaits production iPhone verification.
 - **Phase 4 (Day/Night Palette System): COMPLETE in preview** — two saved palettes + automatic time-of-day switching.
   - 🟡 Awaiting **user verification on iPhone in production** (requires redeploy + iOS cache hard reset).
 - **Phase 5 (User refinements / asset decisions): COMPLETE in preview**
-  - ✅ Home icon: Day palette locked (pink→yellow→green diagonal) per user.
-  - ✅ Splash: restored black splash with **linear** pink→purple→blue heart (hardcoded palette) **and now includes title + larger heart**.
-  - ✅ Audio surface coherence updated:
-    - Audio waveform + play/pause remain V4-locked.
-    - Composer’s AudioWave (record) button updated to B3 pink-loop layout and theme-aware.
 
 ---
 
@@ -95,13 +92,52 @@
 ### Phase 3 — Polish + Stability
 **Goal:** stabilize iOS PWA behaviors and finalize the Day look.
 
-✅ **COMPLETED / USER-VERIFIED (keyboard)**
-1. **iOS composer keyboard drift**
-   - Composer sticks to keyboard reliably in iOS PWA standalone.
+#### 3.1 iOS composer keyboard drift
+✅ **COMPLETED / USER-VERIFIED**
+- Composer sticks to keyboard reliably in iOS PWA standalone.
 
-🟡 **Push notification banner formatting — active refinement**
-- Round 5 changed payload title/body to target a strict 2-line aesthetic (see Phase 5.5).
-- Must be validated on real iOS banners (production).
+#### 3.2 P0 — iOS PWA bottom white bar after keyboard close (Round 14)
+**Symptom (new diagnostic info from user):**
+- White bar persists **until the user manually scrolls**, then it disappears.
+- It returns on the next keyboard open → close cycle.
+
+**Conclusion:**
+- This strongly indicates a **LAYOUT / viewport unit cache issue**, not a paint/compositing issue.
+
+**Root cause (Round 14):**
+- In iOS PWA standalone with `interactive-widget=resizes-content`, `100dvh` shrinks when the keyboard opens.
+- When the keyboard closes, iOS is **slow to recompute `100dvh`** back to the full viewport height.
+- Until a user scroll triggers a new layout pass, containers sized with `100dvh` can remain **too short**, leaving the bottom safe-area region unpainted and showing iOS’s default **white**.
+
+✅ **Fix implemented in preview (Round 14):**
+1. **Stop using `100dvh` for critical full-screen containers.**
+   - Switched:
+     - `html`, `body`, `#root`
+     - `.app-shell`, `.app-page`
+   - From `min-height: 100dvh` to:
+     - `min-height: 100vh; min-height: 100lvh;` (fallback + modern)
+   - Rationale: `lvh` = **largest viewport height**, stable across keyboard open/close.
+2. Removed the now-misguided repaint hack:
+   - Deleted `.bg-repaint` CSS rule in `index.css`.
+   - Removed `scheduleBgRepaint()` and its invocation from `App.js`.
+3. Added thorough comments documenting why `lvh` is required on iOS PWA.
+
+**Engineering status:**
+- ✅ Code changes complete in preview
+- ✅ ESLint passed
+- ✅ Bundling checks passed
+- 🟡 Awaiting **production deploy + real iPhone retest**
+
+**Fallback plan (if `lvh` is insufficient):**
+- Add a permanent fixed-position **safe-area strip**:
+  - `position: fixed; left:0; right:0; bottom:0; height: env(safe-area-inset-bottom)`
+  - `background: var(--bg-3-light)`
+  - `transform: translateZ(0)` to force stable compositor layer
+
+#### 3.3 Push notification banner formatting — active refinement
+🟡 **In verification**
+- Latest payload changes target a strict 2-line aesthetic (see Phase 5.5).
+- Must be validated on real iOS push banners (production).
 
 ---
 
@@ -237,9 +273,15 @@
 ---
 
 ## 3) Next Actions
-1. **User verification in production (iPhone)**
+1. **User verification in production (iPhone) — Round 14 white-bar fix**
    - Redeploy production.
    - Perform iOS hard reset (delete app + clear website data + reinstall).
+   - Re-test specifically:
+     - Open keyboard → close keyboard.
+     - Confirm **NO white bar** at the bottom.
+     - Confirm you do **not** need to scroll to “fix” it.
+
+2. **User verification in production (iPhone) — Day/Night + assets**
    - Confirm:
      - Day palette during 07:00–18:59.
      - Night palette at/after 19:00.
@@ -247,12 +289,15 @@
      - Composer 3rd button (audio-wave) uses B3 layout and swaps day/night correctly.
      - Audio bubble waveform + play/pause remain V4 and look coherent.
 
-2. **Push notification validation (real device)**
+3. **Push notification validation (real device)**
    - Trigger a new post from another device.
    - Confirm banner content:
      - bold: “from my love”
      - body: “N new messages”
-   - If iOS still shows 3 visible content rows, collect screenshot and we’ll iterate (limitations may require alternative formatting).
+   - If iOS still shows 3 visible content rows, collect screenshot and we’ll iterate.
+
+4. **If white bar persists after Round 14**
+   - Implement fallback: permanent `safe-area-strip` fixed element (GPU-layered) to guarantee bottom paint.
 
 ---
 
@@ -265,8 +310,10 @@
 - Audio playback surface is coherent (V4 waveform + play/pause).
 - Composer audio record button (AudioWaveIcon) uses B3 pink-loop and swaps day/night.
 - Build clean (esbuild 0 errors). Backend healthy.
+- **Round 14 white-bar fix implemented:** containers now use `100lvh` instead of `100dvh` and repaint hack removed.
 
 🟡 Pending user verification
+- Confirm **iOS PWA white bar is eliminated** after keyboard close (no manual scroll needed).
 - Confirm behavior on iPhone production build after redeploy + cache hard reset.
 - Confirm push notification banner renders as intended on iOS.
 
@@ -274,6 +321,12 @@
 
 ## 5) Recent Fixes
 - **iOS composer keyboard drifting**: fixed; user confirmed stable.
+- **Round 14 — iOS PWA white bar (layout cache) fix:**
+  - Switched critical containers from `min-height: 100dvh` → `min-height: 100lvh` (with `100vh` fallback):
+    - `html`, `body`, `#root` in `index.css`
+    - `.app-shell`, `.app-page` in `App.css`
+  - Removed `.bg-repaint` CSS and the `scheduleBgRepaint()` JS mechanism (wrong root cause).
+  - Added documentation comments explaining why `lvh` is required on iOS PWA.
 - **Day/Night palette system**: completed in preview.
   - Tokenized CSS gradients across `index.css` and `App.css`.
   - Added `useTimeOfDayTheme()` and an early theme script in `index.html`.

@@ -121,9 +121,26 @@
 html,
 body,
 #root {
-  /* Use the dynamic viewport so iOS Safari + PWA standalone fits perfectly
-     (the URL bar / home indicator never leaves an unfilled white strip). */
-  min-height: 100dvh;
+  /* iOS PWA white-bar fix (rounds 14+):
+     We INTENTIONALLY do NOT use `100dvh` here. On iOS PWA standalone with
+     `interactive-widget=resizes-content` (see index.html), `dvh` shrinks
+     when the keyboard opens AND grows back when it closes — BUT iOS
+     Safari is slow to recompute `100dvh` against the post-keyboard
+     viewport. Until the user scrolls (which forces a fresh layout pass),
+     `100dvh` keeps reporting the keyboard-up value, leaving html / body
+     SHORTER than the physical screen by roughly the keyboard height.
+     The bottom of the page (the home-indicator zone) is then unpainted
+     and the user sees the iOS chrome's default white background — the
+     "white bar" bug.
+     `100lvh` is the LARGEST viewport height (browser chrome retracted /
+     no keyboard), it never shrinks, so html / body always cover the full
+     physical screen. The user can't get an unpainted strip because the
+     paint area always extends past the visible viewport in every state.
+     `100vh` is the fallback for older browsers that don't understand
+     `lvh` (Safari < 15.4). On iOS PWA standalone `100vh` is also stable
+     (URL bar never exists), so it's a safe fallback. */
+  min-height: 100vh;
+  min-height: 100lvh;
   height: 100%;
   margin: 0;
 }
@@ -225,18 +242,6 @@ body::before {
   transform: translateZ(0);
   -webkit-transform: translateZ(0);
   will-change: transform;
-}
-
-/* Non-scrolling paint refresh hook.
-   When the composer scroll-lock unlocks (keyboard slides down), JS adds
-   this class to <body> for one frame. The 0.01-px transform delta
-   invalidates body::before's GPU layer so iOS HAS to re-composite it —
-   which clears the transient white-bar artifact that iOS PWA standalone
-   sometimes leaves at the bottom of the screen after the keyboard
-   closes. Invisible to the user (sub-pixel transform), no layout shift,
-   no scroll, no visualViewport resize → no flicker. */
-body.bg-repaint::before {
-  transform: translateZ(0.01px);
 }
 
 code {

@@ -1,34 +1,18 @@
 [
   {
-    "content": "Add [data-theme=\"day\"] and [data-theme=\"night\"] CSS variable groups to index.css (background gradients + icon stops)",
+    "content": "Switch min-height: 100dvh → 100lvh on html, body, #root, .app-shell, .app-page (with 100vh fallback)",
     "status": "completed"
   },
   {
-    "content": "Update body::before radial composition to use theme tokens (per-theme accents)",
+    "content": "Remove the now-useless .bg-repaint mechanism (CSS class + the scheduleBgRepaint timeout in App.js)",
     "status": "completed"
   },
   {
-    "content": "Create useTimeOfDayTheme hook that sets data-theme on <html> at 7am/7pm cutoffs and re-checks every 60s",
+    "content": "Run frontend build/lint to verify no regressions",
     "status": "completed"
   },
   {
-    "content": "Wire hook into App.js + add inline early-set script in index.html to avoid theme flash",
-    "status": "completed"
-  },
-  {
-    "content": "Update src/lib/icons.js to use CSS variables for SVG stop-color (paperclip + mic + audio wave + play/pause/close)",
-    "status": "completed"
-  },
-  {
-    "content": "Fix SplashScreen.js heart to diagonal pink (TL) -> yellow (mid) -> green (BR), tokenized via CSS vars",
-    "status": "completed"
-  },
-  {
-    "content": "Verify both themes render correctly via esbuild check + screenshot tool + manual data-theme override",
-    "status": "completed"
-  },
-  {
-    "content": "Generate Day+Night PNG icon sets via parameterized icon-source.html",
-    "status": "completed"
+    "content": "Hand off to user for iPhone redeploy + hard cache reset test",
+    "status": "in_progress"
   }
 ]
