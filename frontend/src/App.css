@@ -933,7 +933,8 @@ a#emergent-badge {
     background:
       radial-gradient(ellipse 90% 80% at 18% 14%, var(--bg-1-light) 0%, rgba(var(--bg-1-light-rgb), 0) 62%),
       radial-gradient(ellipse 95% 85% at 84% 20%, var(--bg-2-light) 0%, rgba(var(--bg-2-light-rgb), 0) 62%),
-      radial-gradient(ellipse 120% 100% at 50% 95%, var(--bg-3-light) 0%, rgba(var(--bg-3-light-rgb), 0) 62%),
+      radial-gradient(ellipse 110% 95% at 14% 84%, var(--bg-2-light) 0%, rgba(var(--bg-2-light-rgb), 0) 72%),
+      radial-gradient(ellipse 90% 80% at 50% 95%, var(--bg-3-light) 0%, rgba(var(--bg-3-light-rgb), 0) 62%),
       var(--bg-gradient);
     background-size: 100vw 100vh;
     background-position: 0 0;
@@ -1014,7 +1015,8 @@ a#emergent-badge {
   background:
     radial-gradient(ellipse 90% 80% at 18% 14%, var(--bg-1-light) 0%, rgba(var(--bg-1-light-rgb), 0) 62%),
     radial-gradient(ellipse 95% 85% at 84% 20%, var(--bg-2-light) 0%, rgba(var(--bg-2-light-rgb), 0) 62%),
-    radial-gradient(ellipse 120% 100% at 50% 95%, var(--bg-3-light) 0%, rgba(var(--bg-3-light-rgb), 0) 62%),
+    radial-gradient(ellipse 110% 95% at 14% 84%, var(--bg-2-light) 0%, rgba(var(--bg-2-light-rgb), 0) 72%),
+    radial-gradient(ellipse 90% 80% at 50% 95%, var(--bg-3-light) 0%, rgba(var(--bg-3-light-rgb), 0) 62%),
     var(--bg-gradient);
   background-size: 100vw 100vh;
   background-position: 20px 80px;

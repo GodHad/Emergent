@@ -178,11 +178,33 @@ body::before {
      interpolate radial gradients through DARK GREY and forces extra
      compositing work on every viewport change (keyboard show/hide,
      orientation change). Same-hue alpha fade keeps the paint cheap and
-     prevents background flicker while typing. */
+     prevents background flicker while typing.
+
+     Four radial washes (one per quadrant) stacked over the diagonal
+     linear gradient:
+       · pink   wash at top-left
+       · yellow wash at top-right
+       · yellow wash at BOTTOM-LEFT  (added to balance top-right
+                                       brightness — previously the
+                                       bottom-left was only getting the
+                                       linear gradient's mid-yellow with
+                                       no radial boost, so it read as
+                                       noticeably darker on desktop. The
+                                       BL wash is intentionally bigger
+                                       (110% × 95%) and reaches further
+                                       (72%) than the TR wash to
+                                       OVERPOWER the bottom-center green
+                                       wash that would otherwise mute it
+                                       toward olive.)
+       · green  wash at bottom-center (tightened from 120% × 100% to
+                                       90% × 80% so it stays concentrated
+                                       at the bottom rather than leaking
+                                       into the BL corner.) */
   background:
     radial-gradient(ellipse 90% 80% at 18% 14%, var(--bg-1-light) 0%, rgba(var(--bg-1-light-rgb), 0) 62%),
     radial-gradient(ellipse 95% 85% at 84% 20%, var(--bg-2-light) 0%, rgba(var(--bg-2-light-rgb), 0) 62%),
-    radial-gradient(ellipse 120% 100% at 50% 95%, var(--bg-3-light) 0%, rgba(var(--bg-3-light-rgb), 0) 62%),
+    radial-gradient(ellipse 110% 95% at 14% 84%, var(--bg-2-light) 0%, rgba(var(--bg-2-light-rgb), 0) 72%),
+    radial-gradient(ellipse 90% 80% at 50% 95%, var(--bg-3-light) 0%, rgba(var(--bg-3-light-rgb), 0) 62%),
     var(--bg-gradient);
   z-index: -1;
   pointer-events: none;
