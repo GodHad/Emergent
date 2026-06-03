@@ -96,7 +96,7 @@ export const SplashScreen = () => {
         aria-hidden="true"
       >
         <defs>
-          <linearGradient id="splashHeartGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+          <linearGradient id="splashHeartGradient" x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%"  stopColor="#ff7fb8" />
             <stop offset="50%" stopColor="#FFE49B" />
             <stop offset="100%" stopColor="#88E0B5" />

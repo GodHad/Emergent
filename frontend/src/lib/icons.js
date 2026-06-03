@@ -4,22 +4,23 @@
 // coexist).
 import React from 'react';
 
-// Default gradient — DRAMATICALLY SWAG mode.
+// Default gradient — DRAMATICALLY SWAG mode (mic + audio wave).
 //
-// Six neon-saturated stops cycling pink → yellow → mint → pink → yellow
-// → mint across the gradient. The double-cycle means each icon shows
-// two full passes of the rainbow, creating that holographic / Y2K
-// chromatic feel. The pink stop matches the background gradient's pink
-// (#FF66AC) so the buttons read as part of the same colour family as
-// the page they sit on.
-//
-// Used by mic + audio wave (and play / pause / close).
+// Six neon-saturated stops. The cycle used to be pink → yellow → mint →
+// pink → yellow → mint, which put a SECOND pink hit at the 60 % mark.
+// On a rotate(135) gradient that 60 % stop lands in the bottom-left
+// corner of each icon — visible as a small pink smudge in the bottom
+// corner of the microphone. Per user request, that second pink is now
+// mint so the bottom-left reads as clean green. The remaining cycle is
+// pink → yellow → mint → MINT → yellow → mint, which keeps the
+// holographic Y2K feel (yellow still returns at 80 %) without the
+// stray pink in the wrong spot.
 const defaultStops = (
   <>
     <stop offset="0%"   stopColor="#FF66AC" />  {/* background-match pink */}
     <stop offset="20%"  stopColor="#FFE049" />  {/* neon yellow */}
     <stop offset="40%"  stopColor="#3FE2A5" />  {/* neon mint */}
-    <stop offset="60%"  stopColor="#FF66AC" />  {/* loop back to pink */}
+    <stop offset="60%"  stopColor="#3FE2A5" />  {/* was pink — now mint, killing the bottom-left pink smudge */}
     <stop offset="80%"  stopColor="#FFE049" />  {/* loop back to yellow */}
     <stop offset="100%" stopColor="#3FE2A5" />  {/* loop back to mint */}
   </>
