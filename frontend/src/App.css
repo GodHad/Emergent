@@ -931,9 +931,9 @@ a#emergent-badge {
        same top-left origin, the title's strip matches the bg-stage pixel
        region directly behind / below it. */
     background:
-      radial-gradient(ellipse 90% 80% at 18% 14%, var(--bg-1-light) 0%, transparent 62%),
-      radial-gradient(ellipse 95% 85% at 84% 20%, var(--bg-2-light) 0%, transparent 62%),
-      radial-gradient(ellipse 120% 100% at 50% 95%, var(--bg-3-light) 0%, transparent 62%),
+      radial-gradient(ellipse 90% 80% at 18% 14%, var(--bg-1-light) 0%, rgba(var(--bg-1-light-rgb), 0) 62%),
+      radial-gradient(ellipse 95% 85% at 84% 20%, var(--bg-2-light) 0%, rgba(var(--bg-2-light-rgb), 0) 62%),
+      radial-gradient(ellipse 120% 100% at 50% 95%, var(--bg-3-light) 0%, rgba(var(--bg-3-light-rgb), 0) 62%),
       var(--bg-gradient);
     background-size: 100vw 100vh;
     background-position: 0 0;
@@ -1012,9 +1012,9 @@ a#emergent-badge {
           and a compensating `background-position` that cancels out the
           .bg-stage element's negative offset (top:-80px, left:-20px). */
   background:
-    radial-gradient(ellipse 90% 80% at 18% 14%, var(--bg-1-light) 0%, transparent 62%),
-    radial-gradient(ellipse 95% 85% at 84% 20%, var(--bg-2-light) 0%, transparent 62%),
-    radial-gradient(ellipse 120% 100% at 50% 95%, var(--bg-3-light) 0%, transparent 62%),
+    radial-gradient(ellipse 90% 80% at 18% 14%, var(--bg-1-light) 0%, rgba(var(--bg-1-light-rgb), 0) 62%),
+    radial-gradient(ellipse 95% 85% at 84% 20%, var(--bg-2-light) 0%, rgba(var(--bg-2-light-rgb), 0) 62%),
+    radial-gradient(ellipse 120% 100% at 50% 95%, var(--bg-3-light) 0%, rgba(var(--bg-3-light-rgb), 0) 62%),
     var(--bg-gradient);
   background-size: 100vw 100vh;
   background-position: 20px 80px;
@@ -1037,21 +1037,21 @@ a#emergent-badge {
 }
 
 .bg-stage__blob--pink {
-  background: radial-gradient(circle at 50% 50%, var(--bg-1) 0%, transparent 65%);
+  background: radial-gradient(circle at 50% 50%, var(--bg-1) 0%, rgba(var(--bg-1-rgb), 0) 65%);
   top: -28%;
   left: -25%;
   animation: blobPink 22s ease-in-out infinite;
 }
 
 .bg-stage__blob--yellow {
-  background: radial-gradient(circle at 50% 50%, var(--bg-2) 0%, transparent 65%);
+  background: radial-gradient(circle at 50% 50%, var(--bg-2) 0%, rgba(var(--bg-2-rgb), 0) 65%);
   top: -30%;
   right: -28%;
   animation: blobPurple 26s ease-in-out infinite;
 }
 
 .bg-stage__blob--green {
-  background: radial-gradient(circle at 50% 50%, var(--bg-3) 0%, transparent 65%);
+  background: radial-gradient(circle at 50% 50%, var(--bg-3) 0%, rgba(var(--bg-3-rgb), 0) 65%);
   bottom: -38%;
   left: 50%;
   margin-left: -60vw;

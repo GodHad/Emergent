@@ -51,11 +51,29 @@
   --bg-2: #FFD66B;   /* neon-pastel yellow */
   --bg-3: #5FD2A0;   /* neon-pastel mint   */
 
+  /* RGB triplets for the base tokens (used by the .bg-stage blob radial
+     gradients — same iOS-interpolation concern as the *-light tokens). */
+  --bg-1-rgb: 255, 102, 172;
+  --bg-2-rgb: 255, 214, 107;
+  --bg-3-rgb: 95, 210, 160;
+
   /* Lighter accents used in the radial wash layer (body::before,
      .app-title::before, .bg-stage__floor). */
   --bg-1-light: #ff9bc8;
   --bg-2-light: #FFE49B;
   --bg-3-light: #88E0B5;
+
+  /* RGB triplets for the corresponding *-light tokens. These power the
+     alpha-0 stops in radial gradients: using `rgba(<rgb>, 0)` instead of
+     the `transparent` keyword keeps gradient interpolation in the SAME
+     hue (alpha fades to 0) rather than slamming through `rgba(0,0,0,0)`
+     (transparent black), which on iOS Safari triggers a muddy grey midpoint
+     AND forces extra compositing work on every viewport change (keyboard
+     show/hide). The fix matters for the composer-drift bug — the old
+     `transparent` form was causing background re-paints during typing. */
+  --bg-1-light-rgb: 255, 155, 200;
+  --bg-2-light-rgb: 255, 228, 155;
+  --bg-3-light-rgb: 136, 224, 181;
 
   /* SVG icon gradient stops (composer paperclip / mic / send heart /
      audio wave inside the composer). Slightly more saturated than the
@@ -77,9 +95,19 @@
   --bg-2: #A47BFF;   /* neon-pastel purple */
   --bg-3: #58AEFF;   /* neon-pastel blue   */
 
+  /* RGB triplets for the base tokens (see day-block comment). */
+  --bg-1-rgb: 255, 102, 172;
+  --bg-2-rgb: 164, 123, 255;
+  --bg-3-rgb: 88, 174, 255;
+
   --bg-1-light: #ffb1d6;
   --bg-2-light: #c9b3ff;
   --bg-3-light: #9fd1ff;
+
+  /* Matching RGB triplets for clean alpha-0 interpolation (see day block). */
+  --bg-1-light-rgb: 255, 177, 214;
+  --bg-2-light-rgb: 201, 179, 255;
+  --bg-3-light-rgb: 159, 209, 255;
 
   --c-icon-1: #FF66AC;
   --c-icon-2: #A47BFF;
@@ -144,14 +172,17 @@ body::before {
   bottom: -400px;
   width: calc(100vw + 400px);
   height: calc(100vh + 600px);
-  /* Theme-aware. All hard hex values replaced by CSS tokens so the day
-     and night palettes swap together. `transparent` keyword for the
-     outer stop gives us a clean alpha fade without baking RGB triplets
-     into rgba() calls (which would not theme). */
+  /* Theme-aware. Uses CSS tokens but with proper hue-matched alpha-0
+     stops (rgba(<rgb>, 0)) instead of the `transparent` keyword. The
+     keyword is shorthand for `rgba(0,0,0,0)` which causes iOS Safari to
+     interpolate radial gradients through DARK GREY and forces extra
+     compositing work on every viewport change (keyboard show/hide,
+     orientation change). Same-hue alpha fade keeps the paint cheap and
+     prevents background flicker while typing. */
   background:
-    radial-gradient(ellipse 90% 80% at 18% 14%, var(--bg-1-light) 0%, transparent 62%),
-    radial-gradient(ellipse 95% 85% at 84% 20%, var(--bg-2-light) 0%, transparent 62%),
-    radial-gradient(ellipse 120% 100% at 50% 95%, var(--bg-3-light) 0%, transparent 62%),
+    radial-gradient(ellipse 90% 80% at 18% 14%, var(--bg-1-light) 0%, rgba(var(--bg-1-light-rgb), 0) 62%),
+    radial-gradient(ellipse 95% 85% at 84% 20%, var(--bg-2-light) 0%, rgba(var(--bg-2-light-rgb), 0) 62%),
+    radial-gradient(ellipse 120% 100% at 50% 95%, var(--bg-3-light) 0%, rgba(var(--bg-3-light-rgb), 0) 62%),
     var(--bg-gradient);
   z-index: -1;
   pointer-events: none;

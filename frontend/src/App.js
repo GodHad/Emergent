@@ -251,6 +251,7 @@ function Home() {
       left: '',
       right: '',
       width: '',
+      htmlOverflow: '',
       scrollY: 0,
       locked: false,
     };
@@ -263,6 +264,7 @@ function Home() {
       saved.left = document.body.style.left;
       saved.right = document.body.style.right;
       saved.width = document.body.style.width;
+      saved.htmlOverflow = document.documentElement.style.overflow;
       saved.scrollY = window.scrollY;
 
       document.body.style.position = 'fixed';
@@ -270,6 +272,12 @@ function Home() {
       document.body.style.left = '0';
       document.body.style.right = '0';
       document.body.style.width = '100%';
+      // Belt-and-suspenders: also lock the html element's overflow.
+      // Without this, iOS Safari can still scroll <html> when an input
+      // gains focus (even though body is fixed). That secondary scroll
+      // is what was dragging the position-fixed composer up into the
+      // middle of the screen on the latest deploy.
+      document.documentElement.style.overflow = 'hidden';
       saved.locked = true;
     };
 
@@ -280,6 +288,7 @@ function Home() {
       document.body.style.left = saved.left;
       document.body.style.right = saved.right;
       document.body.style.width = saved.width;
+      document.documentElement.style.overflow = saved.htmlOverflow;
       // Restore the original scroll position — without this, the
       // browser jumps to scroll 0 when body is un-fixed.
       window.scrollTo(0, saved.scrollY);
