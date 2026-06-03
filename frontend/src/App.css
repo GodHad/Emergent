@@ -814,12 +814,14 @@ a#emergent-badge {
 }
 
 /* "danya & rachel" — anchored to the top of the splash, sitting just
-   under the iOS safe-area inset / status bar. The heart starts immediately
-   below this title and expands down to fill the rest of the available
-   vertical space (up to the credits block). */
+   under the iOS safe-area inset / status bar. Per user direction
+   (round 6), the title sits 2cm LOWER than the prior baseline so it
+   doesn't crowd the status bar / Dynamic Island, and the heart starts
+   3cm below its prior baseline so the gap between the two visually
+   grows by ~1cm. */
 .splash__title {
   position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + 6vh);
+  top: calc(env(safe-area-inset-top, 0px) + 6vh + 2cm);
   left: 0;
   right: 0;
   color: #fff;
@@ -832,7 +834,7 @@ a#emergent-badge {
 
 .splash__heart {
   position: absolute;
-  /* Per user direction (round-4 refinement): bigger heart that fills the
+  /* Per user direction (round-6 refinement): bigger heart that fills the
      space between the title (top) and the credits block (bottom). The
      heart's CENTRE is intentionally NOT the middle of the screen — it
      sits high, tucked just under the title.
@@ -840,8 +842,12 @@ a#emergent-badge {
      Sizing: width grows from ~70vw on small phones up to a 380px cap on
      larger viewports. With the heart's 100:90 viewBox the rendered height
      is ~0.9× width, so on a typical 390px phone the heart is roughly
-     260×234 px — about 30–32% of the viewport height. */
-  top: 18%;
+     260×234 px — about 30–32% of the viewport height.
+
+     The 3cm vertical offset added to the top position pushes the heart
+     down below the prior baseline so the title has more breathing room
+     above the heart. */
+  top: calc(18% + 3cm);
   left: 50%;
   transform: translateX(-50%);
   width: clamp(220px, 78vw, 380px);

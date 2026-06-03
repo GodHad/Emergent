@@ -5,7 +5,7 @@
 // SW_VERSION is bumped on every meaningful change so iOS Safari re-fetches
 // the worker file and the install/activate handlers re-run. iOS PWAs aggressively
 // cache the SW; bumping this string is the surest way to invalidate that cache.
-const SW_VERSION = '2026-06-02-v10-heart-title';
+const SW_VERSION = '2026-06-03-v11-empty-title';
 
 /* eslint-disable no-restricted-globals */
 self.addEventListener('install', (event) => {
@@ -63,20 +63,20 @@ self.addEventListener('push', (event) => {
     payload = { title: 'new message', body: 'new post' };
   }
 
-  // We INTENTIONALLY do NOT fall back to author_name or a placeholder
-  // when payload.title is a zero-width space (or any whitespace-only
-  // string). The backend deliberately sends a ZWS title to suppress
-  // OUR bold title slot — iOS will then render only the auto-rendered
-  // "from <manifest.name>" header line + the body, giving a clean
-  // two-line banner. Falling back here would re-introduce the
-  // duplicate bold line we worked so hard to eliminate.
+  // 2-line iOS banner contract (round-6, take 3):
+  //   The backend sends `title: ""` so iOS does NOT render a bold title
+  //   row inside the banner content. iOS auto-renders the manifest `name`
+  //   (or "from <name>") as the banner's small header line, and the body
+  //   becomes the sole content line. Result on iOS:
+  //
+  //     Header (iOS chrome) : "from my love"
+  //     Content (regular)   : "N new messages"
+  //
+  //   Therefore we MUST pass the title through verbatim — even an empty
+  //   string — and MUST NOT fall back to "new message" or any other
+  //   placeholder when the title is empty.
   const rawTitle = typeof payload.title === 'string' ? payload.title : '';
-  const title = rawTitle.length > 0 ? rawTitle : 'new message';
-  // Empty string is INTENTIONAL for the new 2-line banner contract: the
-  // bold line is the title (e.g. "1 new message") and the body is left
-  // blank so iOS doesn't render an extra row beneath it. We still
-  // tolerate legacy payloads that send a non-empty body for backwards
-  // compat with older clients.
+  const title = rawTitle;  // pass through (empty is intentional)
   const body = typeof payload.body === 'string' ? payload.body : 'new post';
   const tag = payload.tag || 'danya-rachel-post';
   const badgeCount = Number(payload.badge_count) || 0;

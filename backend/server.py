@@ -509,16 +509,21 @@ async def send_push_to_others(post: Post) -> None:
         body_line = (
             "1 new message" if new_count == 1 else f"{new_count} new messages"
         )
-        # 2-line iOS banner (user's locked spec):
-        #   Bold line: "from my love"   (notification title — the app's
-        #                                "title" per user terminology)
-        #   Regular:   "1 new message" / "N new messages"
+        # 2-line iOS banner (user's locked spec, take 3):
         #
-        # iOS also renders its own thin app-name header above this — that
-        # is iOS-mandatory chrome and is NOT counted by the user as one of
-        # the two banner lines. The two lines BELOW the header now read
-        # exactly as requested with no emoji noise and no third row.
-        title_line = "from my love"
+        # iOS automatically shows the manifest `name` (or "from <name>") as
+        # the banner's HEADER line — that's iOS-mandatory and not under our
+        # control. The user explicitly does NOT want a SECOND bold line
+        # inside the notification body. So we send the title as an EMPTY
+        # STRING which iOS treats as "no title row" — the body then becomes
+        # the ONLY content line inside the banner. Result:
+        #
+        #     Bold/Header  : "from my love"   (iOS-generated from manifest)
+        #     Regular line : "N new messages" (our body)
+        #
+        # The service worker (`public/sw.js`) must therefore pass the empty
+        # title through verbatim and MUST NOT fall back to "new message".
+        title_line = ""
         payload = {
             "title": title_line,
             "body": body_line,
