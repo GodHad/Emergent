@@ -1,18 +1,22 @@
 [
   {
-    "content": "Diagnose: composer drift = iOS position:fixed drag when body is scrollable (caused by body.minHeight slack + chat history length)",
+    "content": "Background gradient: purple→pastel yellow, blue→pastel green (App.css + index.css)",
     "status": "completed"
   },
   {
-    "content": "Surgical fix: remove body.minHeight slack + nudge; lock body.overflowY only while .composer-wrap descendant has focus",
+    "content": "Splash screen heart gradient: same swap (SplashScreen.js)",
     "status": "completed"
   },
   {
-    "content": "Verify: esbuild clean, lint clean, Composer.js + App.css byte-identical to pre-session, only App.js changed (1 useEffect rewritten)",
+    "content": "Composer button icons + audio waveform rainbow: same swap (icons.js + Waveform.js)",
     "status": "completed"
   },
   {
-    "content": "User redeploys + iOS hard-reset + verifies composer stays glued above keyboard",
+    "content": "App icon PNGs: regenerated with pink→yellow→green gradient + same geometric heart (4 sizes)",
+    "status": "completed"
+  },
+  {
+    "content": "User redeploys + iOS hard reset (icons cached aggressively) + verifies the look",
     "status": "in_progress"
   }
 ]
