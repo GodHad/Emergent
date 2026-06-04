@@ -2,12 +2,14 @@
 
 ## 1) Objectives
 - Deliver a **link-only, no-login**, chat-aesthetic posting platform branded **“my love”**.
-- Ensure **zero 2‑way encryption** (plaintext storage/serving; no auth; no decryption keys).
-- Provide a **minimalistic chat-log aesthetic** while functioning as a blog feed:
+- Ensure **zero 2‑way encryption**:
+  - Store and serve posts as **plaintext JSON**.
+  - **No auth** / no keys / no decryption required by viewers.
+- Provide a minimal chat-log aesthetic while functioning as a private blog feed:
   - Chronological order (oldest → newest), newest at the **bottom**.
   - Right side = current browser/device’s posts; left side = other devices.
 - Include bilingual support:
-  - Every text post includes **original + EN↔RU translation** (auto-detect) inside the same bubble with a **25% opacity black divider**.
+  - Every post shows **original + EN↔RU translation** in the same bubble with a **25% opacity black divider**.
 - Support rich posts:
   - Text, image, video, and audio posts.
   - Audio posts include **word-level timestamp transcription** synced to playback + translation.
@@ -18,21 +20,20 @@
 - PWA behaviors:
   - Installable to iOS home screen (standalone mode), custom splash.
   - Push notifications for new posts (iOS 16.4+).
-- **Stability objective (current focus):** eliminate the recurring iOS PWA **bottom white bar** that appears after the virtual keyboard closes.
-- **Engineering objective (new):** unblock reliable automated UI testing by providing a **runtime “lite mode”** that disables GPU/paint-heavy effects in headless browsers (Playwright), without affecting real users.
+- **Stability objective (current focus):** eliminate recurring iOS PWA **bottom bar** artifacts (green/white) that appear in the **home-indicator / safe-area-inset-bottom** zone and push/visually separate the composer.
+- **Engineering objective:** maintain reliable automated UI testing via **runtime “lite mode”** that disables GPU/paint-heavy effects in headless browsers (Playwright), without affecting real users.
 
 **Status update**
-- **Phase 1 (Core POC): COMPLETE** — translation + Whisper (word timestamps) + dictation validated.
+- **Phase 1 (Core POC): COMPLETE** — translation + Whisper (word timestamps) validated.
 - **Phase 2 (V1 App Development): COMPLETE** — full stack implemented and deployed.
 - **Phase 3 (Polish + Stability): IN PROGRESS**
-  - ✅ iOS composer keyboard drifting: **FIXED (user confirmed)**.
-  - 🔴 **P0 iOS PWA white bar on keyboard close:** **fix implemented in preview, awaiting iPhone production verification**.
-  - ✅ **Playwright headless crash blocker:** mitigated via **runtime lite mode** (verified by screenshot capture in Playwright).
-- **Push banner formatting:** refined for strict 2-line aesthetic.
-  - 🟡 Previously user-verified as “fixed”; latest adjustment applied in preview and awaits production iPhone verification.
+  - ✅ iOS composer keyboard drifting: **FIXED (user confirmed earlier)**.
+  - ✅ iOS PWA bottom bar RCA completed; **new fix implemented in preview** (see 3.2) to prevent iOS chrome white from leaking into safe-area zone.
+  - 🟡 Awaiting **production deploy + iPhone verification** (still required because iOS PWA caching is aggressive).
+  - ✅ Playwright headless crash blocker: mitigated via **runtime lite mode**.
 - **Phase 4 (Day/Night Palette System): COMPLETE in preview** — two saved palettes + automatic time-of-day switching.
-  - 🟡 Awaiting **user verification on iPhone in production** (requires redeploy + iOS cache hard reset).
-- **Phase 5 (User refinements / asset decisions): COMPLETE in preview**
+  - 🟡 Awaiting iPhone production verification.
+- **Phase 5 (User refinements / asset decisions): COMPLETE in preview**.
 
 ---
 
@@ -98,84 +99,71 @@
 ✅ **COMPLETED / USER-VERIFIED**
 - Composer sticks to keyboard reliably in iOS PWA standalone.
 
-#### 3.2 P0 — iOS PWA bottom white bar after keyboard close (Round 14)
-**Symptom (new diagnostic info from user):**
-- White bar persists **until the user manually scrolls**, then it disappears.
-- It returns on the next keyboard open → close cycle.
+#### 3.2 P0 — iOS PWA bottom bar in safe-area-inset-bottom zone (new RCA + fix)
+**User symptom (latest):**
+- “Green bar” disappeared, but a **white bar** appeared at the very bottom.
+- Composer appears to **hover** above the bottom due to the bar.
 
-**Conclusion:**
-- This strongly indicates a **LAYOUT / viewport unit cache issue**, not a paint/compositing issue.
+**Correct diagnosis (new):**
+- Not a cache artifact. This was iOS PWA standalone chrome (default **white**) showing through the **safe-area-inset-bottom** region whenever the fixed gradient layer (`.bg-stage`) is clipped/under-painted by iOS WebKit.
 
-**Root cause (Round 14):**
-- In iOS PWA standalone with `interactive-widget=resizes-content`, `100dvh` shrinks when the keyboard opens.
-- When the keyboard closes, iOS is **slow to recompute `100dvh`** back to the full viewport height.
-- Until a user scroll triggers a new layout pass, containers sized with `100dvh` can remain **too short**, leaving the bottom safe-area region unpainted and showing iOS’s default **white**.
+**Why the bug seemed to change colors across rounds:**
+- A previous revision made `html/body` fully transparent to avoid a separate overscroll color-bleed bug.
+- That transparency allowed iOS’s **white** chrome to leak through the safe-area region.
+- The original “green bar” in older rounds was largely a **color mismatch** artifact:
+  - body/html used `--bg-3` (deeper mint `#5FD2A0`)
+  - while `.bg-stage` bottom radial peak uses `--bg-3-light` (lighter mint `#88E0B5`)
+  - adjacent shades read as a hard “bar”. The bug was the mismatch, not the presence of a fallback color.
 
-✅ **Fix implemented in preview (Round 14):**
-1. **Stop using `100dvh` for critical full-screen containers.**
-   - Switched:
-     - `html`, `body`, `#root`
-     - `.app-shell`, `.app-page`
-   - From `min-height: 100dvh` to:
-     - `min-height: 100vh; min-height: 100lvh;` (fallback + modern)
-   - Rationale: `lvh` = **largest viewport height**, stable across keyboard open/close.
-2. Removed the now-misguided repaint hack:
-   - Deleted `.bg-repaint` CSS rule in `index.css`.
-   - Removed `scheduleBgRepaint()` and its invocation from `App.js`.
-3. Added thorough comments documenting why `lvh` is required on iOS PWA.
+✅ **Fix implemented in preview (Option A: iOS Messages-style composer shelf):**
+1. Add a full-bleed “shelf” under the composer:
+   - `.composer-wrap::after` pseudo-element
+   - Paints 22% white frosted-glass surface (`--composer-bg`) and extends **past the screen bottom**.
+   - Geometry ensures it starts exactly at the **pill bottom** and covers the safe-area zone.
+2. Restore safe-area fallback colors (pixel-matched):
+   - Set `html` and `body` background-color to `var(--bg-3-light)` (NOT `--bg-3`).
+   - `--bg-3-light` matches the bottom-center radial peak color in `.bg-stage__floor`.
+   - Auto-swaps day (mint) ↔ night (light blue).
+3. Lite-mode stability:
+   - Disable backdrop-filter on the new pseudo-element in `html.lite-mode` to avoid headless renderer crashes.
+
+**Files changed:**
+- `/app/frontend/src/App.css`
+  - Added `.composer-wrap::after` frosted shelf.
+  - Updated comments clarifying the iOS safe-area behavior.
+- `/app/frontend/src/index.css`
+  - Restored `html` + `body` fallback background-color to `var(--bg-3-light)`.
+  - Added lite-mode override for `.composer-wrap::after` blur.
+
+**Verification performed (agent-side):**
+- ✅ Playwright tests at iPhone 14 Pro viewport (390×844) in `?lite=1`.
+- ✅ Verified day + night palettes.
+- ✅ Simulated iPhone home indicator inset by setting `--composer-bottom-pad: 34px`.
+- ✅ Confirmed `.bg-stage` still overshoots and covers top/bottom in full stack (no top overscroll regression).
 
 **Engineering status:**
-- ✅ Code changes complete in preview
-- ✅ ESLint passed
-- ✅ Bundling checks passed
-- 🟡 Awaiting **production deploy + real iPhone retest**
+- ✅ Code complete in preview.
+- 🟡 Awaiting **production deploy + real iPhone verification**.
 
-**Fallback plan (if `lvh` is insufficient):**
-- Add a permanent fixed-position **safe-area strip**:
+**Fallback plan (if any bottom artifact persists on real devices):**
+- Add an explicit fixed `safe-area-strip` element:
   - `position: fixed; left:0; right:0; bottom:0; height: env(safe-area-inset-bottom)`
   - `background: var(--bg-3-light)`
-  - `transform: translateZ(0)` to force stable compositor layer
+  - `transform: translateZ(0)`
 
 #### 3.3 Push notification banner formatting — active refinement
 🟡 **In verification**
 - Latest payload changes target a strict 2-line aesthetic (see Phase 5.5).
 - Must be validated on real iOS push banners (production).
 
-#### 3.4 Automated testing stability — Playwright crash mitigation (NEW)
-**Problem:**
-- Playwright E2E was crashing with `Target crashed` during page load due to a combination of:
-  - canvas animations (sparkle rain, cursor trail)
-  - `backdrop-filter: blur(...)`
-  - `filter: blur(...)` glow
-  - multi-layer stacked radial gradients and large fixed composited layers
-
-✅ **Solution implemented: runtime “lite mode”**
+#### 3.4 Automated testing stability — Playwright crash mitigation
+✅ **Implemented: runtime “lite mode”**
 - Triggered by:
   - URL param `?lite=1` (also `lite=true|yes`), OR
   - user agent match: `HeadlessChrome` / `Playwright` / `Puppeteer`
-
-**Bootstrapping requirement (important):**
-- `html.lite-mode` class is set **synchronously** in an inline `<script>` in `public/index.html` **before React mounts**, so the first paint is already lightweight.
-
-**Lite-mode behavior:**
-- **App.js gates** (do not mount):
-  - `<BackgroundGradient />`
-  - `<SparkleRainCanvas />`
-  - `<CursorTrail />`
-- **App.js disables** in lite mode (effect early-return):
-  - service worker registration
-  - push subscription / badge clearing
-  - `visibilitychange` listener that triggers the above
-- **CSS under `html.lite-mode`** (index.css):
-  - disable `backdrop-filter` on bubbles, composer, tooltips, audio preview
-  - disable `.bubble--glow` blur + animation
-  - replace stacked-radial backgrounds (`body::before`, `.bg-stage__floor`, `.app-title::before`) with **only** `var(--bg-gradient)`
-  - remove compositing hints (`transform: translateZ(0)`, `will-change`) from large fixed layers
-  - defence-in-depth: hide sparkle/cursor elements if ever mounted
-
-**Verification:**
-- ✅ Playwright now loads `/?lite=1` successfully; screenshot captured; DOM assertions passed (title rendered, empty-state visible, composer visible; sparkle/bg-stage absent).
-- ✅ Detector logic sanity-checked: real UA + no param → FULL; headless UA or param → LITE.
+- Bootstraps `html.lite-mode` **before React mounts** via inline script in `public/index.html`.
+- App.js gates/avoids mounting heavy canvases and (optionally) heavy backgrounds.
+- CSS disables backdrop-filter and expensive paints in lite mode.
 
 ---
 
@@ -187,211 +175,82 @@
 #### 4.1 Requirements (implemented)
 1. **Two palettes saved as design tokens**
    - **DAY**: pink/yellow/green
-     - `#FF66AC`, `#FFD66B` (bg), `#5FD2A0`
-     - Icon stops: `#FF66AC`, `#FFE049`, `#3FE2A5`
-   - **NIGHT**: pink/purple/blue (revived prior palette)
-     - `#FF66AC`, `#A47BFF`, `#58AEFF`
-
+   - **NIGHT**: pink/purple/blue
 2. **Switching (automatic)**
    - Local time cutoffs:
      - **07:00 → Day**
-     - **19:00 → Night**
+     - **21:00 → Night**
    - Re-evaluates every 60s and on tab `visibilitychange`.
+3. Theme scope:
+   - Background gradient layers
+   - Composer icon palette via CSS variables
+   - Splash intentionally not theme-aware
 
-3. **Scope of theme change (implemented)**
-   - Background gradient (all layers: body, title strip, floor, blobs).
-   - Composer icons palette via CSS variables.
-   - **Note:** Splash does *not* follow day/night (see Phase 5); splash is intentionally hardcoded.
-   - App icon sets generated for both palettes (see limitation below).
-
-4. **Known iOS PWA limitation (documented)**
-   - iOS captures the Home Screen icon at **“Add to Home Screen” time** and does **not** refresh it dynamically.
-   - Night icons are generated as alternate assets for future builds / Android / reinstall.
-
-#### 4.2 Implementation (what was changed)
-1. **Theme tokens**
-   - Added `:root[data-theme="day"]` and `:root[data-theme="night"]` palette blocks.
-   - Tokenized radial/background layers to use:
-     - `--bg-1/2/3`, `--bg-1-light/2-light/3-light`, `--bg-gradient`, `--glow-gradient`.
-
-2. **Time-of-day theme controller**
-   - `/app/frontend/src/lib/theme.js`
-     - `useTimeOfDayTheme()` hook
-     - `getThemeForDate()` helper
-
-3. **No theme-flash on load**
-   - `public/index.html` includes a synchronous inline script that sets `data-theme` before React renders.
-
-4. **Theme-aware SVG icon gradients (composer surfaces)**
-   - `src/lib/icons.js` uses CSS variables for SVG stop colors:
-     - `--c-icon-1/2/3` via the `style` prop.
-
-5. **Parameterized icon source + generated icon sets**
-   - `public/icon-source.html` supports `?theme=day|night`.
-   - `tests/generate_icons.py` generates:
-     - Day: `icon-192.png`, `icon-512.png`, `icon-1024.png`, `apple-touch-icon.png`
-     - Night: `icon-192-night.png`, `icon-512-night.png`, `icon-1024-night.png`, `apple-touch-icon-night.png`
-
-#### 4.3 Testing / verification
-✅ Preview verification (completed)
-- Bundling checks clean (esbuild) and theme tokens present in served bundle.
-- Verified gradients and icon palettes using generated previews.
-
-🟡 Production verification (pending user)
-- After redeploy, user must hard reset iOS PWA cache:
-  - Delete app → Safari Advanced → Website Data → delete site → reinstall.
-- Verify:
-  - Between 07:00–18:59 shows **Day** palette.
-  - At/after 19:00 shows **Night** palette.
+🟡 Production verification pending:
+- Requires redeploy + iOS PWA cache reset.
 
 ---
 
 ### Phase 5 — User refinements (assets + audio coherence + push)
-**Goal:** apply user-directed artistic decisions that override/extend prior theming rules.
-
 ✅ **COMPLETE in preview**
 
 #### 5.1 Home icon strategy
-- **Home icon remains Day palette** (pink→yellow→green diagonal).
-- Manifest continues to point at Day icons.
-- Night icon files remain available as alternates, but not used by default.
+- Home icon remains Day palette.
 
 #### 5.2 Splash screen (“original splash” restored + title + bigger heart)
-- Splash remains:
-  - **Black background** (CSS `.splash { background: #000; }`).
-  - **Geometric heart** shape (matches home icon silhouette).
-  - Heart fill is **hardcoded linear diagonal** gradient:
-    - `#ff7fb8` → `#b695ff` → `#7fbdff`.
-  - Title text added at top:
-    - **“danya & rachel”**.
-  - Heart resized and repositioned to fill the space under the title:
-    - `.splash__heart` width: `clamp(220px, 78vw, 380px)`
-    - anchored at `top: 18%` so it’s larger but **not lower** than before.
-- Splash is intentionally **NOT theme-aware** so it reads the same at every launch.
-- iOS one-time safe-area paint scroll nudge remains intact.
+- Black background + title + larger heart + fixed diagonal gradient.
 
-#### 5.3 Audio bubble surface locked to V4 gradient (playback + waveform)
-- User selected **V4** audio gradient:
-  - **pink → peach → yellow → mint** (4 stops, horizontal)
-  - `#FF85C0` → `#FFC4A8` → `#FFE49B` → `#88E0B5`
-- **Waveform** (`components/Waveform.js`) uses V4.
-- **Play / Pause icons** are V4-locked via `V4AudioStops` in `lib/icons.js`.
-- Locking applies to:
-  - Audio post player play/pause buttons.
-  - Composer audio preview play/pause button.
-- These elements are intentionally **NOT theme-aware** so audio playback surfaces remain consistent across day/night.
+#### 5.3 Audio bubble surface locked to V4 gradient
+- Playback surfaces consistent across themes.
 
-#### 5.4 Composer “Audio post” record button (AudioWaveIcon) uses B3 layout, theme-aware
-- Updated **AudioWaveIcon** gradient layout to **B3 pink-loop**:
-  - 6-stop pattern with a loop-back at 60%:
-    - `c1 → c2 → c3 → c1 → c2 → c3`
-- Implemented as `B3PinkLoopStops()` in `src/lib/icons.js`.
-- Uses CSS variables `--c-icon-1/2/3` so it **auto-swaps** by theme:
-  - Day: pink → yellow → mint → pink → yellow → mint
-  - Night: pink → purple → blue → pink → purple → blue
-- Other composer icons unchanged:
-  - PaperclipIcon: VerticalThirdsStops (theme-aware)
-  - MicIcon: SwagStops mint-replacement (theme-aware)
-  - CloseIcon: SwagStops (theme-aware)
+#### 5.4 Composer “Audio post” record button uses B3 layout, theme-aware
+- Uses CSS vars `--c-icon-1/2/3` to swap by theme.
 
-#### 5.5 iOS push notification: strict 2-line banner attempt (Round 5)
-- Goal: user-visible 2-line banner content:
-  - **Bold line:** `from my love`
-  - **Regular line:** `1 new message` / `N new messages`
-- Backend change (`/app/backend/server.py`, `send_push_to_others`):
-  - `title`: `"🖤"` → `"from my love"`
-  - `body`: unchanged
-- Note: iOS may still show its own system header (app name) above these lines.
-  - This is iOS-mandatory chrome and not controllable from web push.
-
-#### 5.6 Preview artifacts for user review (generated)
-- Composer audio-wave B3 day+night preview:
-  - `/_preview/audiowave_b3_both.png`
+#### 5.5 iOS push notification: strict 2-line banner attempt
+- Backend push payload tuned.
 
 ---
 
 ## 3) Next Actions
-1. **User verification in production (iPhone) — Round 14 white-bar fix**
-   - Redeploy production.
-   - Perform iOS hard reset (delete app + clear website data + reinstall).
-   - Re-test specifically:
-     - Open keyboard → close keyboard.
-     - Confirm **NO white bar** at the bottom.
-     - Confirm you do **not** need to scroll to “fix” it.
-
-2. **Automated verification in preview (Playwright) — now unblocked**
-   - Use `?lite=1` in Playwright runs.
-   - Add/maintain a minimal E2E smoke suite:
-     - app loads
-     - composer visible
-     - send text post (mock or live)
-     - verify bubble appears
-   - (Optional) add a second run without `?lite=1` for non-headless/manual visual checks only.
-
-3. **User verification in production (iPhone) — Day/Night + assets**
-   - Confirm:
-     - Day palette during 07:00–18:59.
-     - Night palette at/after 19:00.
-     - Splash: black background + title “danya & rachel” + larger heart + diagonal pink/purple/blue.
-     - Composer 3rd button (audio-wave) uses B3 layout and swaps day/night correctly.
-     - Audio bubble waveform + play/pause remain V4 and look coherent.
-
-4. **Push notification validation (real device)**
+1. **Deploy preview → production** (user’s iPhone tests production).
+2. **Mandatory iOS verification steps (because iOS PWA caches aggressively):**
+   - Delete the PWA from home screen
+   - Safari → Advanced → Website Data → delete the site
+   - Reinstall PWA
+3. **Retest on iPhone (production) — focus checks:**
+   - Keyboard closed: composer sits naturally at bottom with no bar artifacts.
+   - Keyboard open/close cycles: no persistent white/green strip in the home-indicator zone.
+   - No “composer hovering way up” visual.
+4. **Push notification validation (real iOS device):**
    - Trigger a new post from another device.
-   - Confirm banner content:
-     - bold: “from my love”
-     - body: “N new messages”
-   - If iOS still shows 3 visible content rows, collect screenshot and we’ll iterate.
-
-5. **If white bar persists after Round 14**
-   - Implement fallback: permanent `safe-area-strip` fixed element (GPU-layered) to guarantee bottom paint.
+   - Confirm banner content matches the 2-line aesthetic goal.
+5. **If any bar persists:**
+   - Implement the fallback `safe-area-strip` element for absolute guarantee.
 
 ---
 
 ## 4) Success Criteria
 ✅ Achieved in preview
-- Day/Night palettes exist and switch automatically by time.
-- Background layers and composer icon set are theme-aware.
-- Home icon uses Day palette.
-- Splash: black background + title + larger heart + hardcoded diagonal pink/purple/blue gradient.
-- Audio playback surface is coherent (V4 waveform + play/pause).
-- Composer audio record button (AudioWaveIcon) uses B3 pink-loop and swaps day/night.
-- Build clean (esbuild 0 errors). Backend healthy.
-- **Round 14 white-bar fix implemented:** containers now use `100lvh` instead of `100dvh` and repaint hack removed.
-- ✅ **Automated test stability:** Playwright can load the app in **lite mode** without crashing.
+- Full app works: posting + translations + whisper word timestamps.
+- Day/Night palettes exist and switch automatically.
+- PWA install + splash behaviors intact.
+- Lite mode allows Playwright to load and screenshot without crashing.
+- **iOS safe-area bottom bar fix implemented:**
+  - Composer shelf (`.composer-wrap::after`) extends to bottom.
+  - html/body fallback backgrounds set to `--bg-3-light` (theme-aware, pixel-matched).
 
-🟡 Pending user verification
-- Confirm **iOS PWA white bar is eliminated** after keyboard close (no manual scroll needed).
-- Confirm behavior on iPhone production build after redeploy + cache hard reset.
-- Confirm push notification banner renders as intended on iOS.
+🟡 Pending user verification (production iPhone)
+- Confirm the bottom white/green bar is gone in standalone PWA.
+- Confirm no regressions with keyboard open/close.
+- Confirm push notification banners on iOS look acceptable.
 
 ---
 
 ## 5) Recent Fixes
-- **iOS composer keyboard drifting**: fixed; user confirmed stable.
-- **Round 14 — iOS PWA white bar (layout cache) fix:**
-  - Switched critical containers from `min-height: 100dvh` → `min-height: 100lvh` (with `100vh` fallback):
-    - `html`, `body`, `#root` in `index.css`
-    - `.app-shell`, `.app-page` in `App.css`
-  - Removed `.bg-repaint` CSS and the `scheduleBgRepaint()` JS mechanism (wrong root cause).
-  - Added documentation comments explaining why `lvh` is required on iOS PWA.
-- **Playwright crash mitigation via runtime lite mode (NEW):**
-  - Trigger: `?lite=1` OR UA match `HeadlessChrome|Playwright|Puppeteer`.
-  - `html.lite-mode` set **synchronously** in `public/index.html` before React mounts.
-  - App.js skips mounting heavy visuals: BackgroundGradient, SparkleRainCanvas, CursorTrail.
-  - App.js skips SW + push/badge effects in lite mode.
-  - index.css disables backdrop-filter, glow blur, and simplifies background paints in lite mode.
-  - Verified Playwright loads `/?lite=1` and can capture screenshots + evaluate DOM.
-- **Day/Night palette system**: completed in preview.
-  - Tokenized CSS gradients across `index.css` and `App.css`.
-  - Added `useTimeOfDayTheme()` and an early theme script in `index.html`.
-  - Re-themed SVG icon gradients via CSS variables.
-  - Parameterized icon-source and generated Day + Night PNG sets.
-- **Splash updates (Round 5)**:
-  - Added title “danya & rachel”.
-  - Enlarged heart to fill title-to-credits space without pushing it lower.
-- **Audio UI updates (Round 5)**:
-  - Composer audio-wave icon switched to B3 pink-loop (theme-aware).
-  - Audio playback waveform + play/pause remain V4-locked.
-- **Push notification banner (Round 5)**:
-  - Backend payload title changed to `from my love` to target a strict 2-line content look.
+- **Lite-mode** (`?lite=1`) to unblock Playwright (headless crash mitigation).
+- **iOS keyboard drift:** stabilized with visualViewport logic + re-anchor kicks.
+- **Background layer structural fix:** `.app-frame` contains fixed layers to avoid clipping in scroll container.
+- **P0 iOS bottom bar fix (new RCA):**
+  - Added `.composer-wrap::after` frosted shelf extending past bottom.
+  - Restored `html/body` background-color to `var(--bg-3-light)` to prevent iOS chrome white leaks and eliminate color mismatch artifacts.
+  - Added lite-mode blur override for the new shelf.

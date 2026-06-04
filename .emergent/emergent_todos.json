@@ -1,18 +1,26 @@
 [
   {
-    "content": "Fix #3: Re-add useStableViewportHeight hook + wire gradient CSS to var(--app-stable-h, 100lvh)",
+    "content": "Add `.composer-wrap::after` frosted-glass shelf below the composer pill, extending past screen bottom — iOS Messages style",
     "status": "completed"
   },
   {
-    "content": "Fix #2: Make html/body non-scrollable, move scroll to .app-shell (prevents document overscroll-up green band)",
+    "content": "Add lite-mode override so headless Playwright doesn't crash on the new backdrop-filter",
     "status": "completed"
   },
   {
-    "content": "Fix #1: Add pointerdown re-anchor nudge in addition to focusin (fires earlier than iOS keyboard animation)",
+    "content": "Verify the shelf renders correctly with simulated 34px safe-area-inset-bottom in both day and night themes",
     "status": "completed"
   },
   {
-    "content": "Verify all three in Playwright with simulated iOS keyboard + overscroll",
+    "content": "Restore body+html background-color to `var(--bg-3-light)` (matching `.bg-stage` radial peak) so safe-area zone reads as gradient continuation, not iOS PWA chrome white",
+    "status": "completed"
+  },
+  {
+    "content": "Confirm no top-of-screen regression",
+    "status": "completed"
+  },
+  {
+    "content": "Report fix + RCA to user",
     "status": "completed"
   }
 ]
