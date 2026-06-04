@@ -416,13 +416,51 @@ function Home() {
     // visibly bounced around as the user scrolled the feed.
     // Also re-evaluate when an input gains/loses focus so we don't wait
     // for the resize event (which can lag the keyboard animation slightly).
-    const onFocusEvent = () => {
+    const onFocusEvent = (e) => {
       // Defer one frame so the visualViewport reports its updated height.
       requestAnimationFrame(() => {
         setTimeout(update, 50);
         setTimeout(update, 250);
         setTimeout(update, 500);
       });
+
+      // iOS PWA standalone bug workaround: when the on-screen keyboard
+      // appears, iOS Safari is SUPPOSED to re-anchor every
+      // `position: fixed` element (i.e. our composer-wrap) to the new
+      // visualViewport bottom (= keyboard top). Most of the time it
+      // does. But occasionally iOS caches the element's pre-keyboard
+      // screen position and the composer ends up HIDDEN behind the
+      // keyboard until the user taps off and taps back, which forces
+      // iOS to re-evaluate.
+      //
+      // Force the re-evaluation ourselves by applying an invisible
+      // sub-pixel transform on the composer-wrap for one frame. The
+      // composer-wrap has NO `transform` transition (only `bottom` and
+      // `padding-bottom`) so this is visually a no-op — but iOS treats
+      // it as a layout-mutation on a fixed-position element and is
+      // forced to recompute its anchor against the current
+      // visualViewport. Schedule the kick at THREE checkpoints during
+      // iOS's ~280 ms keyboard slide-up animation so we catch whichever
+      // frame iOS would otherwise have cached stale.
+      if (e.type === 'focusin' && isStandalone) {
+        const kick = () => {
+          const wrap = document.querySelector('.composer-wrap');
+          if (!wrap) return;
+          // Force a synchronous layout read so the next style write
+          // can't be batched away.
+          /* eslint-disable-next-line no-unused-expressions */
+          wrap.offsetHeight;
+          wrap.style.transform = 'translate3d(0, 0, 0.0001px)';
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              wrap.style.transform = '';
+            });
+          });
+        };
+        setTimeout(kick, 30);
+        setTimeout(kick, 180);
+        setTimeout(kick, 350);
+      }
     };
     document.addEventListener('focusin', onFocusEvent, true);
     document.addEventListener('focusout', onFocusEvent, true);
