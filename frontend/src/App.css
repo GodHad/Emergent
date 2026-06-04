@@ -33,10 +33,14 @@
      document. */
   overscroll-behavior: contain;
   position: relative;
-  /* NOT isolation: isolate — we want the .app-frame's BackgroundGradient
-     (a sibling) to paint behind us. */
   text-align: left;
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  /* NO safe-area-inset-bottom padding here — that padding is handled
+     INSIDE `.composer-wrap` (which sits OUTSIDE this scroll container
+     anyway). Previously this rule double-padded — both the shell AND
+     the composer were adding safe-area-inset-bottom, which pushed the
+     composer pill ~34px higher than intended on iPhones with home
+     indicators. The user described this as the composer "hovering way
+     up above the bottom of the page". */
 }
 
 .app-page {

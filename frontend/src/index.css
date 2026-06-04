@@ -138,15 +138,16 @@ body,
 }
 
 html {
-  /* SOLID background only — see the same comment on `body`. The visible
-     gradient is painted by the fixed-position `.bg-stage` element.
-     html now also has `overflow: hidden` and a fixed height so the
-     DOCUMENT itself does NOT scroll — scroll is delegated to a child
-     container (`.app-shell`, see App.css). With no document scroll
-     there is no iOS rubber-band overscroll that can expose this solid
-     `--bg-3` colour at the top or bottom of the screen — fixes the
-     "green / pink / black band visible when scrolling all the way" bug. */
-  background-color: var(--bg-3);
+  /* NO background — the visible gradient is painted entirely by
+     `.bg-stage` (a `position: fixed` layer rendered by
+     `<BackgroundGradient />`). We previously had a solid `--bg-3`
+     fallback here, but it was visible at the home-indicator zone
+     wherever `.bg-stage` got clipped by a stacking-context quirk —
+     the user perceived this as a "green bar at the bottom of the
+     screen". By making html transparent we guarantee the user never
+     sees a solid colour that doesn't match the gradient: either the
+     gradient paints, or (worst case) the iOS chrome default shows. */
+  background-color: transparent;
   overscroll-behavior: none;
   overflow: hidden;
   height: 100%;
@@ -155,19 +156,21 @@ html {
 body {
   font-family: var(--font-sans);
   color: var(--text);
-  /* SOLID `--bg-3` only — visible gradient lives on `.bg-stage`. */
-  background-color: var(--bg-3);
+  /* NO background — see comment on `html`. The visible gradient lives
+     entirely on `.bg-stage`. Body must be transparent so its solid
+     colour cannot bleed through anywhere `.bg-stage` is briefly
+     clipped (e.g. during iOS PWA keyboard transitions, when a
+     scroll-container ancestor temporarily clips fixed children, or in
+     the home-indicator safe-area zone). */
+  background: transparent;
+  background-color: transparent;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  /* Document is non-scrollable; scroll is owned by `.app-shell`. This
-     pair of `overflow: hidden` declarations (html + body) eliminates the
-     iOS document-level rubber-band so the user can NEVER overscroll the
-     page to reveal the solid colour underneath. */
+  /* Document is non-scrollable; scroll is owned by `.app-shell`. */
   overflow: hidden;
   overscroll-behavior: none;
   height: 100%;
   margin: 0;
-  /* Safe-area-inset-bottom is handled inside `.app-shell` now. */
 }
 
 /* NOTE: A previous design had a `body::before` pseudo-element painting
