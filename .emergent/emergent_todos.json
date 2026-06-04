@@ -1,30 +1,26 @@
 [
   {
-    "content": "Remove `.composer-wrap::after` shelf entirely (was creating the 'lighter bar above')",
+    "content": "Add `background-attachment: fixed` to body+html gradient — anchors the gradient to the VIEWPORT (not body's box), so the pixel at any screen position matches `.bg-stage`'s pixel at the same screen position. Eliminates the 'pink bar at bottom' caused by body shrinking and showing the wrong gradient row.",
     "status": "completed"
   },
   {
-    "content": "Replace body's solid `--bg-3-light` with the FULL gradient stack matching `.bg-stage__floor` so the safe-area zone reads as a seamless gradient continuation (no solid 'green bar')",
+    "content": "Change body+html background-color fallback from `var(--bg-1)` (PINK) to `var(--bg-3-light)` (mint/blue) — safety net so if `background-attachment: fixed` fails on some iOS version, the safe-area zone still shows a matching color, not pink",
     "status": "completed"
   },
   {
-    "content": "Mirror the same gradient on `html` for defense in depth",
+    "content": "Replace the setTimeout-450ms-and-800ms keyboard fallback with a 60fps requestAnimationFrame loop running for 900ms after focusin — corrects iOS auto-lift failure within ~16ms (was 450ms+ before, which is exactly the 'flickers up a second after' the user saw)",
     "status": "completed"
   },
   {
-    "content": "Add defensive `ensureAboveKeyboard()` fallback in App.js — measures composer position after iOS keyboard animation, applies manual `--kb-offset` lift if iOS auto-lift failed (addresses 'random open close, textbox hiding behind keyboard')",
+    "content": "Fix incremental over-lift bug: change `current + overshoot` to a direct `--kb-offset = kb` assignment when gap > 80px. CSS transition lag on bottom no longer causes runaway accumulation.",
     "status": "completed"
   },
   {
-    "content": "Add symmetric focusout fallback to force `--kb-offset` back to 0 if iOS doesn't fully reset auto-lift on close",
+    "content": "Add lite-mode override for body/html gradient — keeps Playwright headless rendering performant",
     "status": "completed"
   },
   {
-    "content": "Verify both day and night themes have NO visible bar, with simulated 34px safe-area-inset",
-    "status": "completed"
-  },
-  {
-    "content": "Report to user with deploy instructions + clear next steps",
+    "content": "Report to user",
     "status": "in_progress"
   }
 ]

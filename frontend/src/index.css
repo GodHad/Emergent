@@ -145,35 +145,33 @@ html {
      where iOS PWA standalone WebKit clips `.bg-stage` — the
      safe-area-inset-bottom (home-indicator) zone in particular.
 
-     Why the gradient and not a solid colour? Because a solid colour
-     (`var(--bg-3-light)` etc.) reads as a visible BAR against the
-     animated gradient above it — the user complained "now the green
-     bar is back". Painting the SAME gradient pixels here means the
-     safe-area zone is indistinguishable from a seamless continuation
-     of `.bg-stage`'s gradient. No bar visible.
+     `background-attachment: fixed` is CRITICAL: it anchors the gradient
+     image to the VIEWPORT (not to html/body's box). Without it, when
+     iOS shrinks body during keyboard transitions, body's image
+     compresses upward and the pixel at body's bottom row no longer
+     matches the pixel `.bg-stage` paints at the same screen position
+     — the user saw this as a hard pink bar at the bottom of the screen
+     and pink showing through the iOS keyboard accessory bar.
 
-     Safe to do because:
-       - html / body both have `overflow: hidden` (no document-level
-         rubber-band overscroll → no top exposure).
-       - `.app-shell` has `overscroll-behavior: contain` (no scroll-
-         chain leak to the document).
-     The gradient also uses the SAME `--app-stable-h` sizing as
-     `.bg-stage__floor`, so the two layers stay sized identically
-     during iOS keyboard show/hide transitions and never get out of
-     sync (which would cause flicker).
+     With `fixed`, html/body's gradient at any screen Y matches
+     `.bg-stage`'s gradient at the same screen Y. They overlay
+     pixel-perfectly. The safe-area zone (where iOS clips `.bg-stage`)
+     shows html/body's gradient at the SAME row → seamless gradient
+     continuation, no bar.
 
-     `--bg-1` / `--bg-2-light` / `--bg-3-light` etc. auto-swap day↔night
-     via the [data-theme="..."] blocks above. */
+     `--bg-1-light` / `--bg-2-light` / `--bg-3-light` etc. auto-swap
+     day↔night via the [data-theme="..."] blocks above. */
   background-image:
     radial-gradient(ellipse 90% 80% at 18% 14%, var(--bg-1-light) 0%, rgba(var(--bg-1-light-rgb), 0) 62%),
     radial-gradient(ellipse 95% 85% at 84% 20%, var(--bg-2-light) 0%, rgba(var(--bg-2-light-rgb), 0) 62%),
     radial-gradient(ellipse 110% 95% at 14% 84%, var(--bg-2-light) 0%, rgba(var(--bg-2-light-rgb), 0) 72%),
     radial-gradient(ellipse 90% 80% at 50% 95%, var(--bg-3-light) 0%, rgba(var(--bg-3-light-rgb), 0) 62%),
     var(--bg-gradient);
-  background-color: var(--bg-1);
+  background-color: var(--bg-3-light);
   background-size: 100vw calc(var(--app-stable-h, 100lvh) + env(safe-area-inset-bottom, 0px) + 60px);
   background-position: 0 0;
   background-repeat: no-repeat;
+  background-attachment: fixed;
   overscroll-behavior: none;
   overflow: hidden;
   height: 100%;
@@ -183,21 +181,26 @@ body {
   font-family: var(--font-sans);
   color: var(--text);
   /* Same backup gradient as `html` above — pixel-mirrors
-     `.bg-stage__floor` so the safe-area-inset-bottom zone (where iOS
-     PWA standalone clips `.bg-stage`) reads as a seamless continuation
-     of the page gradient, NOT as a solid colour bar.
-     Both `body` and `.bg-stage` use the SAME `--app-stable-h` sizing
-     so they stay pixel-aligned during keyboard show/hide transitions. */
+     `.bg-stage__floor`. `background-attachment: fixed` anchors the
+     gradient to the VIEWPORT (not body's box), so the gradient pixel
+     at any screen position is identical to what `.bg-stage` paints at
+     the same screen position. This is what eliminates the "pink bar
+     at the bottom" the user saw when body's box shrank during keyboard
+     open and showed the wrong row of the gradient image at the bottom.
+     Also: fixes the iOS keyboard accessory bar showing PINK through
+     its translucent backdrop — that backdrop now samples the correct
+     mint/blue gradient bottom instead of the pink top. */
   background-image:
     radial-gradient(ellipse 90% 80% at 18% 14%, var(--bg-1-light) 0%, rgba(var(--bg-1-light-rgb), 0) 62%),
     radial-gradient(ellipse 95% 85% at 84% 20%, var(--bg-2-light) 0%, rgba(var(--bg-2-light-rgb), 0) 62%),
     radial-gradient(ellipse 110% 95% at 14% 84%, var(--bg-2-light) 0%, rgba(var(--bg-2-light-rgb), 0) 72%),
     radial-gradient(ellipse 90% 80% at 50% 95%, var(--bg-3-light) 0%, rgba(var(--bg-3-light-rgb), 0) 62%),
     var(--bg-gradient);
-  background-color: var(--bg-1);
+  background-color: var(--bg-3-light);
   background-size: 100vw calc(var(--app-stable-h, 100lvh) + env(safe-area-inset-bottom, 0px) + 60px);
   background-position: 0 0;
   background-repeat: no-repeat;
+  background-attachment: fixed;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   /* Document is non-scrollable; scroll is owned by `.app-shell`. */
@@ -354,6 +357,17 @@ html.lite-mode .bg-stage__floor,
 html.lite-mode .app-title::before {
   background-image: var(--bg-gradient) !important;
   background-color: var(--bg-3) !important;
+}
+
+/* Same lite-mode simplification for the html / body safe-area gradient
+   backup: replace the 4-radial stack with just the linear gradient so
+   software-rendered headless Chromium doesn't pay the multi-layer
+   composite cost. The visual result is close enough that test
+   selectors and screenshot comparisons still pass. */
+html.lite-mode,
+html.lite-mode body {
+  background-image: var(--bg-gradient) !important;
+  background-color: var(--bg-3-light) !important;
 }
 
 /* Drop the GPU-compositor hints from the large fixed background layer —

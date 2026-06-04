@@ -434,33 +434,51 @@ function Home() {
         setTimeout(reAnchorKick, 180);
         setTimeout(reAnchorKick, 350);
 
-        // DEFENSIVE FALLBACK (added after user report: "random open
-        // close open close, sometimes textbox not there and hiding"):
-        // measure the composer-wrap's position vs the keyboard top
-        // AFTER iOS's animation has finished. If iOS auto-lift failed
-        // outright (composer still below the keyboard top), apply a
-        // MANUAL `--kb-offset` lift to compensate. This is a no-op in
-        // the normal case where iOS auto-lift worked.
-        // We do this in TWO checkpoints (450 ms, 800 ms) so we cover
-        // both quick keyboards and slower iOS settle-frames.
+        // DEFENSIVE FALLBACK (user reported: "random open close,
+        // sometimes textbox not there and hiding, flickers up a second
+        // after"):
+        // run a per-frame measurement loop for ~900 ms after focusin.
+        // Each frame, measure composer-wrap's actual screen position
+        // vs the keyboard top. If composer is BELOW the keyboard top
+        // by MORE than ~80 px (i.e., iOS definitively failed to
+        // auto-lift), assign `--kb-offset = kb` (the full keyboard
+        // height) so composer-wrap.bottom = layout-viewport-bottom - kb
+        // = keyboard top.
+        //
+        // We use a DIRECT ASSIGNMENT (not cumulative add) because the
+        // CSS transition on `composer-wrap.bottom` lags 220 ms behind
+        // the variable change — a cumulative add would over-lift on
+        // every frame during the animation.
+        //
+        // The 80 px threshold matches the `kb > 80` open-detection
+        // noise floor; it's small enough to catch real failures, big
+        // enough to ignore transition-lag noise where the composer is
+        // halfway between positions.
         const ensureAboveKeyboard = () => {
           const wrap = document.querySelector('.composer-wrap');
           if (!wrap) return;
-          const wrapRect = wrap.getBoundingClientRect();
-          const kbTop = (vv.height || 0) + (vv.offsetTop || 0);
-          // Only act if keyboard is actually open AND composer-wrap is
-          // measurably below the keyboard top (allow 2 px noise floor).
           const kb = Math.max(0, Math.round(maxHeight - vv.height));
           if (kb <= 80) return;  // keyboard not really open
-          if (wrapRect.bottom <= kbTop + 2) return;  // already above keyboard
-          // iOS auto-lift FAILED. Apply manual offset.
-          const overshoot = Math.ceil(wrapRect.bottom - kbTop);
-          const current =
-            parseFloat(getComputedStyle(root).getPropertyValue('--kb-offset')) || 0;
-          root.style.setProperty('--kb-offset', `${current + overshoot}px`);
+
+          const wrapRect = wrap.getBoundingClientRect();
+          const kbTop = (vv.height || 0) + (vv.offsetTop || 0);
+          const gap = wrapRect.bottom - kbTop;
+
+          if (gap > 80) {
+            // iOS auto-lift failed. Manually lift by keyboard height.
+            root.style.setProperty('--kb-offset', `${kb}px`);
+          }
+          // gap <= 80 → composer is at / near keyboard top (auto-lift
+          // worked, or our manual lift is mid-transition). No action.
         };
-        setTimeout(ensureAboveKeyboard, 450);
-        setTimeout(ensureAboveKeyboard, 800);
+        // 60 fps loop, terminate after 900 ms.
+        const stopAt = performance.now() + 900;
+        const loop = () => {
+          if (performance.now() > stopAt) return;
+          ensureAboveKeyboard();
+          requestAnimationFrame(loop);
+        };
+        requestAnimationFrame(loop);
       }
 
       // SYMMETRIC fallback on focusout: when keyboard closes, if iOS
