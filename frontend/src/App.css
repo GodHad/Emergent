@@ -501,25 +501,27 @@
 
 /* Composer */
 .composer-wrap {
-  /* `position: absolute` (NOT fixed) — the composer is now anchored to
+  /* `position: absolute` (NOT fixed) — the composer is anchored to
      `.app-frame`, which is itself `position: fixed; inset: 0` (i.e.
      locked to the layout viewport). This indirection sidesteps iOS
-     Safari's long-standing "fixed-drift" bug: in PWA standalone mode
-     iOS visually drags `position: fixed` elements during touch / scroll
-     gestures even when their CSS coordinates aren't changing. The user
-     experienced this as the composer pill "floating around the screen"
-     during scroll with the keyboard open.
-     With `.app-frame` as the viewport-locked anchor and the composer
-     positioned RELATIVE to that frame, iOS has no fixed-positioning
-     coordinates to perturb — the composer is physically tethered to
-     the frame's bottom edge and can't drift. */
+     Safari's long-standing "fixed-drift" bug.
+     CRITICALLY: `bottom` is HARDCODED to 0 and DOES NOT CHANGE for
+     keyboard show / hide. Keyboard avoidance is implemented entirely
+     via `transform: translate3d(0, -kbY, 0)` (see the `transform`
+     declaration below). The reason: changing `bottom` triggers layout
+     re-flow on every keyboard event, and iOS Safari in PWA standalone
+     hijacks those re-flows during touch / scroll gestures — visually
+     dragging the composer with the user's finger even though no JS
+     wants it moved. By keeping the LAYOUT position frozen at
+     `bottom: 0` and shifting position purely through the GPU
+     compositor (`transform`), the composer is invisible to iOS's
+     scroll-tracker and can't drift. This is the documented
+     "VisualViewport + translateY" pattern for iOS PWA keyboard
+     handling. */
   position: absolute;
   left: 0;
   right: 0;
-  /* Lift above the iOS keyboard when it's open. --kb-offset is set from
-     App.js via the visualViewport API.  When the keyboard is closed it's
-     0, so the composer sits at the natural bottom edge as usual. */
-  bottom: var(--kb-offset, 0px);
+  bottom: 0;
   z-index: 30;
   display: flex;
   justify-content: center;
@@ -527,8 +529,16 @@
      is closed, and collapses to 0 when the keyboard is open (so the pill
      sits flush against the keyboard top). Toggled from App.js. */
   padding: 12px 16px var(--composer-bottom-pad, max(env(safe-area-inset-bottom), 12px));
+  /* Keyboard lift via GPU transform — compositor-only, no layout reflow.
+     `--kb-offset` is 0 when the keyboard is closed and the keyboard
+     height (~280 px) when it's open; the negative sign translates the
+     composer UPWARD so the bottom edge of the composer sits flush
+     against the top edge of the keyboard. translate3d (not translateY)
+     to GUARANTEE GPU compositing on every WebKit version. */
+  transform: translate3d(0, calc(-1 * var(--kb-offset, 0px)), 0);
+  -webkit-transform: translate3d(0, calc(-1 * var(--kb-offset, 0px)), 0);
   transition:
-    bottom 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
     padding-bottom 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
   /* Transparent — the pill itself has its own translucent backdrop.
      The page background (body's gradient + `.bg-stage`) reads through
@@ -536,13 +546,9 @@
      gradient continuation rather than a visible "shelf" bar. */
   background: transparent;
   pointer-events: none;
-  /* Force a dedicated GPU compositor layer for the composer. On iOS
-     Safari this ALSO helps stabilise the element's position during
-     touch / scroll gestures — the layer is composited independently
-     and isn't shoved around by the renderer's scroll-tracking layer
-     (which is what causes the "floating" effect during scroll). */
-  transform: translateZ(0);
-  -webkit-transform: translateZ(0);
+  /* GPU-layer hints: tells WebKit to promote this element to its own
+     compositor surface so the `transform` is purely GPU-side and the
+     element is never re-rasterised during scroll. */
   will-change: transform;
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;

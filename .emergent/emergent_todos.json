@@ -1,26 +1,18 @@
 [
   {
-    "content": "Fix composer floating: change .app-frame to fixed/inset:0, change .composer-wrap to position:absolute + GPU hints",
+    "content": "Switch composer keyboard-offset from `bottom: var(--kb-offset)` to `transform: translate3d(0, -kbY, 0)` so position is GPU-compositor-only, immune to iOS scroll-drift",
     "status": "completed"
   },
   {
-    "content": "Fix white bar at bottom: add safe-area paint nudge to SplashScreen on dismiss (using .app-shell scrollTop)",
+    "content": "Replace splash-dismiss paint nudge with the historical body-resize + window.scrollTo recipe (body min-height: 101vh, scrollTo(0,1), revert) — done WHILE splash is still covering the screen so any flicker is hidden",
     "status": "completed"
   },
   {
-    "content": "Remove redundant scrollIntoView from Composer.js onFocus (fights with visualViewport lift)",
+    "content": "Build verification (esbuild) — no compile errors",
     "status": "completed"
   },
   {
-    "content": "Lint check (esbuild) — no compilation errors",
+    "content": "Hand off (no Playwright this time per user)",
     "status": "completed"
-  },
-  {
-    "content": "Verify in preview with ?lite=1 (Playwright screenshot) — layout still renders correctly",
-    "status": "completed"
-  },
-  {
-    "content": "Hand off to user with explicit redeploy + iOS cache-clear instructions",
-    "status": "in_progress"
   }
 ]

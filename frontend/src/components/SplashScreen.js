@@ -33,77 +33,79 @@ export const SplashScreen = () => {
   // (the home-indicator strip at the very bottom of the screen) renders
   // as a SOLID WHITE STRIP on first paint, regardless of what the page
   // is supposed to be drawing there. It stays white until WebKit
-  // receives a viewport-mutation signal — historically the easiest
-  // trigger was a `window.scrollTo()` call, which forced the renderer
-  // to re-evaluate the painted regions and the strip would never come
-  // back for the rest of the session.
+  // receives a viewport-mutation signal that forces it to re-evaluate
+  // the painted regions.
   //
-  // PREVIOUS APPROACH (no longer works):
-  //   The page used to add 80 px of body slack, call window.scrollTo(0, 1),
-  //   then strip the slack. That worked because the document was
-  //   scrollable. Once the document was locked non-scrollable
-  //   (html / body `overflow: hidden` — needed to kill iOS rubber-band
-  //   overscroll exposing the page background colour), window.scrollTo
-  //   became a no-op and the white strip came back permanently.
+  // HISTORICAL WORKING RECIPE (used to fix this same bug in a prior
+  // version of the app):
   //
-  // CURRENT APPROACH:
-  //   Run the paint nudge AFTER the splash dismisses (i.e. when the
-  //   black `position: fixed; inset: 0` splash overlay is gone and the
-  //   user would otherwise see the bug). Two complementary triggers,
-  //   both safe and cheap:
+  //   1. Make the body TALLER than the viewport — `min-height: 101vh`.
+  //   2. Also temporarily allow html / body to overflow scrollably
+  //      (they're permanently `overflow: hidden` in our CSS).
+  //   3. `window.scrollTo(0, 1)` — actually moves document scroll
+  //      position by 1 px because body is now tall enough to scroll.
+  //   4. Next animation frame: revert all three (scroll back to 0,
+  //      restore overflow, strip the min-height).
   //
-  //     1. Toggle `.app-shell.scrollTop` by 1 px and back. `.app-shell`
-  //        IS scrollable (it owns scroll for the entire app now), so
-  //        WebKit sees a real scroll event and re-evaluates the paint
-  //        regions — including the safe-area-inset-bottom strip.
+  //   The COMBINATION of body resize + real scroll event is what
+  //   triggers iOS to repaint the safe-area-inset-bottom strip.
+  //   A pure scroll without the body resize does nothing (no actual
+  //   scroll happens because body fits viewport). A pure body resize
+  //   without the scroll doesn't ALWAYS trigger the repaint either.
+  //   BOTH ingredients are needed.
   //
-  //     2. Briefly mutate `.bg-stage`'s `transform` property
-  //        (`translateZ(0)` → `translateZ(0.001px)` → back). This
-  //        forces iOS Safari to recomposite the GPU layer that paints
-  //        the gradient background — which is the layer we WANT painted
-  //        into the safe area. Defence in depth in case the scroll
-  //        trigger alone doesn't unstick the paint cache on a
-  //        particular iOS version.
+  // TIMING — run WHILE THE SPLASH IS COVERING THE SCREEN:
+  //   The 5 s splash overlay is `position: fixed; inset: 0; background:
+  //   #000` (black, full-screen). Anything that happens behind it is
+  //   invisible to the user — including the 1 px scroll glitch. So we
+  //   trigger the nudge ~500 ms after the splash mounts, well within
+  //   the 5 s splash window, and the user never sees the flicker. By
+  //   the time the splash dismisses 4.5 s later, the safe-area strip
+  //   has been repainted with the gradient and stays correct for the
+  //   rest of the session.
   //
-  // The nudges run on the FIRST FRAME after the splash hides
-  // (`requestAnimationFrame` inside a `useEffect` that fires on visible
-  // → false). The user never perceives the 1 px scroll because the
-  // chat-feed sits below the title and the title is fixed.
+  // PWA-ONLY: only runs when `visible` is true (which is itself only
+  // true in standalone PWA mode — see the `useState` initialiser
+  // above). Web users never have the bug AND never see the nudge.
   useEffect(() => {
-    if (visible) return undefined;
-    if (typeof window === 'undefined') return undefined;
-    // Wait one frame so that React has actually unmounted the splash
-    // overlay and iOS Safari has committed the paint that exposes the
-    // (currently white) safe-area zone — we want to nudge the renderer
-    // AFTER the bug is visually present, otherwise the trigger may be
-    // batched with the splash dismissal and not fire at all.
-    const rafId = window.requestAnimationFrame(() => {
+    if (!visible || typeof window === 'undefined') return undefined;
+
+    const t = window.setTimeout(() => {
       try {
-        const sc = document.querySelector('.app-shell');
-        if (sc) {
-          const original = sc.scrollTop;
-          sc.scrollTop = original + 1;
-          // Restore on the very next frame so the user can't perceive
-          // the 1 px movement.
+        const html = document.documentElement;
+        const body = document.body;
+        const savedHtmlOverflow = html.style.overflow;
+        const savedBodyOverflow = body.style.overflow;
+        const savedBodyMinHeight = body.style.minHeight;
+
+        // Step 1+2: make body / html temporarily scrollable AND tall
+        // enough that a real scroll can happen.
+        html.style.overflow = 'auto';
+        body.style.overflow = 'auto';
+        body.style.minHeight = '101vh';
+
+        // Step 3: real scroll event (1 px is enough — iOS only needs
+        // ANY non-zero scroll to re-evaluate paint regions).
+        window.scrollTo(0, 1);
+
+        // Step 4: revert everything on the next animation frame so the
+        // page resumes its normal non-scrollable layout. Two RAFs deep
+        // so iOS has actually committed the scroll-induced repaint
+        // before we tear it down.
+        window.requestAnimationFrame(() => {
           window.requestAnimationFrame(() => {
-            sc.scrollTop = original;
+            window.scrollTo(0, 0);
+            html.style.overflow = savedHtmlOverflow;
+            body.style.overflow = savedBodyOverflow;
+            body.style.minHeight = savedBodyMinHeight;
           });
-        }
-        const bg = document.querySelector('.bg-stage');
-        if (bg) {
-          const prevTransform = bg.style.transform;
-          bg.style.transform = 'translateZ(0.001px)';
-          window.requestAnimationFrame(() => {
-            bg.style.transform = prevTransform || '';
-          });
-        }
+        });
       } catch (_e) {
-        /* no-op — paint nudge is best-effort. */
+        /* no-op — paint nudge is best-effort, never block splash dismiss. */
       }
-    });
-    return () => {
-      window.cancelAnimationFrame(rafId);
-    };
+    }, 500); // Well within the 5 s splash window.
+
+    return () => window.clearTimeout(t);
   }, [visible]);
 
   if (!visible) return null;
