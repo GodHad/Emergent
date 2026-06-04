@@ -889,15 +889,33 @@ function Home() {
   };
 
   return (
-    <div className="app-shell" data-testid={CHAT.page}>
+    <div className="app-frame" data-testid={CHAT.page}>
+      {/* SplashScreen, BackgroundGradient, and the canvases are all
+          `position: fixed` full-screen layers. They MUST NOT be
+          descendants of `.app-shell` because `.app-shell` is
+          `overflow-y: auto` — and iOS Safari clips `position: fixed`
+          descendants to their nearest scrolling ancestor. That clipping
+          is what was leaving a green bar at the bottom (body's solid
+          --bg-3 showing where the gradient was cut off) and what made
+          the gradient appear to "stop" behind the composer pill. By
+          putting them as direct children of the non-scrolling
+          `.app-frame` wrapper, they extend correctly to every edge of
+          the screen including the safe-area-inset zones. */}
       <SplashScreen />
       {!liteMode && <BackgroundGradient />}
       {!skipCanvases && <SparkleRainCanvas />}
       {!skipCanvases && <CursorTrail />}
-      <div className="app-page">
-        <h1 className="app-title" data-testid={CHAT.title}>
-          danya 🖤 rachel
-        </h1>
+      {/* Title is FIXED at the top of the viewport, OUTSIDE
+          `.app-shell` so that iOS's rubber-band overscroll inside the
+          shell cannot move it. Background-paints the same gradient pixels
+          as `.bg-stage` via `.app-title::before`, so the strip looks like
+          a continuation of the page gradient. The `.app-page` reserves
+          space for it via padding-top. */}
+      <h1 className="app-title" data-testid={CHAT.title}>
+        danya 🖤 rachel
+      </h1>
+      <div className="app-shell">
+        <div className="app-page">
         {showNotifBtn && (
           <button
             type="button"
@@ -940,6 +958,7 @@ function Home() {
           })}
           <li ref={feedEndRef} aria-hidden="true" />
         </ul>
+        </div>
       </div>
       <Composer onSent={handleSent} deviceId={deviceId} />
       <Toaster richColors position="top-center" />
