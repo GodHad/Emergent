@@ -557,20 +557,22 @@ export const Composer = ({ onSent, deviceId }) => {
                   ? { fontSize: `${placeholderFontPx}px` }
                   : undefined
               }
-              onFocus={(e) => {
-                // iOS PWA safety net: when the keyboard appears, make sure
-                // the textarea remains visible by asking the browser to
-                // scroll it into view. visualViewport-based composer
-                // lifting (in App.js) is the primary mechanism; this is a
-                // backup in case visualViewport isn't reporting correctly.
-                const el = e.currentTarget;
-                setTimeout(() => {
-                  try {
-                    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-                  } catch (_e) {
-                    /* no-op */
-                  }
-                }, 320);
+              onFocus={() => {
+                /* Intentionally no-op.
+                   Previously this handler called `scrollIntoView({block:
+                   'center'})` 320 ms after focus as a safety net to keep
+                   the textarea visible above the keyboard. With the
+                   composer now `position: absolute` inside a viewport-
+                   locked `.app-frame` (see App.css) AND the visualViewport
+                   listener in App.js committing `--kb-offset` once the
+                   keyboard settles, the composer is ALREADY guaranteed
+                   to sit directly above the keyboard. Calling
+                   scrollIntoView on top of that introduces a competing
+                   programmatic scroll that iOS Safari (PWA standalone)
+                   was using to drag the fixed-positioned ancestor — which
+                   the user perceived as the composer "floating around"
+                   during scroll. Removing this handler eliminates that
+                   source of motion entirely. */
               }}
               rows={1}
               data-testid={CHAT.composerInput}

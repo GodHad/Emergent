@@ -28,37 +28,82 @@ export const SplashScreen = () => {
 
   // One-time iOS PWA safe-area paint fix.
   //
-  // iOS PWA standalone mode has a well-known bug where the area around
-  // `env(safe-area-inset-bottom)` renders as a white strip on first paint
-  // until the user (or the app) triggers a scroll — that ONE scroll forces
-  // iOS to repaint the bottom safe-area region with the page's actual
-  // background, and the white strip never comes back for the rest of the
-  // session.
+  // iOS PWA standalone mode has a well-known WebKit bug: with
+  // `viewport-fit=cover` set, the `env(safe-area-inset-bottom)` region
+  // (the home-indicator strip at the very bottom of the screen) renders
+  // as a SOLID WHITE STRIP on first paint, regardless of what the page
+  // is supposed to be drawing there. It stays white until WebKit
+  // receives a viewport-mutation signal — historically the easiest
+  // trigger was a `window.scrollTo()` call, which forced the renderer
+  // to re-evaluate the painted regions and the strip would never come
+  // back for the rest of the session.
   //
-  // We perform that scroll WHILE THE SPLASH IS COVERING THE SCREEN, so
-  // the user never sees the white strip OR the scroll motion. The scroll
-  // needs the body to be slightly taller than the viewport (no scroll
-  // happens otherwise), so we temporarily add 80 px of body slack JUST
-  // for the duration of the nudge, then strip it back off. After the
-  // nudge the body is back to normal height — so the composer is never
-  // dragged by iOS's auto-scroll-on-focus bug (that bug only fires when
-  // body remains taller than viewport, which is what the previous
-  // implementation accidentally left in place permanently).
-  // Safe-area paint-nudge — kept for backwards compat but now mostly
-  // a no-op. With the document non-scrollable (html / body
-  // `overflow: hidden`), window.scrollTo() has no effect anymore.
-  // The two-step "scroll-nudge" trick used to force iOS to repaint
-  // the safe-area-inset-bottom region after the splash; without the
-  // document scrolling, iOS no longer needs the kick because the
-  // gradient layer (.bg-stage) is `position: fixed` and reliably
-  // covers the safe area without depending on a scroll-triggered
-  // repaint. We keep the effect for the timing structure only
-  // (allows other splash-finishing logic to hang off it if needed).
+  // PREVIOUS APPROACH (no longer works):
+  //   The page used to add 80 px of body slack, call window.scrollTo(0, 1),
+  //   then strip the slack. That worked because the document was
+  //   scrollable. Once the document was locked non-scrollable
+  //   (html / body `overflow: hidden` — needed to kill iOS rubber-band
+  //   overscroll exposing the page background colour), window.scrollTo
+  //   became a no-op and the white strip came back permanently.
+  //
+  // CURRENT APPROACH:
+  //   Run the paint nudge AFTER the splash dismisses (i.e. when the
+  //   black `position: fixed; inset: 0` splash overlay is gone and the
+  //   user would otherwise see the bug). Two complementary triggers,
+  //   both safe and cheap:
+  //
+  //     1. Toggle `.app-shell.scrollTop` by 1 px and back. `.app-shell`
+  //        IS scrollable (it owns scroll for the entire app now), so
+  //        WebKit sees a real scroll event and re-evaluates the paint
+  //        regions — including the safe-area-inset-bottom strip.
+  //
+  //     2. Briefly mutate `.bg-stage`'s `transform` property
+  //        (`translateZ(0)` → `translateZ(0.001px)` → back). This
+  //        forces iOS Safari to recomposite the GPU layer that paints
+  //        the gradient background — which is the layer we WANT painted
+  //        into the safe area. Defence in depth in case the scroll
+  //        trigger alone doesn't unstick the paint cache on a
+  //        particular iOS version.
+  //
+  // The nudges run on the FIRST FRAME after the splash hides
+  // (`requestAnimationFrame` inside a `useEffect` that fires on visible
+  // → false). The user never perceives the 1 px scroll because the
+  // chat-feed sits below the title and the title is fixed.
   useEffect(() => {
-    if (!visible || typeof window === 'undefined') return undefined;
-    // Intentionally empty — splash repaint is now handled by the
-    // permanent .bg-stage layer with no document scroll involved.
-    return undefined;
+    if (visible) return undefined;
+    if (typeof window === 'undefined') return undefined;
+    // Wait one frame so that React has actually unmounted the splash
+    // overlay and iOS Safari has committed the paint that exposes the
+    // (currently white) safe-area zone — we want to nudge the renderer
+    // AFTER the bug is visually present, otherwise the trigger may be
+    // batched with the splash dismissal and not fire at all.
+    const rafId = window.requestAnimationFrame(() => {
+      try {
+        const sc = document.querySelector('.app-shell');
+        if (sc) {
+          const original = sc.scrollTop;
+          sc.scrollTop = original + 1;
+          // Restore on the very next frame so the user can't perceive
+          // the 1 px movement.
+          window.requestAnimationFrame(() => {
+            sc.scrollTop = original;
+          });
+        }
+        const bg = document.querySelector('.bg-stage');
+        if (bg) {
+          const prevTransform = bg.style.transform;
+          bg.style.transform = 'translateZ(0.001px)';
+          window.requestAnimationFrame(() => {
+            bg.style.transform = prevTransform || '';
+          });
+        }
+      } catch (_e) {
+        /* no-op — paint nudge is best-effort. */
+      }
+    });
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
   }, [visible]);
 
   if (!visible) return null;

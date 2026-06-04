@@ -1,22 +1,26 @@
 [
   {
-    "content": "Remove `.safe-area-strip-bottom` div + CSS — it was painting solid mint into the home-indicator zone, which the user saw as the 'green bar'",
+    "content": "Fix composer floating: change .app-frame to fixed/inset:0, change .composer-wrap to position:absolute + GPU hints",
     "status": "completed"
   },
   {
-    "content": "Revert body + html background-color to `transparent` (no mint fallback) so even if `background-attachment: fixed` fails, nothing solid shows",
+    "content": "Fix white bar at bottom: add safe-area paint nudge to SplashScreen on dismiss (using .app-shell scrollTop)",
     "status": "completed"
   },
   {
-    "content": "Add `kbLocked` flag in keyboard handler — once iOS keyboard is detected as open (kb > 80), no further focusin events can trigger composer movement until focusout fires",
+    "content": "Remove redundant scrollIntoView from Composer.js onFocus (fights with visualViewport lift)",
     "status": "completed"
   },
   {
-    "content": "Reduce focusin scheduled updates from 5 timeouts to 2 (100ms + 400ms) so the lock kicks in earlier",
+    "content": "Lint check (esbuild) — no compilation errors",
     "status": "completed"
   },
   {
-    "content": "Report final state to user with realistic expectations",
+    "content": "Verify in preview with ?lite=1 (Playwright screenshot) — layout still renders correctly",
+    "status": "completed"
+  },
+  {
+    "content": "Hand off to user with explicit redeploy + iOS cache-clear instructions",
     "status": "in_progress"
   }
 ]
