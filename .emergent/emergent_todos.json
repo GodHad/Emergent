@@ -1,26 +1,30 @@
 [
   {
-    "content": "Switch viewport meta from `interactive-widget=resizes-content` to `overlays-content` — body no longer shrinks when keyboard opens, eliminating the whole 'gradient compresses and wrong row shows at bottom' bug class",
+    "content": "Switch `apple-mobile-web-app-status-bar-style` to `default` (per user's explicit request) — lets theme-color control the iOS chrome",
     "status": "completed"
   },
   {
-    "content": "Simplify keyboard logic: ALWAYS apply `--kb-offset = kb` when keyboard open (no isStandalone branch). Replaced reAnchorKick hacks + ensureAboveKeyboard fallback with a single deterministic update loop — no reliance on iOS auto-lift",
+    "content": "STRICT-LOCK keyboard handling: remove ALL viewport-event listeners that touched `--kb-offset`. Only focus events (focusin/focusout) update the composer position. Composer is now COMPLETELY locked during scroll, drag, momentum, overscroll — nothing moves it until focus changes.",
     "status": "completed"
   },
   {
-    "content": "Add visualViewport.scroll listener + 60fps focusin polling loop — composer follows keyboard within ~16ms",
+    "content": "Remove the visualViewport.scroll listener (was causing the text-box to bounce during scroll — every scroll event recomputed kb-offset)",
     "status": "completed"
   },
   {
-    "content": "Add dynamic `<meta name=\"theme-color\">` update via JS — sets iOS chrome color to `--bg-3-light` (mint day / blue night) so any pixel iOS doesn't paint via web content gets a matching color from iOS itself",
+    "content": "Remove the 60fps requestAnimationFrame loop (was over-eager; ran during every scroll within its 600ms window)",
     "status": "completed"
   },
   {
-    "content": "Add belt-and-suspenders `<div class=\"safe-area-strip-bottom\">` painted with `var(--bg-3-light)` and positioned with `bottom: 0; height: env(safe-area-inset-bottom)` — explicit guaranteed paint into the home-indicator zone",
+    "content": "Use document.activeElement to determine keyboard state (more reliable than guessing from viewport height changes alone)",
     "status": "completed"
   },
   {
-    "content": "Report aggressive plan to user",
+    "content": "Keep passive vv.resize listener for maxHeight tracking only — doesn't touch kb-offset",
+    "status": "completed"
+  },
+  {
+    "content": "Report back to user with the LOCKED behavior + status-bar change + retest instructions",
     "status": "in_progress"
   }
 ]

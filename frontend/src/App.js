@@ -308,19 +308,24 @@ function Home() {
   // VIEWPORT META MODE: this codebase uses `interactive-widget=overlays-content`
   // (see /app/frontend/public/index.html). In overlays-content mode:
   //   • Layout viewport DOES NOT shrink when the keyboard appears.
-  //   • iOS does NOT auto-lift `position: fixed` elements — they stay at
-  //     `bottom: 0` of the (unchanged) layout viewport, i.e., behind the
-  //     keyboard. We MUST lift them manually.
+  //   • iOS does NOT auto-lift `position: fixed` elements.
   //   • visualViewport.height DOES shrink, reporting the keyboard region.
-  //   • body's box stays full-size → body's gradient never compresses
-  //     (this is what eliminates the "pink row at the bottom" bug class
-  //     that resizes-content caused).
+  //   • body's box stays full-size → body's gradient never compresses.
   //
-  // Strategy: track the MAXIMUM visualViewport height we've ever seen as
-  // our "screen height" baseline. (max − current) ≈ keyboard height.
-  // Set `--kb-offset = kb` ALWAYS when keyboard is open, regardless of
-  // standalone vs browser — deterministic, no reliance on flaky iOS
-  // auto-lift heuristics.
+  // STRICT LOCK STRATEGY (user requirement: "text box should not move at
+  // all when scrolling"):
+  //   • We ONLY update `--kb-offset` on actual focus events (focusin /
+  //     focusout). We DO NOT listen to visualViewport.scroll or
+  //     visualViewport.resize for offset changes — those events fire
+  //     during normal page scrolling (Safari URL-bar toggle, iOS
+  //     accessory-bar movement, momentum overscroll, etc.) and would
+  //     bounce the composer around.
+  //   • A single passive `vv.resize` listener tracks `maxHeight` (the
+  //     largest visual viewport we've ever seen → our screen-height
+  //     baseline) but DOES NOT touch `--kb-offset`. The next focus
+  //     event will use the updated maxHeight.
+  //   • Result: between focus events the composer is COMPLETELY
+  //     LOCKED. Scrolling, dragging, momentum — nothing moves it.
   useEffect(() => {
     if (typeof window === 'undefined' || !window.visualViewport) return undefined;
 
@@ -328,80 +333,71 @@ function Home() {
     const vv = window.visualViewport;
     let maxHeight = vv.height;
 
-    const update = () => {
-      // Whenever we see a TALLER visual viewport, that's a new max (i.e.
-      // the keyboard just collapsed and we now know the real screen size).
+    // Passive maxHeight tracker — updates the baseline whenever we see a
+    // taller viewport (keyboard just closed, orientation change, etc.).
+    // Crucially does NOT touch `--kb-offset`.
+    const trackMaxOnly = () => {
       if (vv.height > maxHeight) maxHeight = vv.height;
+    };
+    vv.addEventListener('resize', trackMaxOnly);
+
+    // The actual offset update — runs ONLY on focus events.
+    const applyKbOffset = () => {
+      const focused = document.activeElement;
+      const isEditable =
+        focused &&
+        (focused.tagName === 'INPUT' ||
+          focused.tagName === 'TEXTAREA' ||
+          focused.isContentEditable);
+
+      if (!isEditable) {
+        // Nothing focused → keyboard is definitely closed.
+        root.style.setProperty('--kb-offset', '0px');
+        root.style.setProperty(
+          '--composer-bottom-pad',
+          'max(env(safe-area-inset-bottom), 12px)',
+        );
+        return;
+      }
+
+      // Editable focused → compute keyboard height from the live viewport.
       const kb = Math.max(0, Math.round(maxHeight - vv.height));
       const isKbOpen = kb > 80;
-      // Treat anything under 80 px as noise (system bars / safe areas).
-
-      // ALWAYS lift by full keyboard height with overlays-content viewport.
-      // No isStandalone branch, no iOS auto-lift dependency.
-      const liftPx = isKbOpen ? kb : 0;
-      root.style.setProperty('--kb-offset', `${liftPx}px`);
-
-      // Collapse the bottom padding to 0 px when the keyboard is open so
-      // the composer pill sits FLUSH against the keyboard's top edge.
-      // When the keyboard closes, revert to the real safe-area inset.
+      root.style.setProperty('--kb-offset', isKbOpen ? `${kb}px` : '0px');
       root.style.setProperty(
         '--composer-bottom-pad',
         isKbOpen ? '0px' : 'max(env(safe-area-inset-bottom), 12px)',
       );
     };
 
-    update();
-    vv.addEventListener('resize', update);
-    // ALSO listen to visualViewport.scroll — iOS sometimes fires scroll
-    // (not resize) during keyboard slide-in. Catching both makes the lift
-    // more responsive (within ~16 ms of any viewport change).
-    vv.addEventListener('scroll', update);
-
-    // Pre-emptive update on pointerdown that targets the composer pill —
-    // fires BEFORE focusin AND before iOS starts the keyboard animation.
-    // So by the time the keyboard begins animating, `--kb-offset` is
-    // already correctly seeded.
-    const isComposerInputTarget = (el) => {
-      if (!el || el.nodeType !== 1) return false;
-      let n = el;
-      while (n && n !== document.body) {
-        if (n.classList?.contains('composer-wrap')) return true;
-        n = n.parentNode;
-      }
-      return false;
-    };
-    const onPointerDown = (e) => {
-      if (!isComposerInputTarget(e.target)) return;
-      update();
-      setTimeout(update, 50);
-      setTimeout(update, 150);
+    // Run the update at a few checkpoints during iOS's ~280 ms keyboard
+    // animation so we capture whatever final keyboard-open height iOS
+    // settles on. After the last checkpoint, the composer is LOCKED.
+    const scheduleFocusUpdates = () => {
+      applyKbOffset();                 // immediate (may catch already-stable case)
+      setTimeout(applyKbOffset, 50);   // catches early frames
+      setTimeout(applyKbOffset, 200);  // catches mid-animation
+      setTimeout(applyKbOffset, 400);  // catches post-animation settle
+      setTimeout(applyKbOffset, 700);  // belt-and-suspenders for slow devices
     };
 
-    // 60 fps polling loop for the ~600 ms following a focus change. Each
-    // frame re-runs `update()`, so the composer's lift tracks the
-    // keyboard's exact animated position. With visualViewport.resize +
-    // .scroll listeners we'd usually get this for free, but the frame
-    // loop is belt-and-suspenders against any iOS misframe.
-    const onFocusEvent = () => {
-      const stopAt = performance.now() + 600;
-      const loop = () => {
-        if (performance.now() > stopAt) return;
-        update();
-        requestAnimationFrame(loop);
-      };
-      requestAnimationFrame(loop);
+    const onFocusIn = () => {
+      scheduleFocusUpdates();
+    };
+    const onFocusOut = () => {
+      // Immediate reset on blur — composer drops to its natural bottom.
+      // We re-run again at +200 ms in case iOS lags the focus event.
+      applyKbOffset();
+      setTimeout(applyKbOffset, 200);
     };
 
-    document.addEventListener('focusin', onFocusEvent, true);
-    document.addEventListener('focusout', onFocusEvent, true);
-    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('focusin', onFocusIn, true);
+    document.addEventListener('focusout', onFocusOut, true);
 
     return () => {
-      vv.removeEventListener('resize', update);
-      vv.removeEventListener('scroll', update);
-      document.removeEventListener('focusin', onFocusEvent, true);
-      document.removeEventListener('focusout', onFocusEvent, true);
-      document.removeEventListener('pointerdown', onPointerDown, true);
+      vv.removeEventListener('resize', trackMaxOnly);
+      document.removeEventListener('focusin', onFocusIn, true);
+      document.removeEventListener('focusout', onFocusOut, true);
       root.style.setProperty('--kb-offset', '0px');
       root.style.setProperty(
         '--composer-bottom-pad',
