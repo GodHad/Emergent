@@ -138,14 +138,42 @@ body,
 }
 
 html {
-  /* Solid backup colour matching the bottom-centre of `.bg-stage`'s
-     gradient (the radial-`at 50% 95%`-`var(--bg-3-light)` peak). This
-     is identical to `body`'s background below — defence in depth so
-     no iOS PWA standalone chrome WHITE can ever leak through anywhere
-     `.bg-stage` is clipped (safe-area-inset-bottom zone, transient
-     keyboard-show frames, etc.). Day → mint, Night → light blue, via
-     the --bg-3-light token under [data-theme="..."]. */
-  background-color: var(--bg-3-light);
+  /* Backup gradient layer mirroring `.bg-stage__floor`'s gradient stack
+     pixel-for-pixel. The visible-region paint job is still owned by
+     `.bg-stage` (a `position: fixed` layer with GPU compositing and the
+     animated blobs). This `html` / `body` gradient is ONLY ever seen
+     where iOS PWA standalone WebKit clips `.bg-stage` — the
+     safe-area-inset-bottom (home-indicator) zone in particular.
+
+     Why the gradient and not a solid colour? Because a solid colour
+     (`var(--bg-3-light)` etc.) reads as a visible BAR against the
+     animated gradient above it — the user complained "now the green
+     bar is back". Painting the SAME gradient pixels here means the
+     safe-area zone is indistinguishable from a seamless continuation
+     of `.bg-stage`'s gradient. No bar visible.
+
+     Safe to do because:
+       - html / body both have `overflow: hidden` (no document-level
+         rubber-band overscroll → no top exposure).
+       - `.app-shell` has `overscroll-behavior: contain` (no scroll-
+         chain leak to the document).
+     The gradient also uses the SAME `--app-stable-h` sizing as
+     `.bg-stage__floor`, so the two layers stay sized identically
+     during iOS keyboard show/hide transitions and never get out of
+     sync (which would cause flicker).
+
+     `--bg-1` / `--bg-2-light` / `--bg-3-light` etc. auto-swap day↔night
+     via the [data-theme="..."] blocks above. */
+  background-image:
+    radial-gradient(ellipse 90% 80% at 18% 14%, var(--bg-1-light) 0%, rgba(var(--bg-1-light-rgb), 0) 62%),
+    radial-gradient(ellipse 95% 85% at 84% 20%, var(--bg-2-light) 0%, rgba(var(--bg-2-light-rgb), 0) 62%),
+    radial-gradient(ellipse 110% 95% at 14% 84%, var(--bg-2-light) 0%, rgba(var(--bg-2-light-rgb), 0) 72%),
+    radial-gradient(ellipse 90% 80% at 50% 95%, var(--bg-3-light) 0%, rgba(var(--bg-3-light-rgb), 0) 62%),
+    var(--bg-gradient);
+  background-color: var(--bg-1);
+  background-size: 100vw calc(var(--app-stable-h, 100lvh) + env(safe-area-inset-bottom, 0px) + 60px);
+  background-position: 0 0;
+  background-repeat: no-repeat;
   overscroll-behavior: none;
   overflow: hidden;
   height: 100%;
@@ -154,35 +182,22 @@ html {
 body {
   font-family: var(--font-sans);
   color: var(--text);
-  /* Solid backup colour for the iOS-PWA-standalone safe-area-inset-bottom
-     zone where `position: fixed` ancestors (.bg-stage included) get
-     CLIPPED by iOS WebKit and would otherwise expose the iOS PWA chrome
-     default (WHITE) underneath.
-
-     We use `var(--bg-3-light)` (NOT the deeper `--bg-3`) because that's
-     the EXACT colour `.bg-stage__floor`'s last radial gradient paints
-     at its `at 50% 95%` anchor — i.e. bottom-centre of the screen,
-     which is also exactly the safe-area zone region. So when iOS
-     clips `.bg-stage` here, this body colour shows through and
-     pixel-matches what `.bg-stage` was about to paint anyway. No
-     visible seam, no "bar" that stands out.
-
-     History note: an earlier revision had `background-color: var(--bg-3)`
-     here (DEEPER mint), which DIDN'T match `.bg-stage`'s --bg-3-light
-     radial peak — the colour mismatch read as a hard "green bar at the
-     bottom". Different value, different result. The mismatch was the
-     bug, not the body background itself.
-
-     We can safely have a body background colour again because:
-       1. html / body both have `overflow: hidden` here (scroll moved to
-          .app-shell), so the colour CANNOT be exposed at the top of
-          the screen via document-level rubber-band overscroll.
-       2. `.app-shell` itself has `overscroll-behavior: contain`, so
-          scroll-chaining can't leak overscroll to the body either.
-       3. The colour auto-themes day (mint) ↔ night (light blue) via
-          the `--bg-3-light` token defined under `[data-theme="..."]`. */
-  background: var(--bg-3-light);
-  background-color: var(--bg-3-light);
+  /* Same backup gradient as `html` above — pixel-mirrors
+     `.bg-stage__floor` so the safe-area-inset-bottom zone (where iOS
+     PWA standalone clips `.bg-stage`) reads as a seamless continuation
+     of the page gradient, NOT as a solid colour bar.
+     Both `body` and `.bg-stage` use the SAME `--app-stable-h` sizing
+     so they stay pixel-aligned during keyboard show/hide transitions. */
+  background-image:
+    radial-gradient(ellipse 90% 80% at 18% 14%, var(--bg-1-light) 0%, rgba(var(--bg-1-light-rgb), 0) 62%),
+    radial-gradient(ellipse 95% 85% at 84% 20%, var(--bg-2-light) 0%, rgba(var(--bg-2-light-rgb), 0) 62%),
+    radial-gradient(ellipse 110% 95% at 14% 84%, var(--bg-2-light) 0%, rgba(var(--bg-2-light-rgb), 0) 72%),
+    radial-gradient(ellipse 90% 80% at 50% 95%, var(--bg-3-light) 0%, rgba(var(--bg-3-light-rgb), 0) 62%),
+    var(--bg-gradient);
+  background-color: var(--bg-1);
+  background-size: 100vw calc(var(--app-stable-h, 100lvh) + env(safe-area-inset-bottom, 0px) + 60px);
+  background-position: 0 0;
+  background-repeat: no-repeat;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   /* Document is non-scrollable; scroll is owned by `.app-shell`. */
@@ -318,16 +333,6 @@ html.lite-mode .bubble,
 html.lite-mode .composer__row,
 html.lite-mode .composer__audio-preview,
 html.lite-mode .tip-bubble {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-}
-
-/* Disable the frosted-glass blur on the new `.composer-wrap::after`
-   shelf in lite mode too. The shelf still paints its translucent white
-   colour so the layout looks roughly the same, just without the
-   expensive blur composite that crashes software-rendered headless
-   Chromium during sparkle-canvas paint. */
-html.lite-mode .composer-wrap::after {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }

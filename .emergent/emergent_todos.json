@@ -1,26 +1,30 @@
 [
   {
-    "content": "Add `.composer-wrap::after` frosted-glass shelf below the composer pill, extending past screen bottom — iOS Messages style",
+    "content": "Remove `.composer-wrap::after` shelf entirely (was creating the 'lighter bar above')",
     "status": "completed"
   },
   {
-    "content": "Add lite-mode override so headless Playwright doesn't crash on the new backdrop-filter",
+    "content": "Replace body's solid `--bg-3-light` with the FULL gradient stack matching `.bg-stage__floor` so the safe-area zone reads as a seamless gradient continuation (no solid 'green bar')",
     "status": "completed"
   },
   {
-    "content": "Verify the shelf renders correctly with simulated 34px safe-area-inset-bottom in both day and night themes",
+    "content": "Mirror the same gradient on `html` for defense in depth",
     "status": "completed"
   },
   {
-    "content": "Restore body+html background-color to `var(--bg-3-light)` (matching `.bg-stage` radial peak) so safe-area zone reads as gradient continuation, not iOS PWA chrome white",
+    "content": "Add defensive `ensureAboveKeyboard()` fallback in App.js — measures composer position after iOS keyboard animation, applies manual `--kb-offset` lift if iOS auto-lift failed (addresses 'random open close, textbox hiding behind keyboard')",
     "status": "completed"
   },
   {
-    "content": "Confirm no top-of-screen regression",
+    "content": "Add symmetric focusout fallback to force `--kb-offset` back to 0 if iOS doesn't fully reset auto-lift on close",
     "status": "completed"
   },
   {
-    "content": "Report fix + RCA to user",
+    "content": "Verify both day and night themes have NO visible bar, with simulated 34px safe-area-inset",
     "status": "completed"
+  },
+  {
+    "content": "Report to user with deploy instructions + clear next steps",
+    "status": "in_progress"
   }
 ]

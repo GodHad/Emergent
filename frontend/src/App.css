@@ -494,90 +494,19 @@
   z-index: 30;
   display: flex;
   justify-content: center;
-  /* Bottom padding is driven by --composer-bottom-pad (set in App.js):
-     • Keyboard closed → max(env(safe-area-inset-bottom), 12 px)
-                        so the pill clears the iPhone home indicator.
-     • Keyboard open   → 0 px so the pill sits FLUSH against the top of
-                        the keyboard with no "white bar" gap.
-     The fallback chain (var() default → max() expression) keeps the
-     CSS robust even on first paint before App.js has had a chance to
-     write the variable. */
+  /* Bottom padding clears the iPhone home indicator when the keyboard
+     is closed, and collapses to 0 when the keyboard is open (so the pill
+     sits flush against the keyboard top). Toggled from App.js. */
   padding: 12px 16px var(--composer-bottom-pad, max(env(safe-area-inset-bottom), 12px));
-  /* Smooth transition matching the iOS keyboard animation duration.
-     Also animate padding-bottom so the bar-collapse is in sync with the
-     keyboard sliding up rather than snapping. */
   transition:
     bottom 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
     padding-bottom 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  /* No background here — the visible "frosted glass" surface that
-     extends below the composer pill is painted by `.composer-wrap::after`
-     (see immediately below). The wrap itself must stay transparent so
-     the area ABOVE the pill (the 12 px top padding) remains free of any
-     tint and the chat-feed gradient reads cleanly through it. */
+  /* Transparent — the pill itself has its own translucent backdrop.
+     The page background (body's gradient + `.bg-stage`) reads through
+     the safe-area-inset region below the pill, giving a seamless
+     gradient continuation rather than a visible "shelf" bar. */
   background: transparent;
   pointer-events: none;
-}
-
-/* Frosted-glass backdrop that fills the area BELOW the composer pill,
-   extending past the bottom edge of the screen (so any region iOS
-   refuses to paint .bg-stage into — home-indicator safe-area zone,
-   keyboard accessory bar, keyboard-transition transient — is covered
-   with the same translucent white as the pill, not with the iOS PWA
-   chrome default white). This is the iOS Messages composer look: a
-   rounded pill floating on a frosted-glass shelf that flows seamlessly
-   to the bottom edge.
-
-   Geometry (with --composer-bottom-pad = P and the pill being H tall):
-     composer-wrap.padding-top = 12 px
-     composer-wrap.padding-bottom = P
-     composer-wrap.height ≈ 12 + H + P
-
-   ::after is positioned with `bottom: -100px` AND
-   `height: calc(P + 100px)`, which puts:
-     ::after.top   = composer-wrap.height + 100 - (P + 100)
-                   = 12 + H + P + 100 - P - 100
-                   = 12 + H
-                   = pill's bottom edge   ← independent of P!
-     ::after.bottom = composer-wrap.bottom + 100px  (overshoot below)
-
-   So this ::after ALWAYS starts at the bottom of the pill and ALWAYS
-   extends ≥100 px past the bottom of the screen, regardless of safe-
-   area-inset value or keyboard state. No white pixel can leak through
-   the gap below the pill. */
-.composer-wrap::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -100px;
-  height: calc(
-    var(--composer-bottom-pad, max(env(safe-area-inset-bottom), 12px)) + 100px
-  );
-  /* Frosted-glass tint = SAME translucent white as the composer pill
-     (--composer-bg = rgba(255,255,255,0.22)) so this shelf reads as a
-     continuation of the pill's surface — the iOS Messages composer look.
-
-     Whatever sits behind this shelf in z-order paints THROUGH the 22 %
-     white. Two layers can sit behind it:
-       1. The visible-region case: `.bg-stage` gradient — shelf reads
-          as a frosted overlay on the gradient bottom.
-       2. The iOS-PWA-clipped case (safe-area zone): `body`'s solid
-          `var(--bg-3-light)` background (see index.css) — shelf reads
-          as a frosted overlay on the matching colour.
-     Either way, NO iOS PWA chrome default white can ever leak through. */
-  background: var(--composer-bg);
-  /* Frosted-glass blur on whatever (gradient / backup colour) is behind. */
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  /* Behind the composer pill inside composer-wrap's stacking context.
-     composer-wrap itself is at z=30 vs .bg-stage's z=0, so this is
-     still in front of the gradient layer. */
-  z-index: -1;
-  pointer-events: none;
-  /* Match composer-wrap's transitions so the shelf doesn't snap during
-     keyboard show/hide. height tracks P, which changes from ~34 → 0 px
-     on keyboard open and back. */
-  transition: height 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 /* Move the Emergent platform badge to top-right so it never overlaps

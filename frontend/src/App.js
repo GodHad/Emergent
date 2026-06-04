@@ -433,6 +433,47 @@ function Home() {
         setTimeout(reAnchorKick, 30);
         setTimeout(reAnchorKick, 180);
         setTimeout(reAnchorKick, 350);
+
+        // DEFENSIVE FALLBACK (added after user report: "random open
+        // close open close, sometimes textbox not there and hiding"):
+        // measure the composer-wrap's position vs the keyboard top
+        // AFTER iOS's animation has finished. If iOS auto-lift failed
+        // outright (composer still below the keyboard top), apply a
+        // MANUAL `--kb-offset` lift to compensate. This is a no-op in
+        // the normal case where iOS auto-lift worked.
+        // We do this in TWO checkpoints (450 ms, 800 ms) so we cover
+        // both quick keyboards and slower iOS settle-frames.
+        const ensureAboveKeyboard = () => {
+          const wrap = document.querySelector('.composer-wrap');
+          if (!wrap) return;
+          const wrapRect = wrap.getBoundingClientRect();
+          const kbTop = (vv.height || 0) + (vv.offsetTop || 0);
+          // Only act if keyboard is actually open AND composer-wrap is
+          // measurably below the keyboard top (allow 2 px noise floor).
+          const kb = Math.max(0, Math.round(maxHeight - vv.height));
+          if (kb <= 80) return;  // keyboard not really open
+          if (wrapRect.bottom <= kbTop + 2) return;  // already above keyboard
+          // iOS auto-lift FAILED. Apply manual offset.
+          const overshoot = Math.ceil(wrapRect.bottom - kbTop);
+          const current =
+            parseFloat(getComputedStyle(root).getPropertyValue('--kb-offset')) || 0;
+          root.style.setProperty('--kb-offset', `${current + overshoot}px`);
+        };
+        setTimeout(ensureAboveKeyboard, 450);
+        setTimeout(ensureAboveKeyboard, 800);
+      }
+
+      // SYMMETRIC fallback on focusout: when keyboard closes, if iOS
+      // didn't fully reset its auto-lift, the composer can stay
+      // "hovering" mid-screen. Force `--kb-offset` back to 0 so the
+      // composer drops to the natural bottom.
+      if (e.type === 'focusout' && isStandalone) {
+        setTimeout(() => {
+          const kb = Math.max(0, Math.round(maxHeight - vv.height));
+          if (kb <= 80) {
+            root.style.setProperty('--kb-offset', '0px');
+          }
+        }, 300);
       }
     };
 
