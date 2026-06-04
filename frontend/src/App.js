@@ -305,28 +305,28 @@ function Home() {
 
   // Lift the composer above the iOS keyboard when it appears.
   //
-  // Strategy: track the MAXIMUM visualViewport height we've ever seen as
-  // our "screen height" baseline. The difference between that baseline and
-  // the current visualViewport height ≈ keyboard height.
+  // VIEWPORT META MODE: this codebase uses `interactive-widget=overlays-content`
+  // (see /app/frontend/public/index.html). In overlays-content mode:
+  //   • Layout viewport DOES NOT shrink when the keyboard appears.
+  //   • iOS does NOT auto-lift `position: fixed` elements — they stay at
+  //     `bottom: 0` of the (unchanged) layout viewport, i.e., behind the
+  //     keyboard. We MUST lift them manually.
+  //   • visualViewport.height DOES shrink, reporting the keyboard region.
+  //   • body's box stays full-size → body's gradient never compresses
+  //     (this is what eliminates the "pink row at the bottom" bug class
+  //     that resizes-content caused).
   //
-  // IMPORTANT iOS quirk: on iOS PWA STANDALONE mode, iOS positions
-  // `position: fixed` elements relative to the visualViewport (i.e., above
-  // the keyboard automatically), so adding an extra kb-offset lift DOUBLES
-  // the offset and pushes the composer to the upper-middle of the screen.
-  // In browser Safari (non-PWA), iOS positions fixed against the layout
-  // viewport (behind the keyboard), so kb-offset = keyboard height is
-  // required. We branch on `isStandalone`.
+  // Strategy: track the MAXIMUM visualViewport height we've ever seen as
+  // our "screen height" baseline. (max − current) ≈ keyboard height.
+  // Set `--kb-offset = kb` ALWAYS when keyboard is open, regardless of
+  // standalone vs browser — deterministic, no reliance on flaky iOS
+  // auto-lift heuristics.
   useEffect(() => {
     if (typeof window === 'undefined' || !window.visualViewport) return undefined;
 
     const root = document.documentElement;
     const vv = window.visualViewport;
     let maxHeight = vv.height;
-    let wasKbOpen = false;
-
-    const isStandalone =
-      window.matchMedia?.('(display-mode: standalone)').matches ||
-      window.navigator?.standalone === true;
 
     const update = () => {
       // Whenever we see a TALLER visual viewport, that's a new max (i.e.
@@ -336,52 +336,31 @@ function Home() {
       const isKbOpen = kb > 80;
       // Treat anything under 80 px as noise (system bars / safe areas).
 
-      // kb-offset = how much to lift composer ABOVE the layout-viewport
-      // bottom. In standalone PWA we set it to 0 because iOS already
-      // positions fixed elements above the keyboard via visualViewport.
-      const liftPx = isStandalone ? 0 : (isKbOpen ? kb : 0);
+      // ALWAYS lift by full keyboard height with overlays-content viewport.
+      // No isStandalone branch, no iOS auto-lift dependency.
+      const liftPx = isKbOpen ? kb : 0;
       root.style.setProperty('--kb-offset', `${liftPx}px`);
 
-      // While the keyboard is up, iOS often KEEPS reporting
-      // env(safe-area-inset-bottom) at the full home-indicator value
-      // (~34 px on iPhones with a home indicator) — even though the
-      // home-indicator area is no longer visible because the keyboard
-      // is covering it. That phantom 34 px of bottom padding on
-      // .composer-wrap is what users perceive as the "white bar"
-      // between the composer pill and the top of the keyboard.
-      //
-      // Collapse the bottom padding to 0 px when the keyboard is open
-      // so the composer pill sits flush against the keyboard's top
-      // edge. When the keyboard closes, revert to the real safe-area
-      // inset so the pill still clears the home indicator.
+      // Collapse the bottom padding to 0 px when the keyboard is open so
+      // the composer pill sits FLUSH against the keyboard's top edge.
+      // When the keyboard closes, revert to the real safe-area inset.
       root.style.setProperty(
         '--composer-bottom-pad',
         isKbOpen ? '0px' : 'max(env(safe-area-inset-bottom), 12px)',
       );
-
-      // No keyboard-close nudge here — earlier experiments (rounds 12 & 13)
-      // tried to programmatically scroll-nudge iOS after keyboard close to
-      // clear the bottom white-bar artifact. Those nudges ended up causing
-      // a visible flicker (re-entrancy via visualViewport resize events
-      // emitted during the scrollTo itself). The proper one-time safe-area
-      // repaint already happens on initial app mount via SplashScreen.js's
-      // scroll-nudge — that's the fix the user explicitly remembered.
-      wasKbOpen = isKbOpen;
     };
 
     update();
     vv.addEventListener('resize', update);
-    // Intentionally NOT listening to vv.scroll — on iOS PWA standalone the
-    // visualViewport reports tiny scroll fluctuations during normal page
-    // scrolling (a few px of overscroll springiness). That was causing
-    // `--kb-offset` to wobble on every scroll tick, which combined with
-    // the `transition: bottom 220ms` on .composer-wrap meant the composer
-    // visibly bounced around as the user scrolled the feed.
-    // Also re-evaluate when an input gains/loses focus so we don't wait
-    // for the resize event (which can lag the keyboard animation slightly).
-    // Helper: does the given DOM node belong to the composer pill?
-    // Used by the pointerdown re-anchor handler so we only fire on
-    // composer-targeted taps, not random page taps.
+    // ALSO listen to visualViewport.scroll — iOS sometimes fires scroll
+    // (not resize) during keyboard slide-in. Catching both makes the lift
+    // more responsive (within ~16 ms of any viewport change).
+    vv.addEventListener('scroll', update);
+
+    // Pre-emptive update on pointerdown that targets the composer pill —
+    // fires BEFORE focusin AND before iOS starts the keyboard animation.
+    // So by the time the keyboard begins animating, `--kb-offset` is
+    // already correctly seeded.
     const isComposerInputTarget = (el) => {
       if (!el || el.nodeType !== 1) return false;
       let n = el;
@@ -391,126 +370,26 @@ function Home() {
       }
       return false;
     };
-
-    // The re-anchor kick: applies an invisible sub-pixel transform to
-    // the composer-wrap for one frame. Composer-wrap has NO `transform`
-    // transition (only `bottom` and `padding-bottom`) so this is
-    // visually a no-op — but iOS Safari treats it as a layout mutation
-    // on a fixed-position element and is forced to recompute its anchor
-    // against the current visualViewport.
-    const reAnchorKick = () => {
-      const wrap = document.querySelector('.composer-wrap');
-      if (!wrap) return;
-      /* eslint-disable-next-line no-unused-expressions */
-      wrap.offsetHeight;
-      wrap.style.transform = 'translate3d(0, 0, 0.0001px)';
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          wrap.style.transform = '';
-        });
-      });
-    };
-
-    const onFocusEvent = (e) => {
-      // Defer one frame so the visualViewport reports its updated height.
-      requestAnimationFrame(() => {
-        setTimeout(update, 50);
-        setTimeout(update, 250);
-        setTimeout(update, 500);
-      });
-
-      // iOS PWA standalone bug workaround: when the on-screen keyboard
-      // appears, iOS Safari is SUPPOSED to re-anchor every
-      // `position: fixed` element (the composer-wrap) to the new
-      // visualViewport bottom (= keyboard top). Most of the time it
-      // does. But occasionally iOS caches the element's pre-keyboard
-      // screen position and the composer ends up HIDDEN behind the
-      // keyboard until the user taps off and taps back.
-      // Schedule the kick at THREE checkpoints during iOS's ~280 ms
-      // keyboard slide-up animation so we catch whichever frame iOS
-      // would otherwise have cached stale.
-      if (e.type === 'focusin' && isStandalone) {
-        setTimeout(reAnchorKick, 30);
-        setTimeout(reAnchorKick, 180);
-        setTimeout(reAnchorKick, 350);
-
-        // DEFENSIVE FALLBACK (user reported: "random open close,
-        // sometimes textbox not there and hiding, flickers up a second
-        // after"):
-        // run a per-frame measurement loop for ~900 ms after focusin.
-        // Each frame, measure composer-wrap's actual screen position
-        // vs the keyboard top. If composer is BELOW the keyboard top
-        // by MORE than ~80 px (i.e., iOS definitively failed to
-        // auto-lift), assign `--kb-offset = kb` (the full keyboard
-        // height) so composer-wrap.bottom = layout-viewport-bottom - kb
-        // = keyboard top.
-        //
-        // We use a DIRECT ASSIGNMENT (not cumulative add) because the
-        // CSS transition on `composer-wrap.bottom` lags 220 ms behind
-        // the variable change — a cumulative add would over-lift on
-        // every frame during the animation.
-        //
-        // The 80 px threshold matches the `kb > 80` open-detection
-        // noise floor; it's small enough to catch real failures, big
-        // enough to ignore transition-lag noise where the composer is
-        // halfway between positions.
-        const ensureAboveKeyboard = () => {
-          const wrap = document.querySelector('.composer-wrap');
-          if (!wrap) return;
-          const kb = Math.max(0, Math.round(maxHeight - vv.height));
-          if (kb <= 80) return;  // keyboard not really open
-
-          const wrapRect = wrap.getBoundingClientRect();
-          const kbTop = (vv.height || 0) + (vv.offsetTop || 0);
-          const gap = wrapRect.bottom - kbTop;
-
-          if (gap > 80) {
-            // iOS auto-lift failed. Manually lift by keyboard height.
-            root.style.setProperty('--kb-offset', `${kb}px`);
-          }
-          // gap <= 80 → composer is at / near keyboard top (auto-lift
-          // worked, or our manual lift is mid-transition). No action.
-        };
-        // 60 fps loop, terminate after 900 ms.
-        const stopAt = performance.now() + 900;
-        const loop = () => {
-          if (performance.now() > stopAt) return;
-          ensureAboveKeyboard();
-          requestAnimationFrame(loop);
-        };
-        requestAnimationFrame(loop);
-      }
-
-      // SYMMETRIC fallback on focusout: when keyboard closes, if iOS
-      // didn't fully reset its auto-lift, the composer can stay
-      // "hovering" mid-screen. Force `--kb-offset` back to 0 so the
-      // composer drops to the natural bottom.
-      if (e.type === 'focusout' && isStandalone) {
-        setTimeout(() => {
-          const kb = Math.max(0, Math.round(maxHeight - vv.height));
-          if (kb <= 80) {
-            root.style.setProperty('--kb-offset', '0px');
-          }
-        }, 300);
-      }
-    };
-
-    // EARLIER re-anchor on pointerdown — fires BEFORE focusin AND
-    // before iOS starts the keyboard animation. Catches the case where
-    // a user taps an input but iOS has cached a stale composer-wrap
-    // position so badly that even the focusin-time nudge is too late
-    // (user reported: "keyboard pops up without the text box above it,
-    // and I have to open and close sometimes a few times").
-    // We fire ONLY when the pointerdown target is the composer input;
-    // other taps on the page don't need this work.
     const onPointerDown = (e) => {
-      if (!isStandalone) return;
       if (!isComposerInputTarget(e.target)) return;
-      // Kick immediately, then again 16 ms / 100 ms later — covering
-      // the brief window before iOS begins the keyboard animation.
-      reAnchorKick();
-      setTimeout(reAnchorKick, 16);
-      setTimeout(reAnchorKick, 100);
+      update();
+      setTimeout(update, 50);
+      setTimeout(update, 150);
+    };
+
+    // 60 fps polling loop for the ~600 ms following a focus change. Each
+    // frame re-runs `update()`, so the composer's lift tracks the
+    // keyboard's exact animated position. With visualViewport.resize +
+    // .scroll listeners we'd usually get this for free, but the frame
+    // loop is belt-and-suspenders against any iOS misframe.
+    const onFocusEvent = () => {
+      const stopAt = performance.now() + 600;
+      const loop = () => {
+        if (performance.now() > stopAt) return;
+        update();
+        requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
     };
 
     document.addEventListener('focusin', onFocusEvent, true);
@@ -519,6 +398,7 @@ function Home() {
 
     return () => {
       vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
       document.removeEventListener('focusin', onFocusEvent, true);
       document.removeEventListener('focusout', onFocusEvent, true);
       document.removeEventListener('pointerdown', onPointerDown, true);
@@ -964,6 +844,16 @@ function Home() {
       {!liteMode && <BackgroundGradient />}
       {!skipCanvases && <SparkleRainCanvas />}
       {!skipCanvases && <CursorTrail />}
+      {/* Explicit safe-area-inset-bottom strip — paints a matching color
+          (`--bg-3-light`, theme-aware) into the iOS home-indicator zone
+          (and behind Safari's bottom URL bar on mobile web). This is a
+          BELT-AND-SUSPENDERS layer in case the iOS WebKit renderer
+          decides to clip the body gradient out of this zone — there
+          will ALWAYS be a matching colour painted there. Sized to
+          exactly env(safe-area-inset-bottom), so on devices without a
+          home indicator this strip has zero height and is invisible.
+          Positioned BEHIND every other UI layer via z-index: 0. */}
+      <div className="safe-area-strip-bottom" aria-hidden="true" />
       {/* Title is FIXED at the top of the viewport, OUTSIDE
           `.app-shell` so that iOS's rubber-band overscroll inside the
           shell cannot move it. Background-paints the same gradient pixels

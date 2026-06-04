@@ -19,6 +19,30 @@ import { useEffect } from 'react';
 export const DAY_START_HOUR = 7;    // inclusive  → 07:00 (7 am)
 export const NIGHT_START_HOUR = 21; // inclusive  → 21:00 (9 pm)
 
+// Bottom-of-gradient anchor colours for each theme — kept in sync with the
+// `--bg-3-light` CSS variable in index.css. We mirror them here in JS so the
+// `<meta name="theme-color">` can be set dynamically (iOS PWA standalone uses
+// theme-color for its system chrome tinting, including the home-indicator
+// zone and any pixel iOS clips out of `position: fixed` element paints).
+const THEME_COLOR_BY_THEME = {
+  day:   '#88E0B5',  // mint  — matches `--bg-3-light` under [data-theme="day"]
+  night: '#9fd1ff',  // light blue — matches `--bg-3-light` under [data-theme="night"]
+};
+
+function setMetaThemeColor(theme) {
+  if (typeof document === 'undefined') return;
+  const colour = THEME_COLOR_BY_THEME[theme] || THEME_COLOR_BY_THEME.day;
+  let tag = document.querySelector('meta[name="theme-color"]');
+  if (!tag) {
+    tag = document.createElement('meta');
+    tag.setAttribute('name', 'theme-color');
+    document.head.appendChild(tag);
+  }
+  if (tag.getAttribute('content') !== colour) {
+    tag.setAttribute('content', colour);
+  }
+}
+
 export function getThemeForDate(date = new Date()) {
   const h = date.getHours();
   return h >= DAY_START_HOUR && h < NIGHT_START_HOUR ? 'day' : 'night';
@@ -30,6 +54,9 @@ export function applyThemeNow() {
   if (document.documentElement.dataset.theme !== theme) {
     document.documentElement.dataset.theme = theme;
   }
+  // Always re-assert the theme-color meta tag — cheap, and defends against
+  // any code path that may have overwritten it.
+  setMetaThemeColor(theme);
   return theme;
 }
 

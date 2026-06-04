@@ -1132,6 +1132,43 @@ a#emergent-badge {
   animation: blobBlue 30s ease-in-out infinite;
 }
 
+/* ---------------------------------------------------------------------------
+   Safe-area-inset-bottom strip
+   ---------------------------------------------------------------------------
+   Belt-and-suspenders layer that GUARANTEES a matching-colour paint into
+   the iOS home-indicator safe-area zone (the bottom ~34 px of the
+   physical screen on iPhones with a home indicator). On older devices
+   without a home indicator, env(safe-area-inset-bottom) resolves to 0 px
+   and this element has zero height — completely invisible.
+
+   Why it exists: even with `.bg-stage` extending past the screen edges,
+   `body` painting the gradient with `background-attachment: fixed`, and
+   the dynamic `<meta name="theme-color">` matching, iOS WebKit can still
+   surprise us by clipping the bottom paint zone in PWA standalone mode.
+   This strip is a position: fixed element painting the same `--bg-3-light`
+   colour the gradient bottom uses; auto-themes day↔night via the CSS
+   variable. With viewport-fit=cover, `bottom: 0` resolves to the PHYSICAL
+   screen bottom, so the strip lands EXACTLY in the safe-area zone. */
+.safe-area-strip-bottom {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: env(safe-area-inset-bottom, 0px);
+  background-color: var(--bg-3-light);
+  /* Behind everything else (composer at z=30, .bg-stage at z=0). */
+  z-index: -1;
+  pointer-events: none;
+  /* GPU compositing layer so iOS keeps it painted reliably across
+     keyboard transitions, screen rotations, and PWA standalone state
+     restorations. */
+  transform: translateZ(0);
+  -webkit-transform: translateZ(0);
+  will-change: transform;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
 @keyframes blobPink {
   0%, 100% { transform: translate(0, 0) scale(1); }
   33%      { transform: translate(8%, 6%) scale(1.04); }
