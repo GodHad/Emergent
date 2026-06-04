@@ -145,22 +145,13 @@ html {
      where iOS PWA standalone WebKit clips `.bg-stage` — the
      safe-area-inset-bottom (home-indicator) zone in particular.
 
-     `background-attachment: fixed` is CRITICAL: it anchors the gradient
-     image to the VIEWPORT (not to html/body's box). Without it, when
-     iOS shrinks body during keyboard transitions, body's image
-     compresses upward and the pixel at body's bottom row no longer
-     matches the pixel `.bg-stage` paints at the same screen position
-     — the user saw this as a hard pink bar at the bottom of the screen
-     and pink showing through the iOS keyboard accessory bar.
-
-     With `fixed`, html/body's gradient at any screen Y matches
-     `.bg-stage`'s gradient at the same screen Y. They overlay
-     pixel-perfectly. The safe-area zone (where iOS clips `.bg-stage`)
-     shows html/body's gradient at the SAME row → seamless gradient
-     continuation, no bar.
-
-     `--bg-1-light` / `--bg-2-light` / `--bg-3-light` etc. auto-swap
-     day↔night via the [data-theme="..."] blocks above. */
+     With `interactive-widget=resizes-visual` (see index.html), the body
+     box DOES NOT shrink when the keyboard opens, so we can use the
+     default `background-attachment: scroll` — anchoring the gradient
+     to body's box. The gradient image is sized big enough
+     (--app-stable-h + safe-area + 60) to cover the entire physical
+     screen with viewport-fit=cover. No more "pink row at the bottom"
+     because body never compresses. */
   background-image:
     radial-gradient(ellipse 90% 80% at 18% 14%, var(--bg-1-light) 0%, rgba(var(--bg-1-light-rgb), 0) 62%),
     radial-gradient(ellipse 95% 85% at 84% 20%, var(--bg-2-light) 0%, rgba(var(--bg-2-light-rgb), 0) 62%),
@@ -171,7 +162,6 @@ html {
   background-size: 100vw calc(var(--app-stable-h, 100lvh) + env(safe-area-inset-bottom, 0px) + 60px);
   background-position: 0 0;
   background-repeat: no-repeat;
-  background-attachment: fixed;
   overscroll-behavior: none;
   overflow: hidden;
   height: 100%;
