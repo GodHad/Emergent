@@ -1091,9 +1091,13 @@ a#emergent-badge {
     var(--bg-gradient);
   /* Gradient height source — see useStableViewportHeight.js and the
      same comment on `.bg-stage`. `var(--app-stable-h)` is the only
-     value that doesn't collapse with the iOS PWA keyboard, since iOS
-     shrinks every CSS viewport unit (vh/lvh/dvh) contrary to spec. */
-  background-size: 100vw var(--app-stable-h, 100lvh);
+     value that doesn't collapse with the iOS PWA keyboard.
+     We ALSO add `env(safe-area-inset-bottom)` + a 60 px buffer:
+     `window.innerHeight` on iPhone PWA standalone does NOT include the
+     home-indicator safe-area zone (~34 px), so without this addition
+     the gradient image stops short of the bottom edge of the screen
+     and the user sees the iOS chrome default (white) in that strip. */
+  background-size: 100vw calc(var(--app-stable-h, 100lvh) + env(safe-area-inset-bottom, 0px) + 60px);
   background-position: 20px 80px;
   background-repeat: no-repeat;
   /* Fallback solid colour fills the overshoot region (beyond the 100vw ×
