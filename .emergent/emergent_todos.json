@@ -1,30 +1,22 @@
 [
   {
-    "content": "Switch `apple-mobile-web-app-status-bar-style` to `default` (per user's explicit request) — lets theme-color control the iOS chrome",
+    "content": "Revert `apple-mobile-web-app-status-bar-style` from `default` back to `black-translucent` — status bar is now a translucent overlay through which the gradient pink top is visible (closest to 'gradient at top' the user wanted)",
     "status": "completed"
   },
   {
-    "content": "STRICT-LOCK keyboard handling: remove ALL viewport-event listeners that touched `--kb-offset`. Only focus events (focusin/focusout) update the composer position. Composer is now COMPLETELY locked during scroll, drag, momentum, overscroll — nothing moves it until focus changes.",
+    "content": "Remove dynamic `theme-color` update from theme.js — no more mint/blue tinting of iOS chrome. Static `#000000` from index.html is the only theme-color now.",
     "status": "completed"
   },
   {
-    "content": "Remove the visualViewport.scroll listener (was causing the text-box to bounce during scroll — every scroll event recomputed kb-offset)",
+    "content": "Change viewport meta from `interactive-widget=overlays-content` to `interactive-widget=resizes-visual` — this is iOS Safari's well-tested default behavior. visualViewport shrinks reliably on keyboard open, layout viewport stays stable, body gradient stays static.",
     "status": "completed"
   },
   {
-    "content": "Remove the 60fps requestAnimationFrame loop (was over-eager; ran during every scroll within its 600ms window)",
+    "content": "Strict-lock keyboard logic from prior commit STAYS — composer is locked during scroll because only focus events update `--kb-offset`",
     "status": "completed"
   },
   {
-    "content": "Use document.activeElement to determine keyboard state (more reliable than guessing from viewport height changes alone)",
-    "status": "completed"
-  },
-  {
-    "content": "Keep passive vv.resize listener for maxHeight tracking only — doesn't touch kb-offset",
-    "status": "completed"
-  },
-  {
-    "content": "Report back to user with the LOCKED behavior + status-bar change + retest instructions",
+    "content": "Report to user with retest instructions",
     "status": "in_progress"
   }
 ]

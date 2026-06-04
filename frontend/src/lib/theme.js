@@ -13,35 +13,25 @@
 // styling lives in `index.css` under `:root[data-theme="day"]` and
 // `:root[data-theme="night"]` selectors, and re-themable SVG icons read
 // `--c-icon-1/2/3` CSS variables for their gradient stops.
+//
+// NOTE: we previously dynamically updated `<meta name="theme-color">` here
+// (mint in day / blue in night) to tint the iOS Safari chrome to match the
+// gradient bottom. The user disliked the visible solid colour at the top
+// of mobile Safari (where the camera notch lives) — they want either the
+// gradient itself bleeding through, or pure black. The static
+// `theme-color="#000000"` in index.html combined with
+// `apple-mobile-web-app-status-bar-style="black-translucent"` gives us:
+//   • Mobile Safari URL bar: tinted dark (close to "black" the user
+//     mentioned).
+//   • PWA standalone: status bar is a translucent black overlay through
+//     which the gradient pink top is partially visible — closest we can
+//     get to "the gradient background" the user prefers.
+// Therefore: NO dynamic theme-color update from this file.
 // -----------------------------------------------------------------------------
 import { useEffect } from 'react';
 
 export const DAY_START_HOUR = 7;    // inclusive  → 07:00 (7 am)
 export const NIGHT_START_HOUR = 21; // inclusive  → 21:00 (9 pm)
-
-// Bottom-of-gradient anchor colours for each theme — kept in sync with the
-// `--bg-3-light` CSS variable in index.css. We mirror them here in JS so the
-// `<meta name="theme-color">` can be set dynamically (iOS PWA standalone uses
-// theme-color for its system chrome tinting, including the home-indicator
-// zone and any pixel iOS clips out of `position: fixed` element paints).
-const THEME_COLOR_BY_THEME = {
-  day:   '#88E0B5',  // mint  — matches `--bg-3-light` under [data-theme="day"]
-  night: '#9fd1ff',  // light blue — matches `--bg-3-light` under [data-theme="night"]
-};
-
-function setMetaThemeColor(theme) {
-  if (typeof document === 'undefined') return;
-  const colour = THEME_COLOR_BY_THEME[theme] || THEME_COLOR_BY_THEME.day;
-  let tag = document.querySelector('meta[name="theme-color"]');
-  if (!tag) {
-    tag = document.createElement('meta');
-    tag.setAttribute('name', 'theme-color');
-    document.head.appendChild(tag);
-  }
-  if (tag.getAttribute('content') !== colour) {
-    tag.setAttribute('content', colour);
-  }
-}
 
 export function getThemeForDate(date = new Date()) {
   const h = date.getHours();
@@ -54,9 +44,6 @@ export function applyThemeNow() {
   if (document.documentElement.dataset.theme !== theme) {
     document.documentElement.dataset.theme = theme;
   }
-  // Always re-assert the theme-color meta tag — cheap, and defends against
-  // any code path that may have overwritten it.
-  setMetaThemeColor(theme);
   return theme;
 }
 
