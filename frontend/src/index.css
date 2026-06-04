@@ -167,7 +167,7 @@ html {
     radial-gradient(ellipse 110% 95% at 14% 84%, var(--bg-2-light) 0%, rgba(var(--bg-2-light-rgb), 0) 72%),
     radial-gradient(ellipse 90% 80% at 50% 95%, var(--bg-3-light) 0%, rgba(var(--bg-3-light-rgb), 0) 62%),
     var(--bg-gradient);
-  background-color: var(--bg-3-light);
+  background-color: transparent;
   background-size: 100vw calc(var(--app-stable-h, 100lvh) + env(safe-area-inset-bottom, 0px) + 60px);
   background-position: 0 0;
   background-repeat: no-repeat;
@@ -196,7 +196,7 @@ body {
     radial-gradient(ellipse 110% 95% at 14% 84%, var(--bg-2-light) 0%, rgba(var(--bg-2-light-rgb), 0) 72%),
     radial-gradient(ellipse 90% 80% at 50% 95%, var(--bg-3-light) 0%, rgba(var(--bg-3-light-rgb), 0) 62%),
     var(--bg-gradient);
-  background-color: var(--bg-3-light);
+  background-color: transparent;
   background-size: 100vw calc(var(--app-stable-h, 100lvh) + env(safe-area-inset-bottom, 0px) + 60px);
   background-position: 0 0;
   background-repeat: no-repeat;
@@ -367,7 +367,7 @@ html.lite-mode .app-title::before {
 html.lite-mode,
 html.lite-mode body {
   background-image: var(--bg-gradient) !important;
-  background-color: var(--bg-3-light) !important;
+  background-color: transparent !important;
 }
 
 /* Drop the GPU-compositor hints from the large fixed background layer —

@@ -305,90 +305,102 @@ function Home() {
 
   // Lift the composer above the iOS keyboard when it appears.
   //
-  // VIEWPORT META MODE: this codebase uses `interactive-widget=overlays-content`
-  // (see /app/frontend/public/index.html). In overlays-content mode:
+  // VIEWPORT META MODE: this codebase uses `interactive-widget=resizes-visual`
+  // (see /app/frontend/public/index.html). In resizes-visual mode:
   //   • Layout viewport DOES NOT shrink when the keyboard appears.
-  //   • iOS does NOT auto-lift `position: fixed` elements.
   //   • visualViewport.height DOES shrink, reporting the keyboard region.
+  //   • iOS does NOT auto-lift `position: fixed` elements — they stay at
+  //     `bottom: 0` of the (unchanged) layout viewport, behind the keyboard.
   //   • body's box stays full-size → body's gradient never compresses.
   //
-  // STRICT LOCK STRATEGY (user requirement: "text box should not move at
+  // STRICT-LOCK STRATEGY (user requirement: "text box should not move at
   // all when scrolling"):
-  //   • We ONLY update `--kb-offset` on actual focus events (focusin /
-  //     focusout). We DO NOT listen to visualViewport.scroll or
-  //     visualViewport.resize for offset changes — those events fire
-  //     during normal page scrolling (Safari URL-bar toggle, iOS
-  //     accessory-bar movement, momentum overscroll, etc.) and would
-  //     bounce the composer around.
-  //   • A single passive `vv.resize` listener tracks `maxHeight` (the
-  //     largest visual viewport we've ever seen → our screen-height
-  //     baseline) but DOES NOT touch `--kb-offset`. The next focus
-  //     event will use the updated maxHeight.
-  //   • Result: between focus events the composer is COMPLETELY
-  //     LOCKED. Scrolling, dragging, momentum — nothing moves it.
+  //   • The composer position is touched on AT MOST TWO event types:
+  //     `focusin`  → measure once at +100 ms, again at +400 ms (settles
+  //                  on the final keyboard height), then LOCK.
+  //     `focusout` → reset to `--kb-offset: 0` once, then LOCK.
+  //   • Between these events, NOTHING moves the composer. No scroll
+  //     listener, no resize listener, no animation-frame loop. The
+  //     `kbLocked` flag guards against any spurious focusin events iOS
+  //     might fire during scroll, accessory-bar interactions, etc.
   useEffect(() => {
     if (typeof window === 'undefined' || !window.visualViewport) return undefined;
 
     const root = document.documentElement;
     const vv = window.visualViewport;
     let maxHeight = vv.height;
+    // True while the keyboard is open and we've already committed the
+    // final `--kb-offset`. Prevents any subsequent focusin (e.g., user
+    // interacts with an autocomplete suggestion → iOS re-fires focusin
+    // → would otherwise re-run measurements while keyboard is settled).
+    let kbLocked = false;
 
-    // Passive maxHeight tracker — updates the baseline whenever we see a
-    // taller viewport (keyboard just closed, orientation change, etc.).
-    // Crucially does NOT touch `--kb-offset`.
+    // Passive maxHeight tracker — updates the baseline whenever we see
+    // a taller viewport (keyboard just closed, orientation change).
+    // CRUCIALLY does NOT touch `--kb-offset`.
     const trackMaxOnly = () => {
       if (vv.height > maxHeight) maxHeight = vv.height;
     };
     vv.addEventListener('resize', trackMaxOnly);
 
-    // The actual offset update — runs ONLY on focus events.
-    const applyKbOffset = () => {
+    // Measure the current keyboard height and apply it as kb-offset.
+    // Called ONLY from the focusin scheduled timeouts. Self-locks once
+    // the keyboard is measurably open (kb > 80).
+    const applyOnce = () => {
+      if (kbLocked) return;
       const focused = document.activeElement;
       const isEditable =
         focused &&
         (focused.tagName === 'INPUT' ||
           focused.tagName === 'TEXTAREA' ||
           focused.isContentEditable);
+      if (!isEditable) return;  // focus moved away mid-flight
 
-      if (!isEditable) {
-        // Nothing focused → keyboard is definitely closed.
-        root.style.setProperty('--kb-offset', '0px');
-        root.style.setProperty(
-          '--composer-bottom-pad',
-          'max(env(safe-area-inset-bottom), 12px)',
-        );
-        return;
-      }
-
-      // Editable focused → compute keyboard height from the live viewport.
       const kb = Math.max(0, Math.round(maxHeight - vv.height));
-      const isKbOpen = kb > 80;
-      root.style.setProperty('--kb-offset', isKbOpen ? `${kb}px` : '0px');
-      root.style.setProperty(
-        '--composer-bottom-pad',
-        isKbOpen ? '0px' : 'max(env(safe-area-inset-bottom), 12px)',
-      );
-    };
-
-    // Run the update at a few checkpoints during iOS's ~280 ms keyboard
-    // animation so we capture whatever final keyboard-open height iOS
-    // settles on. After the last checkpoint, the composer is LOCKED.
-    const scheduleFocusUpdates = () => {
-      applyKbOffset();                 // immediate (may catch already-stable case)
-      setTimeout(applyKbOffset, 50);   // catches early frames
-      setTimeout(applyKbOffset, 200);  // catches mid-animation
-      setTimeout(applyKbOffset, 400);  // catches post-animation settle
-      setTimeout(applyKbOffset, 700);  // belt-and-suspenders for slow devices
+      if (kb > 80) {
+        root.style.setProperty('--kb-offset', `${kb}px`);
+        root.style.setProperty('--composer-bottom-pad', '0px');
+        kbLocked = true;  // LOCK — no more updates until focusout
+      }
     };
 
     const onFocusIn = () => {
-      scheduleFocusUpdates();
+      // If we re-enter focus while already locked (e.g., user tapped
+      // a sibling input without blurring), do nothing — the composer
+      // is already correctly positioned for the keyboard.
+      if (kbLocked) return;
+      // Two scheduled measurements: one early (catches fast animation
+      // settles), one late (catches the canonical iOS keyboard-settled
+      // height ~280 ms in). Once either of them sees kb > 80, kbLocked
+      // becomes true and the other is a no-op. After both run, the
+      // composer is LOCKED.
+      setTimeout(applyOnce, 100);
+      setTimeout(applyOnce, 400);
     };
+
     const onFocusOut = () => {
-      // Immediate reset on blur — composer drops to its natural bottom.
-      // We re-run again at +200 ms in case iOS lags the focus event.
-      applyKbOffset();
-      setTimeout(applyKbOffset, 200);
+      // Reset composer to natural bottom. Run a single delayed check
+      // to confirm the keyboard actually closed (iOS sometimes fires
+      // focusout briefly between input switches without actually
+      // dismissing the keyboard — in that case maxHeight - vv.height
+      // is still > 80 and we re-lock).
+      setTimeout(() => {
+        const stillKbOpen = (maxHeight - vv.height) > 80;
+        const focused = document.activeElement;
+        const stillFocused =
+          focused &&
+          (focused.tagName === 'INPUT' ||
+            focused.tagName === 'TEXTAREA' ||
+            focused.isContentEditable);
+        if (!stillKbOpen || !stillFocused) {
+          root.style.setProperty('--kb-offset', '0px');
+          root.style.setProperty(
+            '--composer-bottom-pad',
+            'max(env(safe-area-inset-bottom), 12px)',
+          );
+          kbLocked = false;
+        }
+      }, 200);
     };
 
     document.addEventListener('focusin', onFocusIn, true);
@@ -840,16 +852,6 @@ function Home() {
       {!liteMode && <BackgroundGradient />}
       {!skipCanvases && <SparkleRainCanvas />}
       {!skipCanvases && <CursorTrail />}
-      {/* Explicit safe-area-inset-bottom strip — paints a matching color
-          (`--bg-3-light`, theme-aware) into the iOS home-indicator zone
-          (and behind Safari's bottom URL bar on mobile web). This is a
-          BELT-AND-SUSPENDERS layer in case the iOS WebKit renderer
-          decides to clip the body gradient out of this zone — there
-          will ALWAYS be a matching colour painted there. Sized to
-          exactly env(safe-area-inset-bottom), so on devices without a
-          home indicator this strip has zero height and is invisible.
-          Positioned BEHIND every other UI layer via z-index: 0. */}
-      <div className="safe-area-strip-bottom" aria-hidden="true" />
       {/* Title is FIXED at the top of the viewport, OUTSIDE
           `.app-shell` so that iOS's rubber-band overscroll inside the
           shell cannot move it. Background-paints the same gradient pixels

@@ -1,22 +1,22 @@
 [
   {
-    "content": "Revert `apple-mobile-web-app-status-bar-style` from `default` back to `black-translucent` — status bar is now a translucent overlay through which the gradient pink top is visible (closest to 'gradient at top' the user wanted)",
+    "content": "Remove `.safe-area-strip-bottom` div + CSS — it was painting solid mint into the home-indicator zone, which the user saw as the 'green bar'",
     "status": "completed"
   },
   {
-    "content": "Remove dynamic `theme-color` update from theme.js — no more mint/blue tinting of iOS chrome. Static `#000000` from index.html is the only theme-color now.",
+    "content": "Revert body + html background-color to `transparent` (no mint fallback) so even if `background-attachment: fixed` fails, nothing solid shows",
     "status": "completed"
   },
   {
-    "content": "Change viewport meta from `interactive-widget=overlays-content` to `interactive-widget=resizes-visual` — this is iOS Safari's well-tested default behavior. visualViewport shrinks reliably on keyboard open, layout viewport stays stable, body gradient stays static.",
+    "content": "Add `kbLocked` flag in keyboard handler — once iOS keyboard is detected as open (kb > 80), no further focusin events can trigger composer movement until focusout fires",
     "status": "completed"
   },
   {
-    "content": "Strict-lock keyboard logic from prior commit STAYS — composer is locked during scroll because only focus events update `--kb-offset`",
+    "content": "Reduce focusin scheduled updates from 5 timeouts to 2 (100ms + 400ms) so the lock kicks in earlier",
     "status": "completed"
   },
   {
-    "content": "Report to user with retest instructions",
+    "content": "Report final state to user with realistic expectations",
     "status": "in_progress"
   }
 ]
