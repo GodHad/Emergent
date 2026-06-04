@@ -44,45 +44,21 @@ export const SplashScreen = () => {
   // dragged by iOS's auto-scroll-on-focus bug (that bug only fires when
   // body remains taller than viewport, which is what the previous
   // implementation accidentally left in place permanently).
+  // Safe-area paint-nudge — kept for backwards compat but now mostly
+  // a no-op. With the document non-scrollable (html / body
+  // `overflow: hidden`), window.scrollTo() has no effect anymore.
+  // The two-step "scroll-nudge" trick used to force iOS to repaint
+  // the safe-area-inset-bottom region after the splash; without the
+  // document scrolling, iOS no longer needs the kick because the
+  // gradient layer (.bg-stage) is `position: fixed` and reliably
+  // covers the safe area without depending on a scroll-triggered
+  // repaint. We keep the effect for the timing structure only
+  // (allows other splash-finishing logic to hang off it if needed).
   useEffect(() => {
     if (!visible || typeof window === 'undefined') return undefined;
-
-    const prevMinHeight = document.body.style.minHeight;
-    document.body.style.minHeight = 'calc(100vh + 80px)';
-
-    let restored = false;
-    const restore = () => {
-      if (restored) return;
-      restored = true;
-      document.body.style.minHeight = prevMinHeight;
-    };
-
-    // Two-step scroll. The first scroll forces iOS to repaint the safe-area
-    // region; the second scroll restores the user-visible scroll position
-    // to zero so the rest of the app behaves normally.
-    const t1 = setTimeout(() => {
-      try {
-        window.scrollTo(0, 60);
-      } catch (_e) {
-        /* no-op */
-      }
-    }, 200);
-    const t2 = setTimeout(() => {
-      try {
-        window.scrollTo(0, 0);
-      } catch (_e) {
-        /* no-op */
-      }
-      // Strip the temporary slack immediately so the body is back to
-      // viewport-height for the rest of the session.
-      restore();
-    }, 400);
-
-    return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-      restore();
-    };
+    // Intentionally empty — splash repaint is now handled by the
+    // permanent .bg-stage layer with no document scroll involved.
+    return undefined;
   }, [visible]);
 
   if (!visible) return null;

@@ -1,22 +1,18 @@
 [
   {
-    "content": "Split perfMode into two flags: isLiteMode (CSS overrides, explicit only) + shouldSkipCanvases (auto-detect headless)",
+    "content": "Fix #3: Re-add useStableViewportHeight hook + wire gradient CSS to var(--app-stable-h, 100lvh)",
     "status": "completed"
   },
   {
-    "content": "Diagnose green/blue block: iOS PWA `100vh` shrinks with keyboard, compressing gradient + pushing --bg-3 corner under composer",
+    "content": "Fix #2: Make html/body non-scrollable, move scroll to .app-shell (prevents document overscroll-up green band)",
     "status": "completed"
   },
   {
-    "content": "Switch gradient-layer sizing 100vh → 100lvh on body::before, .bg-stage, .bg-stage__floor, .app-title::before",
+    "content": "Fix #1: Add pointerdown re-anchor nudge in addition to focusin (fires earlier than iOS keyboard animation)",
     "status": "completed"
   },
   {
-    "content": "Verify in Playwright that CSS now compiles with 100lvh and no regressions",
+    "content": "Verify all three in Playwright with simulated iOS keyboard + overscroll",
     "status": "completed"
-  },
-  {
-    "content": "Hand off to user for iPhone redeploy + hard cache reset test",
-    "status": "in_progress"
   }
 ]

@@ -121,69 +121,53 @@
 html,
 body,
 #root {
-  /* iOS PWA white-bar fix (rounds 14+):
-     We INTENTIONALLY do NOT use `100dvh` here. On iOS PWA standalone with
-     `interactive-widget=resizes-content` (see index.html), `dvh` shrinks
-     when the keyboard opens AND grows back when it closes — BUT iOS
-     Safari is slow to recompute `100dvh` against the post-keyboard
-     viewport. Until the user scrolls (which forces a fresh layout pass),
-     `100dvh` keeps reporting the keyboard-up value, leaving html / body
-     SHORTER than the physical screen by roughly the keyboard height.
-     The bottom of the page (the home-indicator zone) is then unpainted
-     and the user sees the iOS chrome's default white background — the
-     "white bar" bug.
-     `100lvh` is the LARGEST viewport height (browser chrome retracted /
-     no keyboard), it never shrinks, so html / body always cover the full
-     physical screen. The user can't get an unpainted strip because the
-     paint area always extends past the visible viewport in every state.
-     `100vh` is the fallback for older browsers that don't understand
-     `lvh` (Safari < 15.4). On iOS PWA standalone `100vh` is also stable
-     (URL bar never exists), so it's a safe fallback. */
-  min-height: 100vh;
-  min-height: 100lvh;
+  /* HARD HEIGHT — document and React root are NOT scrollable. Scroll is
+     delegated to `.app-shell` (see App.css). Combined with `overflow: hidden`
+     on html / body this prevents iOS document rubber-band, which used to
+     expose the solid `--bg-3` background colour at the top of the screen
+     when the user overscrolled up.
+     Why height: 100% and not 100lvh? Because iOS Safari in PWA standalone
+     mode collapses every viewport unit during the keyboard transition.
+     100% inherits from the visual viewport rectangle, which on PWA
+     standalone is the device's physical screen height when no scrolling
+     is in flight — close enough, and we don't need the value to be
+     pixel-exact because the GRADIENT layer reads from `--app-stable-h`
+     instead and the scroll layer (`.app-shell`) lays out its own height. */
   height: 100%;
   margin: 0;
 }
 
 html {
-  /* SOLID background only — the visible gradient is painted by the
-     fixed-position `.bg-stage` element (mounted by `<BackgroundGradient />`).
-     We INTENTIONALLY do not paint a second gradient on html / body anymore:
-       1. A scroll-attached gradient on html moved with the page on
-          overscroll, which the user perceived as "pink/blue/black
-          sheets" flashing.
-       2. Painting the same gradient on three layers (html, body,
-          body::before) caused the layers to disagree during iOS
-          keyboard transitions and flicker against each other.
-     Now html exposes a single solid `--bg-3` (green by day / blue by
-     night) — this is what shows during any iOS overscroll bounce. No
-     gradient image means nothing visually "moves" when the document
-     bounces. */
+  /* SOLID background only — see the same comment on `body`. The visible
+     gradient is painted by the fixed-position `.bg-stage` element.
+     html now also has `overflow: hidden` and a fixed height so the
+     DOCUMENT itself does NOT scroll — scroll is delegated to a child
+     container (`.app-shell`, see App.css). With no document scroll
+     there is no iOS rubber-band overscroll that can expose this solid
+     `--bg-3` colour at the top or bottom of the screen — fixes the
+     "green / pink / black band visible when scrolling all the way" bug. */
   background-color: var(--bg-3);
-  /* Belt-and-braces: stop iOS Safari from rubber-banding the document
-     past its top / bottom edges. Combined with the same rule on body
-     this prevents the gradient layer behind the page from being briefly
-     exposed during scroll-bounce. */
   overscroll-behavior: none;
+  overflow: hidden;
+  height: 100%;
 }
 
 body {
   font-family: var(--font-sans);
   color: var(--text);
-  /* SOLID `--bg-3` only — see the same comment on `html`. The visible
-     gradient lives exclusively on `.bg-stage` (a `position: fixed` layer
-     that never scrolls), so painting a second copy here would just be
-     a duplicate that scrolls with the page and flickers against the
-     fixed one during iOS keyboard transitions. */
+  /* SOLID `--bg-3` only — visible gradient lives on `.bg-stage`. */
   background-color: var(--bg-3);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overflow-x: hidden;
-  /* Prevent rubber-band overscroll revealing the body background. */
+  /* Document is non-scrollable; scroll is owned by `.app-shell`. This
+     pair of `overflow: hidden` declarations (html + body) eliminates the
+     iOS document-level rubber-band so the user can NEVER overscroll the
+     page to reveal the solid colour underneath. */
+  overflow: hidden;
   overscroll-behavior: none;
-  /* Allow the gradient layer to extend into the home-indicator zone in
-     iOS PWA. */
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  height: 100%;
+  margin: 0;
+  /* Safe-area-inset-bottom is handled inside `.app-shell` now. */
 }
 
 /* NOTE: A previous design had a `body::before` pseudo-element painting

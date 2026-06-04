@@ -26,6 +26,7 @@ import {
   primeAudioOnFirstGesture,
 } from '@/lib/sounds';
 import { useTimeOfDayTheme } from '@/lib/theme';
+import { useStableViewportHeight } from '@/lib/useStableViewportHeight';
 import { isLiteMode, shouldSkipCanvases } from '@/lib/perfMode';
 
 const POSTS_CACHE_KEY = 'danya-rachel-posts-cache-v1';
@@ -232,18 +233,17 @@ function Home() {
     //      scroll. The lock then traps the page in the scrolled-up
     //      state, hiding the title off-screen.
     //
-    // FIX: the canonical "Bootstrap modal" iOS scroll-lock pattern.
-    // While the composer input is focused we set the BODY itself to
-    // `position: fixed` with `top: -scrollY`. A position-fixed body
-    // is physically removed from the scroll flow → iOS literally
-    // cannot scroll it. The page becomes a static snapshot at the
-    // saved scroll position. `position: fixed` descendants
-    // (i.e. the composer) keep their own viewport-relative
-    // positioning, so the composer sits at `bottom: var(--kb-offset)`
-    // exactly where we want it.
+    // Scroll-lock during composer input focus.
     //
-    // On blur we restore body styles and scroll the window back to
-    // the saved scrollY so the user is right where they were.
+    // Previously this used the "Bootstrap modal" pattern (`position: fixed`
+    // on body + `top: -scrollY`) to prevent iOS from dragging the page
+    // around when the keyboard opens. That pattern is no longer needed:
+    // the document itself is now non-scrollable (html / body have
+    // `overflow: hidden` set permanently in CSS — see index.css), and
+    // scroll has been moved into `.app-shell`. So we just lock the
+    // shell's overflow during composer focus to prevent iOS from
+    // auto-scrolling the shell to bring the input into view (which
+    // could otherwise momentarily yank the title or feed off-screen).
     const isStandalone =
       window.matchMedia?.('(display-mode: standalone)').matches ||
       window.navigator?.standalone === true;
@@ -251,10 +251,6 @@ function Home() {
 
     const isComposerInput = (el) => {
       if (!el || el.nodeType !== 1) return false;
-      // Only lock for the chat composer inputs. Walking up the tree
-      // to a `.composer-wrap` ancestor means future focusable
-      // controls outside the composer (e.g. a settings dialog) do
-      // NOT trigger a body lock.
       let n = el;
       while (n && n !== document.body) {
         if (n.classList?.contains('composer-wrap')) return true;
@@ -264,63 +260,30 @@ function Home() {
     };
 
     const saved = {
-      position: '',
-      top: '',
-      left: '',
-      right: '',
-      width: '',
-      htmlOverflow: '',
-      scrollY: 0,
+      overflow: '',
+      scrollTop: 0,
       locked: false,
     };
 
     const lock = () => {
       if (saved.locked) return;
-      // Capture state BEFORE we mutate anything.
-      saved.position = document.body.style.position;
-      saved.top = document.body.style.top;
-      saved.left = document.body.style.left;
-      saved.right = document.body.style.right;
-      saved.width = document.body.style.width;
-      saved.htmlOverflow = document.documentElement.style.overflow;
-      saved.scrollY = window.scrollY;
-
-      document.body.style.position = 'fixed';
-      document.body.style.top = `-${saved.scrollY}px`;
-      document.body.style.left = '0';
-      document.body.style.right = '0';
-      document.body.style.width = '100%';
-      // ALSO lock html.overflow. Without this, iOS Safari still
-      // honours touch-drag gestures on the viewport and can scroll
-      // the html element behind a position-fixed body — that drag
-      // is what was pulling the composer behind the keyboard. The
-      // white-bar issue we saw before (when this was on) is now
-      // handled separately via a non-scrolling paint refresh after
-      // each unlock (see scheduleBgRepaint() below).
-      document.documentElement.style.overflow = 'hidden';
+      const sc = document.querySelector('.app-shell');
+      if (!sc) return;
+      saved.scrollTop = sc.scrollTop;
+      saved.overflow = sc.style.overflow;
+      sc.style.overflow = 'hidden';
       saved.locked = true;
     };
 
     const unlock = () => {
       if (!saved.locked) return;
-      document.body.style.position = saved.position;
-      document.body.style.top = saved.top;
-      document.body.style.left = saved.left;
-      document.body.style.right = saved.right;
-      document.body.style.width = saved.width;
-      document.documentElement.style.overflow = saved.htmlOverflow;
-      // Restore the original scroll position — without this, the
-      // browser jumps to scroll 0 when body is un-fixed.
-      window.scrollTo(0, saved.scrollY);
+      const sc = document.querySelector('.app-shell');
+      if (!sc) return;
+      sc.style.overflow = saved.overflow;
+      // Restore the user's exact scroll position in case iOS managed to
+      // scroll the shell anyway between focusin and our lock taking effect.
+      sc.scrollTop = saved.scrollTop;
       saved.locked = false;
-      // NOTE: a previous round added a `.bg-repaint` GPU-kick here to
-      // try to clear a transient "white bar" at the bottom of the screen
-      // after the keyboard closed. That experiment was based on the
-      // wrong root cause — the bar was a *layout-cache* bug from iOS's
-      // slow `100dvh` recompute, not a paint-layer issue. The proper
-      // fix is in index.css / App.css: layout containers now use
-      // `100lvh` (stable across keyboard transitions) instead of
-      // `100dvh` (which lags). No GPU kick is needed any more.
     };
 
     const onFocusIn = (e) => {
@@ -416,6 +379,38 @@ function Home() {
     // visibly bounced around as the user scrolled the feed.
     // Also re-evaluate when an input gains/loses focus so we don't wait
     // for the resize event (which can lag the keyboard animation slightly).
+    // Helper: does the given DOM node belong to the composer pill?
+    // Used by the pointerdown re-anchor handler so we only fire on
+    // composer-targeted taps, not random page taps.
+    const isComposerInputTarget = (el) => {
+      if (!el || el.nodeType !== 1) return false;
+      let n = el;
+      while (n && n !== document.body) {
+        if (n.classList?.contains('composer-wrap')) return true;
+        n = n.parentNode;
+      }
+      return false;
+    };
+
+    // The re-anchor kick: applies an invisible sub-pixel transform to
+    // the composer-wrap for one frame. Composer-wrap has NO `transform`
+    // transition (only `bottom` and `padding-bottom`) so this is
+    // visually a no-op — but iOS Safari treats it as a layout mutation
+    // on a fixed-position element and is forced to recompute its anchor
+    // against the current visualViewport.
+    const reAnchorKick = () => {
+      const wrap = document.querySelector('.composer-wrap');
+      if (!wrap) return;
+      /* eslint-disable-next-line no-unused-expressions */
+      wrap.offsetHeight;
+      wrap.style.transform = 'translate3d(0, 0, 0.0001px)';
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          wrap.style.transform = '';
+        });
+      });
+    };
+
     const onFocusEvent = (e) => {
       // Defer one frame so the visualViewport reports its updated height.
       requestAnimationFrame(() => {
@@ -426,49 +421,48 @@ function Home() {
 
       // iOS PWA standalone bug workaround: when the on-screen keyboard
       // appears, iOS Safari is SUPPOSED to re-anchor every
-      // `position: fixed` element (i.e. our composer-wrap) to the new
+      // `position: fixed` element (the composer-wrap) to the new
       // visualViewport bottom (= keyboard top). Most of the time it
       // does. But occasionally iOS caches the element's pre-keyboard
       // screen position and the composer ends up HIDDEN behind the
-      // keyboard until the user taps off and taps back, which forces
-      // iOS to re-evaluate.
-      //
-      // Force the re-evaluation ourselves by applying an invisible
-      // sub-pixel transform on the composer-wrap for one frame. The
-      // composer-wrap has NO `transform` transition (only `bottom` and
-      // `padding-bottom`) so this is visually a no-op — but iOS treats
-      // it as a layout-mutation on a fixed-position element and is
-      // forced to recompute its anchor against the current
-      // visualViewport. Schedule the kick at THREE checkpoints during
-      // iOS's ~280 ms keyboard slide-up animation so we catch whichever
-      // frame iOS would otherwise have cached stale.
+      // keyboard until the user taps off and taps back.
+      // Schedule the kick at THREE checkpoints during iOS's ~280 ms
+      // keyboard slide-up animation so we catch whichever frame iOS
+      // would otherwise have cached stale.
       if (e.type === 'focusin' && isStandalone) {
-        const kick = () => {
-          const wrap = document.querySelector('.composer-wrap');
-          if (!wrap) return;
-          // Force a synchronous layout read so the next style write
-          // can't be batched away.
-          /* eslint-disable-next-line no-unused-expressions */
-          wrap.offsetHeight;
-          wrap.style.transform = 'translate3d(0, 0, 0.0001px)';
-          requestAnimationFrame(() => {
-            requestAnimationFrame(() => {
-              wrap.style.transform = '';
-            });
-          });
-        };
-        setTimeout(kick, 30);
-        setTimeout(kick, 180);
-        setTimeout(kick, 350);
+        setTimeout(reAnchorKick, 30);
+        setTimeout(reAnchorKick, 180);
+        setTimeout(reAnchorKick, 350);
       }
     };
+
+    // EARLIER re-anchor on pointerdown — fires BEFORE focusin AND
+    // before iOS starts the keyboard animation. Catches the case where
+    // a user taps an input but iOS has cached a stale composer-wrap
+    // position so badly that even the focusin-time nudge is too late
+    // (user reported: "keyboard pops up without the text box above it,
+    // and I have to open and close sometimes a few times").
+    // We fire ONLY when the pointerdown target is the composer input;
+    // other taps on the page don't need this work.
+    const onPointerDown = (e) => {
+      if (!isStandalone) return;
+      if (!isComposerInputTarget(e.target)) return;
+      // Kick immediately, then again 16 ms / 100 ms later — covering
+      // the brief window before iOS begins the keyboard animation.
+      reAnchorKick();
+      setTimeout(reAnchorKick, 16);
+      setTimeout(reAnchorKick, 100);
+    };
+
     document.addEventListener('focusin', onFocusEvent, true);
     document.addEventListener('focusout', onFocusEvent, true);
+    document.addEventListener('pointerdown', onPointerDown, true);
 
     return () => {
       vv.removeEventListener('resize', update);
       document.removeEventListener('focusin', onFocusEvent, true);
       document.removeEventListener('focusout', onFocusEvent, true);
+      document.removeEventListener('pointerdown', onPointerDown, true);
       root.style.setProperty('--kb-offset', '0px');
       root.style.setProperty(
         '--composer-bottom-pad',
@@ -684,12 +678,20 @@ function Home() {
     };
   }, []);
 
-  // Reusable "fast scroll to bottom" — 250 ms ease-out cubic on window.scrollY.
-  // Used both for the initial cinematic intro AND every time THIS device
-  // sends a new message. Returns a cleanup function the effect can call.
+  // Get the actual scroll container. Since iOS PWA overscroll on the
+  // DOCUMENT exposes the solid `--bg-3` background at the top/bottom
+  // ("green band on overscroll up" bug), html / body have `overflow:
+  // hidden` and scroll has been moved into `.app-shell`. All scroll
+  // operations must operate on that element, NOT on `window`.
+  const getScrollEl = () => document.querySelector('.app-shell');
+
+  // Reusable "fast scroll to bottom" — 250 ms ease-out cubic on the
+  // .app-shell scrollTop. Used both for the initial cinematic intro AND
+  // every time THIS device sends a new message. Returns a cleanup function.
   const fastScrollToBottom = (allowCancel = true) => {
-    const sc = document.scrollingElement || document.documentElement;
-    const startY = window.scrollY || sc.scrollTop || 0;
+    const sc = getScrollEl();
+    if (!sc) return () => {};
+    const startY = sc.scrollTop || 0;
     const targetY = Math.max(0, sc.scrollHeight - sc.clientHeight);
     const distance = targetY - startY;
     if (distance <= 0) return () => {};
@@ -702,8 +704,8 @@ function Home() {
       cancelled = true;
     };
     if (allowCancel) {
-      window.addEventListener('touchstart', cancel, { passive: true, once: true });
-      window.addEventListener('wheel', cancel, { passive: true, once: true });
+      sc.addEventListener('touchstart', cancel, { passive: true, once: true });
+      sc.addEventListener('wheel', cancel, { passive: true, once: true });
     }
 
     const step = (now) => {
@@ -711,12 +713,12 @@ function Home() {
       const elapsed = now - t0;
       const t = Math.min(1, elapsed / duration);
       const eased = 1 - Math.pow(1 - t, 3);
-      window.scrollTo(0, startY + distance * eased);
+      sc.scrollTop = startY + distance * eased;
       if (t < 1) {
         requestAnimationFrame(step);
       } else if (allowCancel) {
-        window.removeEventListener('touchstart', cancel);
-        window.removeEventListener('wheel', cancel);
+        sc.removeEventListener('touchstart', cancel);
+        sc.removeEventListener('wheel', cancel);
       }
     };
     requestAnimationFrame(step);
@@ -724,8 +726,8 @@ function Home() {
     return () => {
       cancel();
       if (allowCancel) {
-        window.removeEventListener('touchstart', cancel);
-        window.removeEventListener('wheel', cancel);
+        sc.removeEventListener('touchstart', cancel);
+        sc.removeEventListener('wheel', cancel);
       }
     };
   };
@@ -734,7 +736,8 @@ function Home() {
   // Used both for the "other side just posted" auto-scroll rule and the
   // "own post just got its translation populated" rule.
   const isNearBottom = (tolerance = 200) => {
-    const sc = document.scrollingElement || document.documentElement;
+    const sc = getScrollEl();
+    if (!sc) return true;
     return sc.scrollHeight - sc.scrollTop - sc.clientHeight < tolerance;
   };
 
@@ -744,7 +747,8 @@ function Home() {
   // it. Used by the received-message auto-scroll rule: scroll for ALL
   // received messages UNLESS the user is more than 10 messages up.
   const isWithinNMessagesFromBottom = (n = 10) => {
-    const sc = document.scrollingElement || document.documentElement;
+    const sc = getScrollEl();
+    if (!sc) return true;
     // Bubbles carry data-testid="chat-post-bubble" on every post (see
     // /app/frontend/src/constants/testIds/chat.js → postBubble).
     const bubbles = document.querySelectorAll(
@@ -758,8 +762,7 @@ function Home() {
     if (!targetEl) return true;
     const targetTop = targetEl.getBoundingClientRect().top + sc.scrollTop;
     // User counts as "within N from bottom" if their visible window
-    // already reaches that target bubble (i.e. the bubble is at or below
-    // the top of the viewport).
+    // already reaches that target bubble.
     return sc.scrollTop + sc.clientHeight >= targetTop;
   };
 
@@ -779,7 +782,8 @@ function Home() {
     if (!cinematicPlayedRef.current) {
       cinematicPlayedRef.current = true;
       scrolledByUserRef.current = false;
-      window.scrollTo(0, 0);
+      const sc = getScrollEl();
+      if (sc) sc.scrollTop = 0;
       const startTimer = setTimeout(() => {
         fastScrollToBottom(true);
       }, 100);
@@ -949,6 +953,11 @@ function App() {
   // every 60 s and on tab visibility change, so a sleeping phone flips
   // on wake.
   useTimeOfDayTheme();
+  // Publish `--app-stable-h` on <html> as the LARGEST window.innerHeight
+  // ever observed. Used by the gradient-painting layers so the gradient
+  // never compresses when iOS Safari (PWA standalone) collapses every
+  // viewport unit during keyboard show. See useStableViewportHeight.js.
+  useStableViewportHeight();
   return <Home />;
 }
 
