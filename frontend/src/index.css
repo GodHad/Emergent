@@ -146,113 +146,58 @@ body,
 }
 
 html {
-  /* Same gradient as <body> so any iOS PWA viewport quirk that exposes
-     the html element behind body still blends seamlessly — no solid
-     coloured strip can show through at the bottom.
-
-     `background-color: var(--bg-3)` is a SOLID FALLBACK matching the
-     gradient's bottom-color stop. If iOS Safari standalone fails to
-     paint the gradient image in the safe-area-inset-bottom zone during
-     keyboard transitions (which has been the recurring source of the
-     "white bar on close" bug), the solid colour underneath shows
-     instead — and because the colour matches what the gradient WOULD
-     have painted at that y-position, the user sees a seamless
-     bottom-edge of the same green / blue, NOT a white strip. */
+  /* SOLID background only — the visible gradient is painted by the
+     fixed-position `.bg-stage` element (mounted by `<BackgroundGradient />`).
+     We INTENTIONALLY do not paint a second gradient on html / body anymore:
+       1. A scroll-attached gradient on html moved with the page on
+          overscroll, which the user perceived as "pink/blue/black
+          sheets" flashing.
+       2. Painting the same gradient on three layers (html, body,
+          body::before) caused the layers to disagree during iOS
+          keyboard transitions and flicker against each other.
+     Now html exposes a single solid `--bg-3` (green by day / blue by
+     night) — this is what shows during any iOS overscroll bounce. No
+     gradient image means nothing visually "moves" when the document
+     bounces. */
   background-color: var(--bg-3);
-  background-image: var(--bg-gradient);
-  background-attachment: scroll;
-  background-size: cover;
-  background-repeat: no-repeat;
+  /* Belt-and-braces: stop iOS Safari from rubber-banding the document
+     past its top / bottom edges. Combined with the same rule on body
+     this prevents the gradient layer behind the page from being briefly
+     exposed during scroll-bounce. */
+  overscroll-behavior: none;
 }
 
 body {
   font-family: var(--font-sans);
   color: var(--text);
-  /* Solid pastel base + the static gradient fallback. The animated
-     <BackgroundGradient /> sits on top of this with z-index: 0.  Importantly
-     we do NOT use background-attachment: fixed here — on iOS Safari that
-     can cause a white strip at the bottom in PWA standalone mode.
-     Same solid-fallback strategy as <html> above (see comment). */
+  /* SOLID `--bg-3` only — see the same comment on `html`. The visible
+     gradient lives exclusively on `.bg-stage` (a `position: fixed` layer
+     that never scrolls), so painting a second copy here would just be
+     a duplicate that scrolls with the page and flickers against the
+     fixed one during iOS keyboard transitions. */
   background-color: var(--bg-3);
-  background-image: var(--bg-gradient);
-  background-size: cover;
-  background-repeat: no-repeat;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
   /* Prevent rubber-band overscroll revealing the body background. */
   overscroll-behavior: none;
-  /* Allow the gradient to extend into the home-indicator zone in iOS PWA. */
+  /* Allow the gradient layer to extend into the home-indicator zone in
+     iOS PWA. */
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Hard-glue gradient layer that ALWAYS extends past the iOS PWA
-   safe-area-inset-bottom region — using a body pseudo-element gives us
-   a paint layer that iOS doesn't clip the same way it does fixed children.
-   This is the same trick used to fix the initial-load white bar; we apply
-   it via the body so it covers every viewport-change moment too
-   (keyboard show/hide, orientation change, etc.). */
-body::before {
-  content: "";
-  position: fixed;
-  top: -200px;
-  left: -200px;
-  right: -200px;
-  bottom: -400px;
-  width: calc(100vw + 400px);
-  /* Use `lvh` (largest viewport height) — STABLE across keyboard
-     show/hide on iOS PWA standalone. With plain `100vh` (or `dvh`),
-     iOS Safari + `interactive-widget=resizes-content` shrinks the
-     value when the keyboard opens, which COMPRESSES this gradient
-     layer into the visible strip and pushes the dark --bg-3
-     (green/blue) end of the gradient right up under the composer
-     pill — the user sees that as a green/blue block. `lvh` keeps
-     the gradient sized to the full physical screen, so the keyboard
-     simply hides the lower half and the visible portion stays in
-     the upper (pink/yellow) range of the gradient. */
-  height: calc(100lvh + 600px);
-  /* Theme-aware. Uses CSS tokens but with proper hue-matched alpha-0
-     stops (rgba(<rgb>, 0)) instead of the `transparent` keyword. The
-     keyword is shorthand for `rgba(0,0,0,0)` which causes iOS Safari to
-     interpolate radial gradients through DARK GREY and forces extra
-     compositing work on every viewport change (keyboard show/hide,
-     orientation change). Same-hue alpha fade keeps the paint cheap and
-     prevents background flicker while typing.
+/* NOTE: A previous design had a `body::before` pseudo-element painting
+   ITS OWN copy of the gradient stack as a "safety net" for the
+   safe-area-inset-bottom zone. It was removed because:
+     1. The fixed-position `.bg-stage` element already paints the full
+        gradient and covers the safe-area zone (its CSS sizes it past
+        every viewport edge).
+     2. Two stacked gradient layers were getting out of sync during iOS
+        keyboard transitions — each flickered briefly against the other,
+        which the user perceived as random "sheets of pink and blue
+        flashing behind the keyboard and white bar".
+   Single source of truth = `.bg-stage`. */
 
-     Four radial washes (one per quadrant) stacked over the diagonal
-     linear gradient:
-       · pink   wash at top-left
-       · yellow wash at top-right
-       · yellow wash at BOTTOM-LEFT  (added to balance top-right
-                                       brightness — previously the
-                                       bottom-left was only getting the
-                                       linear gradient's mid-yellow with
-                                       no radial boost, so it read as
-                                       noticeably darker on desktop. The
-                                       BL wash is intentionally bigger
-                                       (110% × 95%) and reaches further
-                                       (72%) than the TR wash to
-                                       OVERPOWER the bottom-center green
-                                       wash that would otherwise mute it
-                                       toward olive.)
-       · green  wash at bottom-center (tightened from 120% × 100% to
-                                       90% × 80% so it stays concentrated
-                                       at the bottom rather than leaking
-                                       into the BL corner.) */
-  background:
-    radial-gradient(ellipse 90% 80% at 18% 14%, var(--bg-1-light) 0%, rgba(var(--bg-1-light-rgb), 0) 62%),
-    radial-gradient(ellipse 95% 85% at 84% 20%, var(--bg-2-light) 0%, rgba(var(--bg-2-light-rgb), 0) 62%),
-    radial-gradient(ellipse 110% 95% at 14% 84%, var(--bg-2-light) 0%, rgba(var(--bg-2-light-rgb), 0) 72%),
-    radial-gradient(ellipse 90% 80% at 50% 95%, var(--bg-3-light) 0%, rgba(var(--bg-3-light-rgb), 0) 62%),
-    var(--bg-gradient);
-  z-index: -1;
-  pointer-events: none;
-  /* Keep on its own GPU layer so iOS doesn't drop the paint during
-     viewport transitions (keyboard show/hide). */
-  transform: translateZ(0);
-  -webkit-transform: translateZ(0);
-  will-change: transform;
-}
 
 code {
   font-family:
@@ -384,17 +329,15 @@ html.lite-mode .bubble--glow::after {
    stack with the SOLE linear gradient — it preserves the page's overall
    colour distribution well enough that test selectors continue to work,
    while reducing paint cost by ~80%. */
-html.lite-mode body::before,
 html.lite-mode .bg-stage__floor,
 html.lite-mode .app-title::before {
   background-image: var(--bg-gradient) !important;
   background-color: var(--bg-3) !important;
 }
 
-/* Drop the GPU-compositor hints from the two large fixed background
-   layers — in software rendering each one allocates a full-viewport
-   raster surface that pressures the renderer's memory budget. */
-html.lite-mode body::before,
+/* Drop the GPU-compositor hints from the large fixed background layer —
+   in software rendering it allocates a full-viewport raster surface that
+   pressures the renderer's memory budget. */
 html.lite-mode .bg-stage {
   transform: none !important;
   -webkit-transform: none !important;
