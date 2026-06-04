@@ -1,10 +1,18 @@
 [
   {
-    "content": "Switch composer keyboard-offset from `bottom: var(--kb-offset)` to `transform: translate3d(0, -kbY, 0)` so position is GPU-compositor-only, immune to iOS scroll-drift",
+    "content": "Flex restructure: .app-frame becomes flex column, .app-shell becomes flex:1 with min-height:0 + margin-bottom:var(--kb-offset), .composer-wrap becomes position:relative flex:0 with transform-based offset",
     "status": "completed"
   },
   {
-    "content": "Replace splash-dismiss paint nudge with the historical body-resize + window.scrollTo recipe (body min-height: 101vh, scrollTo(0,1), revert) — done WHILE splash is still covering the screen so any flicker is hidden",
+    "content": "Simplify .chat-feed padding-bottom — composer is in flow now, no overlap protection needed",
+    "status": "completed"
+  },
+  {
+    "content": "Multi-trigger paint nudge in SplashScreen.js (fire at 100/500/1500/3000ms during splash visibility)",
+    "status": "completed"
+  },
+  {
+    "content": "Add display_override to manifest.json (speculative, low-risk)",
     "status": "completed"
   },
   {
@@ -12,7 +20,7 @@
     "status": "completed"
   },
   {
-    "content": "Hand off (no Playwright this time per user)",
+    "content": "Hand off with redeploy + cache clear instructions",
     "status": "completed"
   }
 ]

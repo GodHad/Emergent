@@ -3,44 +3,48 @@
 /* Outer non-scrollable wrapper. Hosts the fixed-position visual layers
    (BackgroundGradient, SparkleRainCanvas, CursorTrail, SplashScreen) as
    DIRECT children so iOS Safari does NOT clip them to a scrolling
-   ancestor. This is the structural fix for the "green bar at the very
-   bottom of the screen" bug — when those layers were inside
-   `.app-shell` (which is overflow-y: auto), WebKit clipped their fixed
-   positioning to the shell's content box, leaving the home-indicator
-   safe-area zone unpainted and exposing body's solid `--bg-3`.
+   ancestor.
 
-   `position: fixed; inset: 0` — the frame is locked to the layout
-   viewport itself. This is a HARD ANCHOR that defeats iOS Safari's
-   long-standing "fixed-drift" bug:
-     • Background: iOS visually drags `position: fixed` elements with
-       touch gestures even when nothing in CSS is changing — the user
-       saw this as the composer pill "floating around the screen" during
-       scroll with the keyboard open.
-     • Fix: make `.composer-wrap` `position: absolute` relative to
-       this `.app-frame`. Because `.app-frame` itself can't move (it IS
-       the viewport, by `inset: 0`), absolutely-positioned children
-       can't drift independently — iOS has no fixed coordinates to
-       perturb. The composer is now physically tethered to the frame's
-       bottom edge.
-   `overflow: hidden` keeps any descendant overflow from leaking past
-   the frame's box (defence in depth; `.app-shell` already manages
-   scroll internally). */
+   FLEX COLUMN ARCHITECTURE
+   -------------------------
+   `.app-frame` is now a `display: flex; flex-direction: column` container
+   that hosts TWO in-flow children: `.app-shell` (the scrollable chat
+   area, `flex: 1 1 auto`) and `.composer-wrap` (the composer bar,
+   `flex: 0 0 auto`). The composer is NO LONGER `position: absolute`
+   or `fixed` — it is a normal-flow flex sibling. This is the structural
+   fix for the "composer floats around the screen during scroll" bug
+   on iOS PWA: with no positioned ancestor that iOS can perturb, the
+   composer is physically tethered to the bottom of the flex column
+   and iOS's fixed/absolute-drift behaviour has nothing to drag.
+
+   The four `position: fixed` visual layers (.bg-stage, .sparkle-rain,
+   .cursor-trail-canvas, .splash) don't participate in flex layout —
+   they overlay on top of the flex children. Same for `.app-title`
+   which remains `position: fixed; top: 0` for the sticky title strip.
+
+   `position: fixed; inset: 0` anchors the frame itself to the layout
+   viewport (which doesn't shrink for the keyboard with our
+   `interactive-widget=resizes-visual` meta) — so the flex column
+   always spans the full screen and the composer is always at the
+   true bottom of the device. */
 .app-frame {
   position: fixed;
   inset: 0;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
   /* No background — html / body show through, BackgroundGradient paints
      on top via fixed positioning. */
 }
 
 .app-shell {
-  /* App-shell is the SOLE scroll container — html/body are
-     non-scrollable (see index.css). Moving scroll into a child eliminates
-     iOS document-level rubber-band, which used to expose the solid
-     `--bg-3` page background at the top/bottom when the user overscrolled.
-     The chat-feed grows inside this shell; when content exceeds the
-     visible height, the user scrolls THIS element, not the document. */
-  height: 100%;
+  /* Flex-child sizing: take all available space ABOVE the composer in
+     the .app-frame flex column. `min-height: 0` is CRITICAL — without
+     it a flex item with `flex: 1` won't shrink below its content's
+     intrinsic height, and the chat-feed could push the composer off
+     the bottom. */
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
   /* Smooth-momentum scrolling on iOS WebKit (no-op everywhere else). */
@@ -51,13 +55,19 @@
   overscroll-behavior: contain;
   position: relative;
   text-align: left;
+  /* Keyboard avoidance — when the keyboard opens, --kb-offset jumps to
+     the keyboard height (~280 px) and this shrinks the scrollable
+     area by that amount. The composer (flex sibling below) translates
+     UP by the same amount with the same transition timing, so both
+     elements move in lockstep — the composer ends up flush against
+     the top of the keyboard and the chat-feed shrinks to match.
+     This is `margin-bottom`, NOT `height` or `bottom`, specifically so
+     the GPU compositor can pair this transition with the composer's
+     transform — same easing, same duration, no jank. */
+  margin-bottom: var(--kb-offset, 0px);
+  transition: margin-bottom 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
   /* NO safe-area-inset-bottom padding here — that padding is handled
-     INSIDE `.composer-wrap` (which sits OUTSIDE this scroll container
-     anyway). Previously this rule double-padded — both the shell AND
-     the composer were adding safe-area-inset-bottom, which pushed the
-     composer pill ~34px higher than intended on iPhones with home
-     indicators. The user described this as the composer "hovering way
-     up above the bottom of the page". */
+     INSIDE `.composer-wrap` (the flex sibling below). */
 }
 
 .app-page {
@@ -254,16 +264,15 @@
   display: flex;
   flex-direction: column;
   gap: var(--gap-feed);
-  /* Leave room for the fixed composer at the bottom PLUS one full
-     `--gap-feed` of breathing room — so the gap between the newest
-     post and the composer pill is visually IDENTICAL to the gap
-     between any two adjacent posts. (Earlier this was set to half a
-     gap so the last post sat tighter to the input; the user has
-     since asked for an even/full spacing.) `--composer-h` is
-     live-updated from App.js via a ResizeObserver on `.composer-wrap`;
-     the fallback (108px) keeps the layout correct on the very first
-     paint before the observer fires. */
-  padding-bottom: calc(var(--composer-h, 108px) + var(--gap-feed));
+  /* Bottom breathing-room above the composer. The composer is now a
+     flex sibling of .app-shell (NOT positioned over it), so we don't
+     need to reserve composer-height worth of padding anymore — the
+     composer takes its own layout space below this feed.
+     Only thing we need is enough padding so the visual gap between the
+     last message and the composer pill matches the gap between adjacent
+     posts (`var(--gap-feed)`, default 14 px). The composer-wrap adds
+     its own 12 px padding-top, so we subtract that out here. */
+  padding-bottom: max(0px, calc(var(--gap-feed) - 12px));
   flex: 1;
 }
 
@@ -501,27 +510,26 @@
 
 /* Composer */
 .composer-wrap {
-  /* `position: absolute` (NOT fixed) — the composer is anchored to
-     `.app-frame`, which is itself `position: fixed; inset: 0` (i.e.
-     locked to the layout viewport). This indirection sidesteps iOS
-     Safari's long-standing "fixed-drift" bug.
-     CRITICALLY: `bottom` is HARDCODED to 0 and DOES NOT CHANGE for
-     keyboard show / hide. Keyboard avoidance is implemented entirely
-     via `transform: translate3d(0, -kbY, 0)` (see the `transform`
-     declaration below). The reason: changing `bottom` triggers layout
-     re-flow on every keyboard event, and iOS Safari in PWA standalone
-     hijacks those re-flows during touch / scroll gestures — visually
-     dragging the composer with the user's finger even though no JS
-     wants it moved. By keeping the LAYOUT position frozen at
-     `bottom: 0` and shifting position purely through the GPU
-     compositor (`transform`), the composer is invisible to iOS's
-     scroll-tracker and can't drift. This is the documented
-     "VisualViewport + translateY" pattern for iOS PWA keyboard
-     handling. */
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  /* NORMAL FLOW — `position: relative`, flex item.
+     The composer is a flex sibling of `.app-shell` inside `.app-frame`
+     (a flex column). NO `position: absolute` or `fixed` — that's the
+     entire point of this restructure. iOS Safari's well-documented
+     "fixed-drift" / "absolute-drift" bug (where positioned elements
+     get visually dragged during touch / scroll gestures in PWA
+     standalone) can't apply to a normal-flow element. The composer is
+     physically tethered to the bottom of the flex column.
+     Keyboard avoidance:
+       • `--kb-offset` is set to the keyboard height (~280 px) when iOS
+         shows the keyboard, 0 otherwise.
+       • `.app-shell` shrinks by --kb-offset via `margin-bottom`.
+       • This composer translates UP by --kb-offset via GPU
+         `transform: translate3d` (compositor-only — no layout).
+       • Both transitions share the same easing and duration so the
+         shrink + lift happen in lockstep visually.
+     Result: composer ends up flush against the top of the iOS keyboard
+     with no positional drift whatsoever during scroll. */
+  position: relative;
+  flex: 0 0 auto;
   z-index: 30;
   display: flex;
   justify-content: center;
@@ -529,12 +537,9 @@
      is closed, and collapses to 0 when the keyboard is open (so the pill
      sits flush against the keyboard top). Toggled from App.js. */
   padding: 12px 16px var(--composer-bottom-pad, max(env(safe-area-inset-bottom), 12px));
-  /* Keyboard lift via GPU transform — compositor-only, no layout reflow.
-     `--kb-offset` is 0 when the keyboard is closed and the keyboard
-     height (~280 px) when it's open; the negative sign translates the
-     composer UPWARD so the bottom edge of the composer sits flush
-     against the top edge of the keyboard. translate3d (not translateY)
-     to GUARANTEE GPU compositing on every WebKit version. */
+  /* GPU-composited keyboard lift. translate3d (not translateY) to
+     guarantee promotion to its own compositor layer on every WebKit
+     version, including older iOS. */
   transform: translate3d(0, calc(-1 * var(--kb-offset, 0px)), 0);
   -webkit-transform: translate3d(0, calc(-1 * var(--kb-offset, 0px)), 0);
   transition:
@@ -546,9 +551,7 @@
      gradient continuation rather than a visible "shelf" bar. */
   background: transparent;
   pointer-events: none;
-  /* GPU-layer hints: tells WebKit to promote this element to its own
-     compositor surface so the `transform` is purely GPU-side and the
-     element is never re-rasterised during scroll. */
+  /* GPU-layer hints. */
   will-change: transform;
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;

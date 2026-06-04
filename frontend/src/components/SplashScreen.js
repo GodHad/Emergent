@@ -44,8 +44,7 @@ export const SplashScreen = () => {
   //      (they're permanently `overflow: hidden` in our CSS).
   //   3. `window.scrollTo(0, 1)` — actually moves document scroll
   //      position by 1 px because body is now tall enough to scroll.
-  //   4. Next animation frame: revert all three (scroll back to 0,
-  //      restore overflow, strip the min-height).
+  //   4. Two animation frames later: revert all three.
   //
   //   The COMBINATION of body resize + real scroll event is what
   //   triggers iOS to repaint the safe-area-inset-bottom strip.
@@ -54,15 +53,19 @@ export const SplashScreen = () => {
   //   without the scroll doesn't ALWAYS trigger the repaint either.
   //   BOTH ingredients are needed.
   //
-  // TIMING — run WHILE THE SPLASH IS COVERING THE SCREEN:
-  //   The 5 s splash overlay is `position: fixed; inset: 0; background:
-  //   #000` (black, full-screen). Anything that happens behind it is
-  //   invisible to the user — including the 1 px scroll glitch. So we
-  //   trigger the nudge ~500 ms after the splash mounts, well within
-  //   the 5 s splash window, and the user never sees the flicker. By
-  //   the time the splash dismisses 4.5 s later, the safe-area strip
-  //   has been repainted with the gradient and stays correct for the
-  //   rest of the session.
+  // MULTI-TRIGGER STRATEGY:
+  //   iOS's first-paint timing is non-deterministic in PWA standalone
+  //   mode — depending on the device, iOS version, and how the user
+  //   launched the app, the safe-area paint can be committed anywhere
+  //   between ~100 ms and ~3 s after the page becomes visible. A
+  //   single-shot nudge that fires before iOS has decided the safe
+  //   area is "stuck" can be no-op'd by WebKit's coalescing.
+  //   Solution: fire the nudge FOUR TIMES across the 5 s splash window
+  //   — at 100, 500, 1500, and 3000 ms. ALL four triggers happen
+  //   behind the splash's black `position: fixed; inset: 0` overlay,
+  //   so the user never sees ANY of the 1 px scroll glitches; whichever
+  //   nudge happens to fire after iOS has committed the bad-paint
+  //   state will unstick it for the rest of the session.
   //
   // PWA-ONLY: only runs when `visible` is true (which is itself only
   // true in standalone PWA mode — see the `useState` initialiser
@@ -70,7 +73,7 @@ export const SplashScreen = () => {
   useEffect(() => {
     if (!visible || typeof window === 'undefined') return undefined;
 
-    const t = window.setTimeout(() => {
+    const performNudge = () => {
       try {
         const html = document.documentElement;
         const body = document.body;
@@ -88,10 +91,9 @@ export const SplashScreen = () => {
         // ANY non-zero scroll to re-evaluate paint regions).
         window.scrollTo(0, 1);
 
-        // Step 4: revert everything on the next animation frame so the
-        // page resumes its normal non-scrollable layout. Two RAFs deep
-        // so iOS has actually committed the scroll-induced repaint
-        // before we tear it down.
+        // Step 4: revert everything two animation frames later so iOS
+        // has actually committed the scroll-induced repaint before we
+        // tear down the temporary scrollable state.
         window.requestAnimationFrame(() => {
           window.requestAnimationFrame(() => {
             window.scrollTo(0, 0);
@@ -103,9 +105,16 @@ export const SplashScreen = () => {
       } catch (_e) {
         /* no-op — paint nudge is best-effort, never block splash dismiss. */
       }
-    }, 500); // Well within the 5 s splash window.
+    };
 
-    return () => window.clearTimeout(t);
+    // Multi-shot nudge — see comment block above for rationale.
+    const timers = [100, 500, 1500, 3000].map((delay) =>
+      window.setTimeout(performNudge, delay),
+    );
+
+    return () => {
+      timers.forEach((t) => window.clearTimeout(t));
+    };
   }, [visible]);
 
   if (!visible) return null;
