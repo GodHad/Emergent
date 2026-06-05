@@ -51,8 +51,29 @@
           variable tracks the largest observed innerHeight and never
           shrinks for the keyboard, so the background gradient stays
           full-screen-sized regardless of keyboard state.
+
+          NO `viewport-fit=cover` (deliberately removed).
+          With viewport-fit=cover, iOS extends web content INTO the
+          safe-area-inset regions (notch + home indicator). In PWA
+          standalone mode, iOS has a long-standing bug where it FAILS
+          to paint into the safe-area-inset-bottom region — leaving a
+          ~34 px solid WHITE strip at the very bottom of the screen
+          (the "white bar" the user was seeing). We tried five
+          different paint-nudge approaches to force iOS to repaint
+          that strip; none worked because our root layout (`.app-frame`
+          is `position: fixed; inset: 0`) leaves the document body with
+          no real scrolling content, so iOS sees nothing visibly move
+          when a paint-nudge fakes a scroll.
+
+          Removing `viewport-fit=cover` means iOS does NOT extend web
+          content into safe-areas — instead it fills the safe-areas
+          with the manifest's `background_color` (`#000000` = black,
+          see manifest.json). The user explicitly chose this tradeoff
+          (Option B): the top status bar becomes opaque black, and the
+          bottom home-indicator zone is also opaque black, but the
+          stuck white strip is GONE.
         -->
-        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
         <meta name="theme-color" content="#000000" />
         <!--
           Description is intentionally minimal: iOS uses the meta description
