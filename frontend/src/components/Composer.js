@@ -574,6 +574,76 @@ export const Composer = ({ onSent, deviceId }) => {
                    during scroll. Removing this handler eliminates that
                    source of motion entirely. */
               }}
+              onBlur={() => {
+                /* iOS PWA standalone "frozen dvh after tap-outside
+                   dismissal" fix.
+
+                   When the user dismisses the keyboard by tapping
+                   somewhere INSIDE the app (rather than using the
+                   keyboard's on-screen "Done" / ✓ button), iOS Safari
+                   in PWA standalone mode sometimes leaves the layout
+                   viewport in its keyboard-shrunk state — even though
+                   `dvh` is supposed to recompute when the keyboard
+                   retracts. The visible symptom:
+
+                     1. user taps composer → keyboard opens (good)
+                     2. user taps elsewhere in the app → keyboard closes,
+                        but `.app-shell`'s `100dvh` is STUCK at the small
+                        (keyboard-fitted) value
+                     3. user taps composer again → keyboard reopens, but
+                        because `.app-shell` was already small,
+                        re-opening doesn't shrink it further → sticky
+                        composer ends up BEHIND the keyboard
+
+                   Two-pronged remedy below:
+
+                   (a) After iOS's keyboard-close animation has settled
+                       (~350 ms), force a layout read on `.app-shell`.
+                       Reading `offsetHeight` / `scrollHeight` is enough
+                       to make WebKit's compositor re-evaluate dvh in
+                       the common case.
+
+                   (b) Safety net: if (a) didn't unstick it (shell is
+                       still significantly shorter than the unshrunk
+                       `window.innerHeight`), temporarily override
+                       `.app-shell.style.height` to `innerHeight` —
+                       iOS will honor an inline value even when its
+                       own dvh tracking is stuck — then clear the
+                       inline style on the next frame so CSS dvh
+                       takes back over. By that point iOS has had
+                       to re-render the shell at the full height and
+                       the dvh tracker resyncs.
+
+                   This handler does NOT interfere with the Done-button
+                   dismissal path (which works fine on its own): on
+                   that path, by the time we run after the 350 ms
+                   delay, `.app-shell` is already at the full height
+                   and the height-mismatch check below is false, so
+                   no inline override is applied. */
+                if (typeof window === 'undefined') return;
+                window.setTimeout(() => {
+                  const shell = document.querySelector('.app-shell');
+                  if (!shell) return;
+                  // (a) Force a layout read.
+                  void shell.offsetHeight;
+                  void shell.scrollHeight;
+                  // (b) Safety net for the stuck-dvh case.
+                  const shellH = shell.getBoundingClientRect().height;
+                  const winH = window.innerHeight;
+                  if (winH > 0 && shellH < winH - 50) {
+                    shell.style.height = `${winH}px`;
+                    requestAnimationFrame(() => {
+                      // Reading once committed forces the layout, then
+                      // we clear the override next frame so CSS dvh
+                      // takes back over for future keyboard cycles.
+                      void shell.offsetHeight;
+                      requestAnimationFrame(() => {
+                        shell.style.height = '';
+                      });
+                    });
+                  }
+                }, 350);
+              }}
               rows={1}
               data-testid={CHAT.composerInput}
               disabled={sending}
