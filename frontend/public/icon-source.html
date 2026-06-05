@@ -12,13 +12,22 @@
     -->
     <style>
       html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; }
+      /* DAY palette — LEVEL 2 vibrancy (+30%) per user choice, June 2026.
+         Mirrors the day-theme tokens in /app/frontend/src/index.css
+         (--bg-1 / --bg-2 / --bg-3 + their *-light variants), but with
+         the icon's `*-light` stops pulled slightly LIGHTER than the
+         background light variants so the icon reads a touch softer than
+         the chat background (preserves the prior icon look's softness).
+
+         Anyone regenerating icons after a future palette tweak: keep
+         this block in sync with index.css's day-theme `--bg-*` tokens. */
       :root[data-theme="day"] {
-        --c1: #FF66AC;
-        --c2: #FFD66B;
-        --c3: #5FD2A0;
-        --c1-light: #ffb1d6;
-        --c2-light: #FFE49B;
-        --c3-light: #b6efd1;
+        --c1: #FF2E8F;  /* vivid pink */
+        --c2: #FFBF26;  /* rich gold  */
+        --c3: #1FC97D;  /* deep mint  */
+        --c1-light: #FF9BCA;
+        --c2-light: #FFE079;
+        --c3-light: #82E2AE;
       }
       :root[data-theme="night"] {
         --c1: #ff7fb8;
