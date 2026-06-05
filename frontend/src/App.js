@@ -25,8 +25,6 @@ import {
   playTranslation,
   primeAudioOnFirstGesture,
 } from '@/lib/sounds';
-import { useTimeOfDayTheme } from '@/lib/theme';
-import { useStableViewportHeight } from '@/lib/useStableViewportHeight';
 import { isLiteMode, shouldSkipCanvases } from '@/lib/perfMode';
 
 const POSTS_CACHE_KEY = 'danya-rachel-posts-cache-v1';
@@ -778,16 +776,18 @@ function Home() {
 }
 
 function App() {
-  // Apply the day/night palette based on local time of day
-  // (07:00–20:59 = day, 21:00–06:59 = night). The hook re-evaluates
-  // every 60 s and on tab visibility change, so a sleeping phone flips
-  // on wake.
-  useTimeOfDayTheme();
-  // Publish `--app-stable-h` on <html> as the LARGEST window.innerHeight
-  // ever observed. Used by the gradient-painting layers so the gradient
-  // never compresses when iOS Safari (PWA standalone) collapses every
-  // viewport unit during keyboard show. See useStableViewportHeight.js.
-  useStableViewportHeight();
+  // NOTE: useTimeOfDayTheme() and useStableViewportHeight() used to be
+  // called here. They have been HOISTED to /app/frontend/src/index.js so
+  // they mount BEFORE the VerificationGate. That sequencing matters:
+  // the gate's <input> auto-focuses on mount, which opens the iOS
+  // keyboard BEFORE App used to mount. If `useStableViewportHeight` did
+  // its first `window.innerHeight` measurement after the gate unmounts
+  // (and while the keyboard is still closing), it would pin
+  // `--app-stable-h` to a keyboard-shrunk value — exposing the pink
+  // `.bg-stage__floor` background-color fallback at the bottom of the
+  // screen ("pink shelf" bug). With the hooks at the top of the tree,
+  // the initial measurement happens before any keyboard is open and the
+  // gradient renders at full physical screen height from frame one.
   return <Home />;
 }
 
