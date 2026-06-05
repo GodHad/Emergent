@@ -1,18 +1,22 @@
 [
   {
-    "content": "Move useStableViewportHeight + useTimeOfDayTheme hooks ABOVE VerificationGate so they run before the keyboard opens",
+    "content": "Add theme-aware --wave-stop-1..4 CSS variables to index.css (day = current 4 colors, night = pink/pink-purple/purple/blue)",
     "status": "completed"
   },
   {
-    "content": "Harden useStableViewportHeight to use screen.height as the floor of maxSeen (so first-measurement-while-keyboard-open can't pin a too-small value)",
+    "content": "Update Waveform.js to consume CSS variables instead of hardcoded hex stops",
     "status": "completed"
   },
   {
-    "content": "Verify fix in preview with ?lite=1 screenshot",
+    "content": "Move --glow-gradient to base :root (F-1 rainbow), remove day/night theme-specific overrides so halo is the same in both themes",
     "status": "completed"
   },
   {
-    "content": "Verify no regression in normal (non-lite) mode",
+    "content": "Visual verification screenshots (day + night)",
+    "status": "completed"
+  },
+  {
+    "content": "Remove temporary /palette-preview.html",
     "status": "completed"
   }
 ]

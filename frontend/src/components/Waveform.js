@@ -35,10 +35,18 @@ export const Waveform = ({ duration = 0, maxWidth = 240, height = 22, className 
     >
       <defs>
         <linearGradient id={gradId} gradientTransform="rotate(0)">
-          <stop offset="0%" stopColor="#FF85C0" />
-          <stop offset="35%" stopColor="#FFC4A8" />
-          <stop offset="70%" stopColor="#FFE49B" />
-          <stop offset="100%" stopColor="#88E0B5" />
+          {/* Stops read from CSS variables published per-theme on
+              <html>. See `--wave-stop-1..4` in index.css.
+                DAY:   pink → peach → yellow → mint
+                NIGHT: pink → pink-purple → light-purple → light-blue
+              This is what makes the wave automatically match the
+              day/night palette. Previously these were hardcoded to the
+              day stops, which rendered as pink/peach/yellow/mint at
+              night too — the bug user reported. */}
+          <stop offset="0%" stopColor="var(--wave-stop-1)" />
+          <stop offset="35%" stopColor="var(--wave-stop-2)" />
+          <stop offset="70%" stopColor="var(--wave-stop-3)" />
+          <stop offset="100%" stopColor="var(--wave-stop-4)" />
         </linearGradient>
       </defs>
       {heights.map((h, i) => {

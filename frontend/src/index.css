@@ -39,6 +39,24 @@
   --sparkle-dim: rgba(0, 0, 0, 0.35);
 
   --glow-size: 10px;
+
+  /* Halo / glow gradient for the newest contiguous run of messages.
+     Per user choice (palette-preview F-1, June 2026): the same pastel
+     cycle rainbow is used in BOTH day and night themes — pink → peach
+     → yellow → mint → blue → purple → pink. This is intentionally
+     declared at the theme-agnostic :root level so theme switches never
+     override it. Keep it here; do NOT re-introduce per-theme variants
+     in the [data-theme="day"] / [data-theme="night"] blocks below. */
+  --glow-gradient: linear-gradient(
+    135deg,
+    #FF85C0 0%,
+    #FFC4A8 18%,
+    #FFE49B 36%,
+    #88E0B5 54%,
+    #8FB8FF 72%,
+    #C4A5FF 90%,
+    #FF85C0 100%
+  );
 }
 
 /* === DAY palette (default) ===========================================
@@ -84,7 +102,14 @@
 
   /* Composed gradients used directly in CSS. */
   --bg-gradient: linear-gradient(135deg, #FF66AC 0%, #FFD66B 50%, #5FD2A0 100%);
-  --glow-gradient: linear-gradient(135deg, #ff85c0 0%, #FFE49B 50%, #88E0B5 100%);
+
+  /* Audio-wave (Waveform.js SVG) gradient stops for the DAY theme.
+     Same 4-stop pink → peach → yellow → mint sequence the wave has
+     always used in daytime — preserved verbatim. */
+  --wave-stop-1: #FF85C0;  /* pink   */
+  --wave-stop-2: #FFC4A8;  /* peach  */
+  --wave-stop-3: #FFE49B;  /* yellow */
+  --wave-stop-4: #88E0B5;  /* mint   */
 }
 
 /* === NIGHT palette ===================================================
@@ -114,7 +139,18 @@
   --c-icon-3: #58AEFF;
 
   --bg-gradient: linear-gradient(135deg, #FF66AC 0%, #A47BFF 50%, #58AEFF 100%);
-  --glow-gradient: linear-gradient(135deg, #ff85c0 0%, #c4a5ff 50%, #8fb8ff 100%);
+
+  /* Audio-wave (Waveform.js SVG) gradient stops for the NIGHT theme.
+     Per user choice (palette-preview C, June 2026): pink → light-purple
+     → light-blue. The wave SVG still renders 4 stops, so we use an
+     intermediate pink-purple blend (#DA94E0) for stop 2 to keep the
+     interpolation smooth between the pink at 0% and the light-purple
+     at 70%. End result: the eye reads a clean pink → purple → blue
+     sweep, matching the night background gradient. */
+  --wave-stop-1: #FF85C0;  /* pink              */
+  --wave-stop-2: #DA94E0;  /* pink-purple blend */
+  --wave-stop-3: #C4A5FF;  /* light purple      */
+  --wave-stop-4: #8FB8FF;  /* light blue        */
 }
 
 /* Global resets that keep our design intact regardless of CRA defaults. */
