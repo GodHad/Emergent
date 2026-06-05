@@ -45,14 +45,30 @@
      chat feed) AND `.composer-wrap` (the sticky-bottom composer) sit
      INSIDE this element — see App.js JSX.
 
-     `height: 100%` of `.app-frame` (which itself is position: fixed;
-     inset: 0 = the layout viewport). When iOS shrinks the layout
-     viewport for the keyboard, this shell shrinks too.
+     HEIGHT — dynamic viewport tracking:
+     The scroll viewport that the sticky composer anchors to MUST
+     exactly equal the visible area above the iOS keyboard. With
+     `height: 100%` of `.app-frame` (position: fixed; inset: 0), the
+     shell tracks the LAYOUT viewport — but on iOS PWA standalone,
+     the layout viewport doesn't always fully shrink for the keyboard
+     even with `interactive-widget=resizes-content`. The result was
+     a visible translucent-white gap between the composer pill and
+     the keyboard top.
 
-     `overflow-y: auto` makes the chat-feed scrollable. The sticky
-     composer (last child) glues itself to the bottom of THIS scroll
-     viewport regardless of scroll position — no JS, no drift. */
+     `100dvh` (dynamic viewport height) tracks the DYNAMIC viewport,
+     which iOS Safari shrinks DIRECTLY when the keyboard appears —
+     bypassing whatever logic is keeping `.app-frame` at full height.
+     With `.app-shell` at 100dvh, the sticky composer at its bottom
+     ends up FLUSH against the keyboard top with no gap.
+
+     The fallback chain (100% then 100dvh) means browsers that don't
+     support dvh (very old iOS, etc.) fall back to the parent-relative
+     behaviour. `max-height: 100%` prevents overflow in edge cases
+     (orientation flip, etc.) where dvh might temporarily exceed
+     .app-frame's height. */
   height: 100%;
+  height: 100dvh;
+  max-height: 100%;
   overflow-y: auto;
   overflow-x: hidden;
   /* Smooth-momentum scrolling on iOS WebKit (no-op everywhere else). */

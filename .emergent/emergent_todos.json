@@ -1,18 +1,6 @@
 [
   {
-    "content": "Move <Composer /> JSX from outside .app-shell to INSIDE .app-shell (last child after .app-page) — sticky positioning requires a scrollable ancestor",
-    "status": "completed"
-  },
-  {
-    "content": "Change .composer-wrap from flex-item normal-flow to `position: sticky; bottom: 0` — iOS handles this natively, no drift",
-    "status": "completed"
-  },
-  {
-    "content": "Revert .app-frame from flex-column back to plain `position: fixed; inset: 0` (no longer needs flex since composer is inside .app-shell)",
-    "status": "completed"
-  },
-  {
-    "content": "Revert .app-shell from `flex: 1 1 auto + min-height: 0` back to `height: 100%`",
+    "content": "Change .app-shell height from `100%` (of .app-frame) to `100dvh` (dynamic viewport) so it tracks the visual viewport including keyboard — should eliminate the white gap between composer and keyboard top",
     "status": "completed"
   },
   {
