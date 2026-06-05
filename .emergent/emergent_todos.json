@@ -1,26 +1,30 @@
 [
   {
-    "content": "Flex restructure: .app-frame becomes flex column, .app-shell becomes flex:1 with min-height:0 + margin-bottom:var(--kb-offset), .composer-wrap becomes position:relative flex:0 with transform-based offset",
+    "content": "REVERT display_override from manifest.json — caused iOS to launch in minimal-ui mode with browser chrome bar (arrows + check mark)",
     "status": "completed"
   },
   {
-    "content": "Simplify .chat-feed padding-bottom — composer is in flow now, no overlap protection needed",
+    "content": "Switch viewport meta from interactive-widget=resizes-visual to resizes-content — makes iOS shrink layout viewport natively, auto-lifting composer above keyboard with zero JS",
     "status": "completed"
   },
   {
-    "content": "Multi-trigger paint nudge in SplashScreen.js (fire at 100/500/1500/3000ms during splash visibility)",
+    "content": "Remove JS visualViewport keyboard-offset effect from App.js (no longer needed)",
     "status": "completed"
   },
   {
-    "content": "Add display_override to manifest.json (speculative, low-risk)",
+    "content": "Remove scroll-lock effect from App.js (was the cause of \"scroll doesn't work while typing\")",
     "status": "completed"
   },
   {
-    "content": "Build verification (esbuild) — no compile errors",
+    "content": "Strip --kb-offset usage from CSS (.app-shell margin-bottom, .composer-wrap transform) — composer now sits at flex bottom and iOS shifts the whole layout viewport for the keyboard",
     "status": "completed"
   },
   {
-    "content": "Hand off with redeploy + cache clear instructions",
+    "content": "Build verification (esbuild)",
+    "status": "completed"
+  },
+  {
+    "content": "Hand off",
     "status": "completed"
   }
 ]

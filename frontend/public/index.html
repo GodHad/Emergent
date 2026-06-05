@@ -15,7 +15,44 @@
         <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
         <meta http-equiv="Pragma" content="no-cache" />
         <meta http-equiv="Expires" content="0" />
-        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual" />
+        <!--
+          interactive-widget=resizes-content (CRITICAL — DO NOT REVERT
+          TO resizes-visual without rewriting App.js's keyboard logic).
+
+          resizes-content makes iOS SHRINK the LAYOUT VIEWPORT itself
+          when the on-screen keyboard appears. Practical consequences:
+            • document.documentElement.clientHeight shrinks
+            • body box shrinks
+            • position:fixed elements anchored to the bottom
+              (inset: 0 / bottom: 0) AUTO-LIFT above the keyboard
+              with zero JavaScript
+            • visualViewport reports the same height as the layout
+              viewport (vv.height === innerHeight)
+
+          The previous codebase used `resizes-visual` paired with a
+          visualViewport-based JS hook that toggled a `--kb-offset`
+          CSS variable to manually translate the composer above the
+          keyboard. That JS hook turned out to be the source of the
+          "composer floats around the screen during scroll" bug — iOS
+          fires resize / scroll events on visualViewport during touch
+          gestures, and any JS that updates layout in response gets
+          smeared by iOS Safari's compositor.
+
+          With resizes-content, iOS handles the keyboard natively —
+          NO JS HOOK NEEDED, NO DRIFT POSSIBLE. The flex column
+          structure (.app-frame -> .app-shell + .composer-wrap) just
+          re-flows naturally as the layout viewport shrinks / grows.
+
+          The well-known caveat with resizes-content is that all
+          viewport units (vh / lvh / dvh / svh) collapse when the
+          keyboard opens. We side-step this by sizing all critical
+          gradient layers in pixels via `--app-stable-h` (see
+          /app/frontend/src/lib/useStableViewportHeight.js) — that
+          variable tracks the largest observed innerHeight and never
+          shrinks for the keyboard, so the background gradient stays
+          full-screen-sized regardless of keyboard state.
+        -->
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
         <meta name="theme-color" content="#000000" />
         <!--
           Description is intentionally minimal: iOS uses the meta description

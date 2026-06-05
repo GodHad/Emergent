@@ -213,209 +213,57 @@ function Home() {
     return undefined;
   }, []);
 
+  // Scroll-lock during composer input focus — REMOVED.
+  //
+  // Previously this hook listened for `focusin` on the composer and
+  // set `.app-shell.style.overflow = 'hidden'` to block scroll while
+  // the keyboard was open. Two motivations historically:
+  //   1. Block iOS Safari's auto-scroll-on-focus (which used to drag
+  //      the page around).
+  //   2. Belt-and-braces against the visualViewport-based JS keyboard
+  //      offset getting out of sync with content scroll.
+  //
+  // Both motivations are obsolete now:
+  //   • With `interactive-widget=resizes-content` (see index.html), iOS
+  //     shrinks the layout viewport itself — there's no document-level
+  //     auto-scroll to defend against.
+  //   • The visualViewport keyboard-offset JS hook is gone (see the
+  //     comment block on the next effect down).
+  //
+  // The user was complaining that scroll didn't work while typing —
+  // this hook was exactly why. With the hook gone, the user can scroll
+  // the chat-feed freely while the keyboard is open, and the composer
+  // can no longer drift (because its position isn't being touched by
+  // any JS).
   useEffect(() => {
-    // iOS PWA composer-drift fix — STRONG variant.
-    //
-    // ONLY runs inside the installed PWA (standalone mode).
-    //
-    // ROOT CAUSE: iOS Safari auto-scrolls the page up when an input
-    // is focused, to keep the focused element visible above the
-    // keyboard. Two things go wrong from that on this app:
-    //   1. `position: fixed` elements get DRAGGED with the scroll
-    //      on iOS Safari (the long-standing iOS fixed-drift bug),
-    //      so the composer drifts up into the middle / top of the
-    //      visible viewport instead of staying flush above the
-    //      keyboard.
-    //   2. Even with `body.overflow-y: hidden` (the lighter lock I
-    //      tried in the previous iteration), iOS STILL performs the
-    //      synthetic scroll for input focus — overflow: hidden only
-    //      blocks USER scrolling, not iOS's programmatic focus
-    //      scroll. The lock then traps the page in the scrolled-up
-    //      state, hiding the title off-screen.
-    //
-    // Scroll-lock during composer input focus.
-    //
-    // Previously this used the "Bootstrap modal" pattern (`position: fixed`
-    // on body + `top: -scrollY`) to prevent iOS from dragging the page
-    // around when the keyboard opens. That pattern is no longer needed:
-    // the document itself is now non-scrollable (html / body have
-    // `overflow: hidden` set permanently in CSS — see index.css), and
-    // scroll has been moved into `.app-shell`. So we just lock the
-    // shell's overflow during composer focus to prevent iOS from
-    // auto-scrolling the shell to bring the input into view (which
-    // could otherwise momentarily yank the title or feed off-screen).
-    const isStandalone =
-      window.matchMedia?.('(display-mode: standalone)').matches ||
-      window.navigator?.standalone === true;
-    if (!isStandalone) return undefined;
-
-    const isComposerInput = (el) => {
-      if (!el || el.nodeType !== 1) return false;
-      let n = el;
-      while (n && n !== document.body) {
-        if (n.classList?.contains('composer-wrap')) return true;
-        n = n.parentNode;
-      }
-      return false;
-    };
-
-    const saved = {
-      overflow: '',
-      scrollTop: 0,
-      locked: false,
-    };
-
-    const lock = () => {
-      if (saved.locked) return;
-      const sc = document.querySelector('.app-shell');
-      if (!sc) return;
-      saved.scrollTop = sc.scrollTop;
-      saved.overflow = sc.style.overflow;
-      sc.style.overflow = 'hidden';
-      saved.locked = true;
-    };
-
-    const unlock = () => {
-      if (!saved.locked) return;
-      const sc = document.querySelector('.app-shell');
-      if (!sc) return;
-      sc.style.overflow = saved.overflow;
-      // Restore the user's exact scroll position in case iOS managed to
-      // scroll the shell anyway between focusin and our lock taking effect.
-      sc.scrollTop = saved.scrollTop;
-      saved.locked = false;
-    };
-
-    const onFocusIn = (e) => {
-      if (isComposerInput(e.target)) lock();
-    };
-    const onFocusOut = (e) => {
-      if (isComposerInput(e.target)) unlock();
-    };
-
-    document.addEventListener('focusin', onFocusIn, true);
-    document.addEventListener('focusout', onFocusOut, true);
-
-    return () => {
-      document.removeEventListener('focusin', onFocusIn, true);
-      document.removeEventListener('focusout', onFocusOut, true);
-      unlock();
-    };
+    return undefined;
   }, []);
 
-  // Lift the composer above the iOS keyboard when it appears.
+  // Keyboard avoidance is now handled NATIVELY by iOS via the
+  // `interactive-widget=resizes-content` viewport meta tag (see
+  // /app/frontend/public/index.html). When the iOS keyboard appears,
+  // iOS shrinks the LAYOUT VIEWPORT itself, which shrinks `.app-frame`
+  // (position: fixed; inset: 0), which shrinks `.app-shell` (flex:
+  // 1 1 auto) — and the composer (flex: 0 0 auto) ends up flush
+  // against the keyboard top automatically.
   //
-  // VIEWPORT META MODE: this codebase uses `interactive-widget=resizes-visual`
-  // (see /app/frontend/public/index.html). In resizes-visual mode:
-  //   • Layout viewport DOES NOT shrink when the keyboard appears.
-  //   • visualViewport.height DOES shrink, reporting the keyboard region.
-  //   • iOS does NOT auto-lift `position: fixed` elements — they stay at
-  //     `bottom: 0` of the (unchanged) layout viewport, behind the keyboard.
-  //   • body's box stays full-size → body's gradient never compresses.
+  // No JS hook required. No `--kb-offset` to manage. No visualViewport
+  // listeners. No transform tricks. This is the SINGLE biggest source
+  // of "composer floats around the screen" reports gone — those bugs
+  // came from JS that updated layout in response to visualViewport
+  // resize / scroll events during touch gestures, and iOS Safari's
+  // compositor would smear those updates visibly.
   //
-  // STRICT-LOCK STRATEGY (user requirement: "text box should not move at
-  // all when scrolling"):
-  //   • The composer position is touched on AT MOST TWO event types:
-  //     `focusin`  → measure once at +100 ms, again at +400 ms (settles
-  //                  on the final keyboard height), then LOCK.
-  //     `focusout` → reset to `--kb-offset: 0` once, then LOCK.
-  //   • Between these events, NOTHING moves the composer. No scroll
-  //     listener, no resize listener, no animation-frame loop. The
-  //     `kbLocked` flag guards against any spurious focusin events iOS
-  //     might fire during scroll, accessory-bar interactions, etc.
+  // env(safe-area-inset-bottom) is handled directly in .composer-wrap's
+  // padding-bottom — iOS reports 0 for it when the keyboard is open
+  // (because the home indicator zone is covered by the keyboard) and
+  // ~34 px when it's closed, so the composer pill auto-clears the home
+  // indicator without any JS.
   useEffect(() => {
-    if (typeof window === 'undefined' || !window.visualViewport) return undefined;
-
-    const root = document.documentElement;
-    const vv = window.visualViewport;
-    let maxHeight = vv.height;
-    // True while the keyboard is open and we've already committed the
-    // final `--kb-offset`. Prevents any subsequent focusin (e.g., user
-    // interacts with an autocomplete suggestion → iOS re-fires focusin
-    // → would otherwise re-run measurements while keyboard is settled).
-    let kbLocked = false;
-
-    // Passive maxHeight tracker — updates the baseline whenever we see
-    // a taller viewport (keyboard just closed, orientation change).
-    // CRUCIALLY does NOT touch `--kb-offset`.
-    const trackMaxOnly = () => {
-      if (vv.height > maxHeight) maxHeight = vv.height;
-    };
-    vv.addEventListener('resize', trackMaxOnly);
-
-    // Measure the current keyboard height and apply it as kb-offset.
-    // Called ONLY from the focusin scheduled timeouts. Self-locks once
-    // the keyboard is measurably open (kb > 80).
-    const applyOnce = () => {
-      if (kbLocked) return;
-      const focused = document.activeElement;
-      const isEditable =
-        focused &&
-        (focused.tagName === 'INPUT' ||
-          focused.tagName === 'TEXTAREA' ||
-          focused.isContentEditable);
-      if (!isEditable) return;  // focus moved away mid-flight
-
-      const kb = Math.max(0, Math.round(maxHeight - vv.height));
-      if (kb > 80) {
-        root.style.setProperty('--kb-offset', `${kb}px`);
-        root.style.setProperty('--composer-bottom-pad', '0px');
-        kbLocked = true;  // LOCK — no more updates until focusout
-      }
-    };
-
-    const onFocusIn = () => {
-      // If we re-enter focus while already locked (e.g., user tapped
-      // a sibling input without blurring), do nothing — the composer
-      // is already correctly positioned for the keyboard.
-      if (kbLocked) return;
-      // Two scheduled measurements: one early (catches fast animation
-      // settles), one late (catches the canonical iOS keyboard-settled
-      // height ~280 ms in). Once either of them sees kb > 80, kbLocked
-      // becomes true and the other is a no-op. After both run, the
-      // composer is LOCKED.
-      setTimeout(applyOnce, 100);
-      setTimeout(applyOnce, 400);
-    };
-
-    const onFocusOut = () => {
-      // Reset composer to natural bottom. Run a single delayed check
-      // to confirm the keyboard actually closed (iOS sometimes fires
-      // focusout briefly between input switches without actually
-      // dismissing the keyboard — in that case maxHeight - vv.height
-      // is still > 80 and we re-lock).
-      setTimeout(() => {
-        const stillKbOpen = (maxHeight - vv.height) > 80;
-        const focused = document.activeElement;
-        const stillFocused =
-          focused &&
-          (focused.tagName === 'INPUT' ||
-            focused.tagName === 'TEXTAREA' ||
-            focused.isContentEditable);
-        if (!stillKbOpen || !stillFocused) {
-          root.style.setProperty('--kb-offset', '0px');
-          root.style.setProperty(
-            '--composer-bottom-pad',
-            'max(env(safe-area-inset-bottom), 12px)',
-          );
-          kbLocked = false;
-        }
-      }, 200);
-    };
-
-    document.addEventListener('focusin', onFocusIn, true);
-    document.addEventListener('focusout', onFocusOut, true);
-
-    return () => {
-      vv.removeEventListener('resize', trackMaxOnly);
-      document.removeEventListener('focusin', onFocusIn, true);
-      document.removeEventListener('focusout', onFocusOut, true);
-      root.style.setProperty('--kb-offset', '0px');
-      root.style.setProperty(
-        '--composer-bottom-pad',
-        'max(env(safe-area-inset-bottom), 12px)',
-      );
-    };
+    // Intentionally empty — kept as a structural anchor so future
+    // engineers don't try to re-introduce a visualViewport keyboard
+    // hook here without reading the comment block above first.
+    return undefined;
   }, []);
 
   // Live-measure the composer-wrap height so the chat feed's bottom

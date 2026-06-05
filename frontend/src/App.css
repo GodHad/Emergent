@@ -42,7 +42,16 @@
      the .app-frame flex column. `min-height: 0` is CRITICAL — without
      it a flex item with `flex: 1` won't shrink below its content's
      intrinsic height, and the chat-feed could push the composer off
-     the bottom. */
+     the bottom.
+
+     KEYBOARD AVOIDANCE: zero manual work here. With the viewport meta
+     set to `interactive-widget=resizes-content` (see index.html), iOS
+     SHRINKS the layout viewport itself when the keyboard appears,
+     which shrinks .app-frame (position: fixed; inset: 0), which makes
+     this flex child shrink via `flex: 1 1 auto`. The composer
+     (flex sibling below) stays the same size and ends up flush against
+     the new bottom = top of the keyboard. No JS, no transforms, no
+     drift. */
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -55,17 +64,6 @@
   overscroll-behavior: contain;
   position: relative;
   text-align: left;
-  /* Keyboard avoidance — when the keyboard opens, --kb-offset jumps to
-     the keyboard height (~280 px) and this shrinks the scrollable
-     area by that amount. The composer (flex sibling below) translates
-     UP by the same amount with the same transition timing, so both
-     elements move in lockstep — the composer ends up flush against
-     the top of the keyboard and the chat-feed shrinks to match.
-     This is `margin-bottom`, NOT `height` or `bottom`, specifically so
-     the GPU compositor can pair this transition with the composer's
-     transform — same easing, same duration, no jank. */
-  margin-bottom: var(--kb-offset, 0px);
-  transition: margin-bottom 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
   /* NO safe-area-inset-bottom padding here — that padding is handled
      INSIDE `.composer-wrap` (the flex sibling below). */
 }
@@ -512,49 +510,35 @@
 .composer-wrap {
   /* NORMAL FLOW — `position: relative`, flex item.
      The composer is a flex sibling of `.app-shell` inside `.app-frame`
-     (a flex column). NO `position: absolute` or `fixed` — that's the
-     entire point of this restructure. iOS Safari's well-documented
-     "fixed-drift" / "absolute-drift" bug (where positioned elements
-     get visually dragged during touch / scroll gestures in PWA
-     standalone) can't apply to a normal-flow element. The composer is
-     physically tethered to the bottom of the flex column.
-     Keyboard avoidance:
-       • `--kb-offset` is set to the keyboard height (~280 px) when iOS
-         shows the keyboard, 0 otherwise.
-       • `.app-shell` shrinks by --kb-offset via `margin-bottom`.
-       • This composer translates UP by --kb-offset via GPU
-         `transform: translate3d` (compositor-only — no layout).
-       • Both transitions share the same easing and duration so the
-         shrink + lift happen in lockstep visually.
-     Result: composer ends up flush against the top of the iOS keyboard
-     with no positional drift whatsoever during scroll. */
+     (a flex column). NO `position: absolute` or `fixed`. NO transform-
+     based offset. NO --kb-offset. With the viewport meta set to
+     `interactive-widget=resizes-content` (see index.html), iOS shrinks
+     the layout viewport when the keyboard appears, which shrinks
+     `.app-frame`, which makes `.app-shell` (the flex-grow sibling
+     above) shrink — and the composer (which is `flex: 0 0 auto`,
+     fixed size) ends up flush against the keyboard top. Zero JS,
+     zero compositor tricks, zero drift surface area. */
   position: relative;
   flex: 0 0 auto;
   z-index: 30;
   display: flex;
   justify-content: center;
   /* Bottom padding clears the iPhone home indicator when the keyboard
-     is closed, and collapses to 0 when the keyboard is open (so the pill
-     sits flush against the keyboard top). Toggled from App.js. */
-  padding: 12px 16px var(--composer-bottom-pad, max(env(safe-area-inset-bottom), 12px));
-  /* GPU-composited keyboard lift. translate3d (not translateY) to
-     guarantee promotion to its own compositor layer on every WebKit
-     version, including older iOS. */
-  transform: translate3d(0, calc(-1 * var(--kb-offset, 0px)), 0);
-  -webkit-transform: translate3d(0, calc(-1 * var(--kb-offset, 0px)), 0);
-  transition:
-    transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    padding-bottom 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+     is closed. When the keyboard is open, iOS reports
+     `env(safe-area-inset-bottom) = 0` (the home indicator is hidden
+     behind the keyboard), so `max(env(...), 12px)` collapses to 12 px
+     and the pill sits flush near the keyboard top automatically. No
+     JS toggle required. */
+  padding: 12px 16px max(env(safe-area-inset-bottom), 12px);
+  /* Smooth the env() change when iOS toggles safe-area-inset-bottom
+     between keyboard-open (0) and keyboard-closed (~34 px). */
+  transition: padding-bottom 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
   /* Transparent — the pill itself has its own translucent backdrop.
      The page background (body's gradient + `.bg-stage`) reads through
      the safe-area-inset region below the pill, giving a seamless
      gradient continuation rather than a visible "shelf" bar. */
   background: transparent;
   pointer-events: none;
-  /* GPU-layer hints. */
-  will-change: transform;
-  -webkit-backface-visibility: hidden;
-  backface-visibility: hidden;
 }
 
 /* Move the Emergent platform badge to top-right so it never overlaps
