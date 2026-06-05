@@ -90,7 +90,28 @@
 
         <!-- iOS home-screen app -->
         <meta name="apple-mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+        <!--
+          apple-mobile-web-app-status-bar-style = "black"
+          (was "black-translucent" — changed to fix the WHITE BAR at the
+          very top of the screen above the title).
+
+          `black-translucent` makes the iOS status bar a transparent
+          overlay that EXPECTS to sit on top of web content that's been
+          extended into the safe-area-inset-top zone via
+          `viewport-fit=cover`. When we removed `viewport-fit=cover`
+          (see the viewport meta above — done to fix the persistent
+          white strip at the BOTTOM of the screen), there is no longer
+          any web content under the status bar for it to be translucent
+          OVER — and iOS falls back to rendering it with a default
+          WHITE background instead of using the manifest's
+          `background_color`.
+
+          `black` (deprecated but still respected on iOS) makes the
+          status bar OPAQUE BLACK, which matches the manifest's
+          `background_color: #000000` and gives a clean visual seam
+          between the iOS chrome and the web content below.
+        -->
+        <meta name="apple-mobile-web-app-status-bar-style" content="black" />
         <!--
           Disable iOS auto-detection of phone numbers / addresses / emails
           in our chat text. These detections sometimes trigger a thin
