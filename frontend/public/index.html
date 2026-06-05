@@ -52,28 +52,43 @@
           shrinks for the keyboard, so the background gradient stays
           full-screen-sized regardless of keyboard state.
 
-          NO `viewport-fit=cover` (deliberately removed).
+          `viewport-fit=cover` (RESTORED — fixed in tandem with body
+          `background-color: var(--bg-3-light)` in index.css).
           With viewport-fit=cover, iOS extends web content INTO the
-          safe-area-inset regions (notch + home indicator). In PWA
-          standalone mode, iOS has a long-standing bug where it FAILS
-          to paint into the safe-area-inset-bottom region — leaving a
-          ~34 px solid WHITE strip at the very bottom of the screen
-          (the "white bar" the user was seeing). We tried five
-          different paint-nudge approaches to force iOS to repaint
-          that strip; none worked because our root layout (`.app-frame`
-          is `position: fixed; inset: 0`) leaves the document body with
-          no real scrolling content, so iOS sees nothing visibly move
-          when a paint-nudge fakes a scroll.
+          safe-area-inset regions (notch + home indicator) — which
+          gives the IMMERSIVE look (gradient extending under the iOS
+          status bar at the top).
 
-          Removing `viewport-fit=cover` means iOS does NOT extend web
-          content into safe-areas — instead it fills the safe-areas
-          with the manifest's `background_color` (`#000000` = black,
-          see manifest.json). The user explicitly chose this tradeoff
-          (Option B): the top status bar becomes opaque black, and the
-          bottom home-indicator zone is also opaque black, but the
-          stuck white strip is GONE.
+          iOS PWA standalone has a long-standing bug where it FAILS to
+          paint the body's `background-image` (the gradient) into the
+          `safe-area-inset-bottom` region — that's the persistent
+          ~34 px WHITE STRIP the user was seeing at the bottom. Five
+          different paint-nudge approaches failed to force the repaint
+          because our root layout (`.app-frame` is `position: fixed;
+          inset: 0`) leaves the document body with no real scrolling
+          content; iOS sees nothing visibly move when a paint-nudge
+          fakes a scroll, and skips the repaint.
+
+          WORKAROUND: set body `background-color: var(--bg-3-light)`
+          (see /app/frontend/src/index.css). `--bg-3-light` is THE
+          SAME COLOR the gradient already shows at the bottom-center
+          of the screen (the centerpoint of the radial-wash overlay
+          painted in `.bg-stage__floor` at `at 50% 95%`). The
+          background-color paints into the entire body box including
+          the safe-area-inset-bottom region — and where the gradient
+          fails to paint (the iOS bug zone), the color shows through.
+          Because the color is identical to what the gradient already
+          shows in the bottom-center of the visible viewport, the
+          safe-area zone visually reads as a continuation of the
+          gradient, not a separate-coloured bar.
+
+          NOTE: dropping `viewport-fit=cover` was tried (Option B) and
+          DID fix the white strip, but turned the iOS top status bar
+          OPAQUE WHITE (a worse regression). The user preferred the
+          gradient-extension look with the color-matched bottom
+          workaround.
         -->
-        <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
         <meta name="theme-color" content="#000000" />
         <!--
           Description is intentionally minimal: iOS uses the meta description
@@ -91,27 +106,13 @@
         <!-- iOS home-screen app -->
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <!--
-          apple-mobile-web-app-status-bar-style = "black"
-          (was "black-translucent" — changed to fix the WHITE BAR at the
-          very top of the screen above the title).
-
-          `black-translucent` makes the iOS status bar a transparent
-          overlay that EXPECTS to sit on top of web content that's been
-          extended into the safe-area-inset-top zone via
-          `viewport-fit=cover`. When we removed `viewport-fit=cover`
-          (see the viewport meta above — done to fix the persistent
-          white strip at the BOTTOM of the screen), there is no longer
-          any web content under the status bar for it to be translucent
-          OVER — and iOS falls back to rendering it with a default
-          WHITE background instead of using the manifest's
-          `background_color`.
-
-          `black` (deprecated but still respected on iOS) makes the
-          status bar OPAQUE BLACK, which matches the manifest's
-          `background_color: #000000` and gives a clean visual seam
-          between the iOS chrome and the web content below.
+          apple-mobile-web-app-status-bar-style = "black-translucent"
+          paired with `viewport-fit=cover` (see viewport meta above)
+          gives the IMMERSIVE top look: the iOS status bar (camera,
+          time, battery) is a transparent overlay, and the page's
+          gradient extends underneath it.
         -->
-        <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <!--
           Disable iOS auto-detection of phone numbers / addresses / emails
           in our chat text. These detections sometimes trigger a thin
