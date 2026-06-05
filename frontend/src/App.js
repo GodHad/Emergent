@@ -700,6 +700,21 @@ function Home() {
       {!liteMode && <BackgroundGradient />}
       {!skipCanvases && <SparkleRainCanvas />}
       {!skipCanvases && <CursorTrail />}
+      {/* Dedicated safe-area-inset-bottom fill strip.
+          iOS PWA standalone fails to paint `background-image` AND
+          `background-color` on html/body into the safe-area-inset-bottom
+          region (the persistent "white bar at the bottom" bug we've been
+          chasing). It DOES, however, reliably paint background-color on
+          a normal-flow `position: fixed; bottom: 0` div in that zone.
+          This strip is sized to exactly env(safe-area-inset-bottom) — so
+          it has zero height (invisible) on devices with no safe-area
+          inset OR when the keyboard is open (env() returns 0). When the
+          home indicator is visible (~34 px), the strip fills that zone
+          with `--bg-3-light` — visually identical to what the gradient
+          shows at the bottom-centre of the visible viewport, so the
+          safe-area zone reads as a seamless continuation of the
+          gradient instead of as a white strip. */}
+      <div className="safe-area-fill-bottom" aria-hidden="true" />
       {/* Title is FIXED at the top of the viewport, OUTSIDE
           `.app-shell` so that iOS's rubber-band overscroll inside the
           shell cannot move it. Background-paints the same gradient pixels

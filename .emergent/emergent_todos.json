@@ -1,18 +1,14 @@
 [
   {
-    "content": "Restore `viewport-fit=cover` in viewport meta — gradient extends under the notch again",
+    "content": "Add `background-color: var(--bg-3-light)` to .app-frame (position:fixed;inset:0 extends to safe-areas reliably)",
     "status": "completed"
   },
   {
-    "content": "Restore `apple-mobile-web-app-status-bar-style=black-translucent` — immersive top, no white status bar",
-    "status": "completed"
-  },
-  {
-    "content": "Add `background-color: var(--bg-3-light)` to body — the SAME color the gradient already shows at the bottom-center, so the safe-area-inset-bottom zone looks like gradient continuation instead of white",
+    "content": "Add a dedicated `<div className=\"safe-area-fill-bottom\" />` element as defense-in-depth — position:fixed at bottom, height: env(safe-area-inset-bottom), bg: var(--bg-3-light)",
     "status": "completed"
   },
   {
     "content": "Build verification",
-    "status": "in_progress"
+    "status": "completed"
   }
 ]
