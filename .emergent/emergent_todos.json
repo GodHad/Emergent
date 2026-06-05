@@ -1,26 +1,22 @@
 [
   {
-    "content": "REVERT display_override from manifest.json — caused iOS to launch in minimal-ui mode with browser chrome bar (arrows + check mark)",
+    "content": "Move <Composer /> JSX from outside .app-shell to INSIDE .app-shell (last child after .app-page) — sticky positioning requires a scrollable ancestor",
     "status": "completed"
   },
   {
-    "content": "Switch viewport meta from interactive-widget=resizes-visual to resizes-content — makes iOS shrink layout viewport natively, auto-lifting composer above keyboard with zero JS",
+    "content": "Change .composer-wrap from flex-item normal-flow to `position: sticky; bottom: 0` — iOS handles this natively, no drift",
     "status": "completed"
   },
   {
-    "content": "Remove JS visualViewport keyboard-offset effect from App.js (no longer needed)",
+    "content": "Revert .app-frame from flex-column back to plain `position: fixed; inset: 0` (no longer needs flex since composer is inside .app-shell)",
     "status": "completed"
   },
   {
-    "content": "Remove scroll-lock effect from App.js (was the cause of \"scroll doesn't work while typing\")",
+    "content": "Revert .app-shell from `flex: 1 1 auto + min-height: 0` back to `height: 100%`",
     "status": "completed"
   },
   {
-    "content": "Strip --kb-offset usage from CSS (.app-shell margin-bottom, .composer-wrap transform) — composer now sits at flex bottom and iOS shifts the whole layout viewport for the keyboard",
-    "status": "completed"
-  },
-  {
-    "content": "Build verification (esbuild)",
+    "content": "Build verification",
     "status": "completed"
   },
   {

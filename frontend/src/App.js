@@ -754,8 +754,24 @@ function Home() {
           <li ref={feedEndRef} aria-hidden="true" />
         </ul>
         </div>
+        {/* Composer is INSIDE the scroll container as the LAST child, with
+            `position: sticky; bottom: 0` (see App.css). This is the most
+            iOS-friendly chat-composer pattern:
+              • iOS handles sticky positioning natively during scroll — no
+                drift bugs (unlike position: fixed or position: absolute,
+                which both got dragged around by iOS Safari's scroll
+                tracker in PWA standalone mode).
+              • iOS auto-shrinks the layout viewport when the keyboard
+                opens (via `interactive-widget=resizes-content` in the
+                viewport meta), which shrinks .app-shell, which makes the
+                sticky composer end up at the new visible-area bottom =
+                flush with the keyboard top. Zero JS, zero compositor
+                tricks, zero drift.
+            The composer-wrap takes layout space ONLY for its own height
+            (the .app-page above uses `min-height: 100%` so an empty feed
+            still pushes the composer to the bottom naturally). */}
+        <Composer onSent={handleSent} deviceId={deviceId} />
       </div>
-      <Composer onSent={handleSent} deviceId={deviceId} />
       <Toaster richColors position="top-center" />
     </div>
   );

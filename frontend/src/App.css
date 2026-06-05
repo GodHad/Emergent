@@ -5,55 +5,54 @@
    DIRECT children so iOS Safari does NOT clip them to a scrolling
    ancestor.
 
-   FLEX COLUMN ARCHITECTURE
-   -------------------------
-   `.app-frame` is now a `display: flex; flex-direction: column` container
-   that hosts TWO in-flow children: `.app-shell` (the scrollable chat
-   area, `flex: 1 1 auto`) and `.composer-wrap` (the composer bar,
-   `flex: 0 0 auto`). The composer is NO LONGER `position: absolute`
-   or `fixed` — it is a normal-flow flex sibling. This is the structural
-   fix for the "composer floats around the screen during scroll" bug
-   on iOS PWA: with no positioned ancestor that iOS can perturb, the
-   composer is physically tethered to the bottom of the flex column
-   and iOS's fixed/absolute-drift behaviour has nothing to drag.
+   STICKY COMPOSER ARCHITECTURE
+   ----------------------------
+   `.app-frame` is `position: fixed; inset: 0` — locked to the layout
+   viewport. With `interactive-widget=resizes-content` set in the
+   viewport meta (see index.html), iOS shrinks the layout viewport
+   itself when the on-screen keyboard appears, so this frame
+   automatically shrinks too.
 
-   The four `position: fixed` visual layers (.bg-stage, .sparkle-rain,
-   .cursor-trail-canvas, .splash) don't participate in flex layout —
-   they overlay on top of the flex children. Same for `.app-title`
-   which remains `position: fixed; top: 0` for the sticky title strip.
+   Inside the frame sits `.app-shell` — the SOLE scroll container for
+   the entire app. INSIDE `.app-shell` sit two children in DOM order:
+     1. `.app-page` (the chat feed wrapper, `min-height: 100%` so an
+        empty feed still pushes the composer to the bottom).
+     2. `.composer-wrap` (`position: sticky; bottom: 0`).
 
-   `position: fixed; inset: 0` anchors the frame itself to the layout
-   viewport (which doesn't shrink for the keyboard with our
-   `interactive-widget=resizes-visual` meta) — so the flex column
-   always spans the full screen and the composer is always at the
-   true bottom of the device. */
+   `position: sticky` is THE iOS-friendly chat-composer pattern. Unlike
+   `position: fixed` or `position: absolute` — both of which iOS Safari
+   in PWA standalone visually drags during scroll gestures (the
+   long-running "composer floats around the screen" bug across the
+   prior 5+ iterations of this layout) — sticky is handled natively
+   by WebKit's compositor and never drifts. The composer is glued to
+   the bottom of the visible scroll viewport regardless of scroll
+   state.
+
+   When the keyboard opens, `.app-shell` (and the scroll viewport)
+   shrinks, and the sticky composer ends up flush with the new bottom
+   edge = directly above the keyboard. No JavaScript. No `--kb-offset`.
+   No transform. */
 .app-frame {
   position: fixed;
   inset: 0;
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
   /* No background — html / body show through, BackgroundGradient paints
      on top via fixed positioning. */
 }
 
 .app-shell {
-  /* Flex-child sizing: take all available space ABOVE the composer in
-     the .app-frame flex column. `min-height: 0` is CRITICAL — without
-     it a flex item with `flex: 1` won't shrink below its content's
-     intrinsic height, and the chat-feed could push the composer off
-     the bottom.
+  /* SOLE scroll container for the entire app. Both `.app-page` (the
+     chat feed) AND `.composer-wrap` (the sticky-bottom composer) sit
+     INSIDE this element — see App.js JSX.
 
-     KEYBOARD AVOIDANCE: zero manual work here. With the viewport meta
-     set to `interactive-widget=resizes-content` (see index.html), iOS
-     SHRINKS the layout viewport itself when the keyboard appears,
-     which shrinks .app-frame (position: fixed; inset: 0), which makes
-     this flex child shrink via `flex: 1 1 auto`. The composer
-     (flex sibling below) stays the same size and ends up flush against
-     the new bottom = top of the keyboard. No JS, no transforms, no
-     drift. */
-  flex: 1 1 auto;
-  min-height: 0;
+     `height: 100%` of `.app-frame` (which itself is position: fixed;
+     inset: 0 = the layout viewport). When iOS shrinks the layout
+     viewport for the keyboard, this shell shrinks too.
+
+     `overflow-y: auto` makes the chat-feed scrollable. The sticky
+     composer (last child) glues itself to the bottom of THIS scroll
+     viewport regardless of scroll position — no JS, no drift. */
+  height: 100%;
   overflow-y: auto;
   overflow-x: hidden;
   /* Smooth-momentum scrolling on iOS WebKit (no-op everywhere else). */
@@ -65,7 +64,7 @@
   position: relative;
   text-align: left;
   /* NO safe-area-inset-bottom padding here — that padding is handled
-     INSIDE `.composer-wrap` (the flex sibling below). */
+     INSIDE `.composer-wrap` (the sticky-bottom child below). */
 }
 
 .app-page {
@@ -508,18 +507,29 @@
 
 /* Composer */
 .composer-wrap {
-  /* NORMAL FLOW — `position: relative`, flex item.
-     The composer is a flex sibling of `.app-shell` inside `.app-frame`
-     (a flex column). NO `position: absolute` or `fixed`. NO transform-
-     based offset. NO --kb-offset. With the viewport meta set to
-     `interactive-widget=resizes-content` (see index.html), iOS shrinks
-     the layout viewport when the keyboard appears, which shrinks
-     `.app-frame`, which makes `.app-shell` (the flex-grow sibling
-     above) shrink — and the composer (which is `flex: 0 0 auto`,
-     fixed size) ends up flush against the keyboard top. Zero JS,
-     zero compositor tricks, zero drift surface area. */
-  position: relative;
-  flex: 0 0 auto;
+  /* STICKY-BOTTOM inside `.app-shell` (the scroll container).
+     The composer is the LAST child of `.app-shell` in DOM order, with
+     `position: sticky; bottom: 0`. When the chat-feed (`.app-page`,
+     also a child of `.app-shell`) is shorter than the visible scroll
+     viewport, the composer naturally sits at the bottom because
+     `.app-page` has `min-height: 100%`. When the chat-feed is taller
+     and the user scrolls, sticky positioning keeps the composer glued
+     to the bottom of the visible viewport.
+
+     This is THE iOS-friendly chat-composer pattern. WebKit's
+     compositor handles `position: sticky` natively during scroll — no
+     drift, no JS, no compositor lag. By contrast, `position: fixed`
+     and `position: absolute` (both tried previously) get visually
+     dragged by iOS Safari in PWA standalone mode during touch /
+     scroll gestures.
+
+     For keyboard avoidance: when iOS opens the keyboard, the layout
+     viewport shrinks (via `interactive-widget=resizes-content`), which
+     shrinks .app-frame, which shrinks .app-shell, which shrinks the
+     sticky composer's "viewport bottom" — so it ends up flush against
+     the keyboard top automatically. */
+  position: sticky;
+  bottom: 0;
   z-index: 30;
   display: flex;
   justify-content: center;
@@ -538,6 +548,10 @@
      the safe-area-inset region below the pill, giving a seamless
      gradient continuation rather than a visible "shelf" bar. */
   background: transparent;
+  /* The wrap is transparent and only contains the centered composer
+     pill — clicks should pass through everywhere except the pill itself.
+     The pill (`.composer__row` and its children) re-enables pointer
+     events on itself. */
   pointer-events: none;
 }
 
