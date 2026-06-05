@@ -1,10 +1,22 @@
 [
   {
-    "content": "Add `background-color: var(--bg-3-light)` to .app-frame (position:fixed;inset:0 extends to safe-areas reliably)",
+    "content": "Remove viewport-fit=cover from viewport meta (restore Round 7 state)",
     "status": "completed"
   },
   {
-    "content": "Add a dedicated `<div className=\"safe-area-fill-bottom\" />` element as defense-in-depth — position:fixed at bottom, height: env(safe-area-inset-bottom), bg: var(--bg-3-light)",
+    "content": "Revert html/body background-color from var(--bg-3-light) back to transparent",
+    "status": "completed"
+  },
+  {
+    "content": "Remove .app-frame background-color",
+    "status": "completed"
+  },
+  {
+    "content": "Remove .safe-area-fill-bottom element from App.js JSX",
+    "status": "completed"
+  },
+  {
+    "content": "Remove .safe-area-fill-bottom CSS rule",
     "status": "completed"
   },
   {

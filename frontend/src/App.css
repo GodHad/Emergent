@@ -36,45 +36,8 @@
   position: fixed;
   inset: 0;
   overflow: hidden;
-  /* Safe-area paint backstop (see also the body / html `background-color`
-     in index.css and the `.safe-area-fill-bottom` element below).
-     `.app-frame` is `position: fixed; inset: 0` with viewport-fit=cover,
-     so it reliably extends into the safe-area-inset-bottom region. iOS
-     PWA paints `background-color` on a position:fixed element more
-     reliably than on `html` / `body` (which we already tried — they
-     didn't paint into the safe-area, leaving the user's white strip
-     in place). This layer is HIDDEN by `.bg-stage` (z-index: 0) in the
-     visible viewport — the gradient paints on top of this colour — so
-     this colour is ONLY ever seen in the safe-area-inset-bottom zone
-     where iOS fails to paint the gradient. `--bg-3-light` matches the
-     bottom-centre of the gradient stack, so it reads as gradient
-     continuation rather than a separate-colour strip. */
-  background-color: var(--bg-3-light);
-}
-
-/* Safe-area-inset-bottom fill strip.
-   Position-fixed div sized exactly to env(safe-area-inset-bottom). On
-   devices with no safe-area inset, OR when the iOS keyboard is open
-   (env() returns 0), this strip has zero height and is invisible. On
-   iPhones with home indicators (~34 px safe-area), it fills that zone
-   with `--bg-3-light` — the same colour as the bottom-centre of the
-   gradient stack. This is the most reliable way to paint INTO the
-   safe-area zone on iOS PWA standalone (html / body background-color
-   doesn't paint there; `.app-frame` background-color usually does but
-   we keep this as belt-and-braces).
-   Z-index: 1 — above `.bg-stage` (z: 0) so the colour wins where the
-   gradient layer fails to paint, but below all interactive content
-   (composer pill z: 30, title z: 25). `pointer-events: none` so the
-   strip never blocks taps near the bottom edge of the screen. */
-.safe-area-fill-bottom {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: env(safe-area-inset-bottom, 0px);
-  background-color: var(--bg-3-light);
-  z-index: 1;
-  pointer-events: none;
+  /* No background — html / body show through, BackgroundGradient paints
+     on top via fixed positioning. */
 }
 
 .app-shell {

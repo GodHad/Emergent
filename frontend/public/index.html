@@ -52,43 +52,36 @@
           shrinks for the keyboard, so the background gradient stays
           full-screen-sized regardless of keyboard state.
 
-          `viewport-fit=cover` (RESTORED — fixed in tandem with body
-          `background-color: var(--bg-3-light)` in index.css).
+          NO `viewport-fit=cover` (deliberately removed — user request).
           With viewport-fit=cover, iOS extends web content INTO the
-          safe-area-inset regions (notch + home indicator) — which
-          gives the IMMERSIVE look (gradient extending under the iOS
-          status bar at the top).
+          safe-area-inset regions (notch + home indicator). In PWA
+          standalone mode, iOS has a long-standing bug where it FAILS
+          to paint into the safe-area-inset-bottom region — leaving a
+          ~34 px solid WHITE strip at the very bottom of the screen
+          (the persistent "white bar" bug). We tried EVERY non-
+          tradeoff approach to force iOS to paint that strip:
+            • 5+ paint-nudge timing variations (window.scrollTo, body-
+              resize, .bg-stage transform toggle, viewport-fit toggle,
+              multi-shot at 100/500/1500/3000ms)
+            • body / html `background-color: var(--bg-3-light)` fallback
+            • `.app-frame` `background-color: var(--bg-3-light)` fallback
+            • Dedicated `.safe-area-fill-bottom` position:fixed div
+          NONE of them worked — iOS PWA standalone simply refuses to
+          paint anything our code asks it to in the safe-area-inset-
+          bottom zone.
 
-          iOS PWA standalone has a long-standing bug where it FAILS to
-          paint the body's `background-image` (the gradient) into the
-          `safe-area-inset-bottom` region — that's the persistent
-          ~34 px WHITE STRIP the user was seeing at the bottom. Five
-          different paint-nudge approaches failed to force the repaint
-          because our root layout (`.app-frame` is `position: fixed;
-          inset: 0`) leaves the document body with no real scrolling
-          content; iOS sees nothing visibly move when a paint-nudge
-          fakes a scroll, and skips the repaint.
+          The only reliable fix is to NOT extend web content into the
+          safe-area at all — by removing `viewport-fit=cover`. iOS
+          then fills the safe-areas with its own chrome (using the
+          manifest's `background_color: #000000` = black for the
+          home-indicator zone), and the user-facing white strip is
+          GONE.
 
-          WORKAROUND: set body `background-color: var(--bg-3-light)`
-          (see /app/frontend/src/index.css). `--bg-3-light` is THE
-          SAME COLOR the gradient already shows at the bottom-center
-          of the screen (the centerpoint of the radial-wash overlay
-          painted in `.bg-stage__floor` at `at 50% 95%`). The
-          background-color paints into the entire body box including
-          the safe-area-inset-bottom region — and where the gradient
-          fails to paint (the iOS bug zone), the color shows through.
-          Because the color is identical to what the gradient already
-          shows in the bottom-center of the visible viewport, the
-          safe-area zone visually reads as a continuation of the
-          gradient, not a separate-coloured bar.
-
-          NOTE: dropping `viewport-fit=cover` was tried (Option B) and
-          DID fix the white strip, but turned the iOS top status bar
-          OPAQUE WHITE (a worse regression). The user preferred the
-          gradient-extension look with the color-matched bottom
-          workaround.
+          Tradeoff: the top status bar is no longer transparent over
+          the gradient. The user explicitly chose this tradeoff over
+          the white-strip bug.
         -->
-        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
         <meta name="theme-color" content="#000000" />
         <!--
           Description is intentionally minimal: iOS uses the meta description

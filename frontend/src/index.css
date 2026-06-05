@@ -158,13 +158,7 @@ html {
     radial-gradient(ellipse 110% 95% at 14% 84%, var(--bg-2-light) 0%, rgba(var(--bg-2-light-rgb), 0) 72%),
     radial-gradient(ellipse 90% 80% at 50% 95%, var(--bg-3-light) 0%, rgba(var(--bg-3-light-rgb), 0) 62%),
     var(--bg-gradient);
-  /* Safe-area paint workaround — see comment block on the body's
-     `background-color` below for the full rationale. tl;dr iOS PWA
-     fails to paint the gradient into the safe-area-inset-bottom
-     region; `--bg-3-light` (the centre colour of the bottom radial
-     wash above) shows in its place so the unpainted strip reads as
-     gradient continuation instead of as a white bar. */
-  background-color: var(--bg-3-light);
+  background-color: transparent;
   background-size: 100vw calc(var(--app-stable-h, 100lvh) + env(safe-area-inset-bottom, 0px) + 60px);
   background-position: 0 0;
   background-repeat: no-repeat;
@@ -192,31 +186,7 @@ body {
     radial-gradient(ellipse 110% 95% at 14% 84%, var(--bg-2-light) 0%, rgba(var(--bg-2-light-rgb), 0) 72%),
     radial-gradient(ellipse 90% 80% at 50% 95%, var(--bg-3-light) 0%, rgba(var(--bg-3-light-rgb), 0) 62%),
     var(--bg-gradient);
-  /* SAFE-AREA PAINT WORKAROUND.
-     iOS PWA standalone has a long-standing WebKit bug where the
-     `background-image` above does NOT paint into the
-     `safe-area-inset-bottom` region (the ~34 px home-indicator strip
-     at the very bottom of the screen) — even though
-     `viewport-fit=cover` extends the body box into that region. The
-     unpainted strip renders as solid WHITE, which the user has been
-     seeing as the persistent "white bar at the bottom".
-     We tried 5+ paint-nudge approaches (window.scrollTo, body-resize,
-     `.bg-stage` transform toggle, viewport-fit toggle, multi-shot
-     timing) — none worked because our root layout (`.app-frame` is
-     `position: fixed; inset: 0`) means the document body has no
-     normal-flow content to actually scroll, so iOS sees no visual
-     change to trigger a repaint.
-     The reliable fix: paint the safe-area zone with a SOLID COLOR
-     that's INDISTINGUISHABLE from what the gradient already shows at
-     the bottom of the visible viewport. `--bg-3-light` is the centre
-     colour of the bottom-most radial-wash gradient layer above
-     (`at 50% 95%`) — i.e. the exact colour the gradient already paints
-     at the bottom-centre of the screen. By using it as the
-     background-color, the safe-area zone reads as a seamless
-     continuation of the gradient, not a separate-coloured strip.
-     Theme-aware: --bg-3-light is light mint in day mode and light
-     blue in night mode, so the workaround adapts automatically. */
-  background-color: var(--bg-3-light);
+  background-color: transparent;
   background-size: 100vw calc(var(--app-stable-h, 100lvh) + env(safe-area-inset-bottom, 0px) + 60px);
   background-position: 0 0;
   background-repeat: no-repeat;
