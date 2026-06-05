@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>palette preview — choice page</title>
+<style>
+  :root {
+    /* DAY palette tokens (mirroring src/index.css) */
+    --day-bg-gradient: linear-gradient(135deg, #FF66AC 0%, #FFD66B 50%, #5FD2A0 100%);
+    /* NIGHT palette tokens */
+    --night-bg-gradient: linear-gradient(135deg, #FF66AC 0%, #A47BFF 50%, #58AEFF 100%);
+
+    /* --- HALOS --- */
+    --halo-day-current:
+      linear-gradient(135deg, #ff85c0 0%, #FFE49B 50%, #88E0B5 100%);
+    --halo-night-current:
+      linear-gradient(135deg, #ff85c0 0%, #c4a5ff 50%, #8fb8ff 100%);
+
+    /* Rainbow halo options (for night) */
+    --halo-opt-1: linear-gradient(135deg,
+      #FF85C0 0%, #FFC4A8 18%, #FFE49B 36%,
+      #88E0B5 54%, #8fb8ff 72%, #c4a5ff 90%, #FF85C0 100%);
+    --halo-opt-2: linear-gradient(135deg,
+      #FF66AC 0%, #FF9BB8 17%, #FFD66B 33%,
+      #5FD2A0 50%, #58AEFF 67%, #A47BFF 83%, #FF66AC 100%);
+    --halo-opt-3: linear-gradient(135deg,
+      #FF66AC 0%, #FF85C0 25%, #A47BFF 50%, #58AEFF 75%, #88E0B5 100%);
+    --halo-opt-4: linear-gradient(135deg,
+      #FFB1D6 0%, #C9B3FF 33%, #9FD1FF 66%, #88E0B5 100%);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    font-family: Verdana, Geneva, Tahoma, sans-serif;
+    background: #1a1a1a;
+    color: #fff;
+    line-height: 1.45;
+    min-height: 100vh;
+  }
+  h1 {
+    font-size: 28px;
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    margin: 0 0 4px;
+  }
+  .lede {
+    color: rgba(255,255,255,0.65);
+    margin: 0 0 28px;
+    font-size: 13px;
+  }
+  h2 {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: #fff;
+    margin: 28px 0 8px;
+    text-transform: uppercase;
+    border-bottom: 1px solid rgba(255,255,255,0.18);
+    padding-bottom: 6px;
+  }
+  .row {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    align-items: stretch;
+  }
+  .card {
+    flex: 1 1 280px;
+    min-width: 260px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 14px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .card--day { background: var(--day-bg-gradient); }
+  .card--night { background: var(--night-bg-gradient); }
+  .card-day, .card-night {
+    color: #000;
+  }
+  .card-day .card-label, .card-night .card-label { color: #000; }
+  .card-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: rgba(255,255,255,0.7);
+    font-weight: 600;
+  }
+  .card-title {
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .card-note {
+    font-size: 12px;
+    color: rgba(0,0,0,0.7);
+  }
+  .card.dark .card-note { color: rgba(255,255,255,0.6); }
+
+  /* ============================= AUDIO WAVE BUBBLE ============================= */
+  .wave-bubble {
+    position: relative;
+    background: rgba(255, 255, 255, 0.5);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    border-radius: 22px;
+    box-shadow: 0 8px 22px rgba(0,0,0,0.1);
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #000;
+    min-height: 56px;
+    margin-top: 6px;
+  }
+  .wave-play {
+    flex: 0 0 auto;
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    background: #000;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    font-size: 14px;
+    padding: 0;
+  }
+  .wave-svg {
+    flex: 1 1 auto;
+    height: 22px;
+    width: 100%;
+    max-width: 220px;
+  }
+  .wave-duration {
+    font-size: 11px;
+    color: rgba(0,0,0,0.7);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ================================== HALO BUBBLE ============================== */
+  .halo-bubble-wrap {
+    position: relative;
+    margin: 28px 8px 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+  }
+  .halo-bubble {
+    position: relative;
+    background: rgba(255, 255, 255, 0.5);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    border-radius: 22px;
+    box-shadow: 0 8px 22px rgba(0,0,0,0.1);
+    padding: 14px 18px;
+    color: #000;
+    font-size: 18px;
+    font-family: Verdana, sans-serif;
+    line-height: 1.25;
+    max-width: 78%;
+    min-width: 180px;
+    border-bottom-right-radius: 8px;
+    text-align: left;
+  }
+  .halo-bubble::before {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    border-radius: 24px;
+    padding: 2px;
+    background: var(--halo-grad, var(--halo-day-current));
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    opacity: 0.95;
+    pointer-events: none;
+  }
+  .halo-bubble::after {
+    content: "";
+    position: absolute;
+    inset: -14px;
+    border-radius: 36px;
+    background: var(--halo-grad, var(--halo-day-current));
+    filter: blur(12px);
+    opacity: 0.42;
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  .opt1 { --halo-grad: var(--halo-opt-1); }
+  .opt2 { --halo-grad: var(--halo-opt-2); }
+  .opt3 { --halo-grad: var(--halo-opt-3); }
+  .opt4 { --halo-grad: var(--halo-opt-4); }
+  .day-current { --halo-grad: var(--halo-day-current); }
+  .night-current { --halo-grad: var(--halo-night-current); }
+
+  .palette-strip {
+    height: 10px;
+    border-radius: 999px;
+    margin-top: 4px;
+  }
+  code {
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 11px;
+    color: rgba(0,0,0,0.75);
+    background: rgba(255,255,255,0.45);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+  .card.dark code {
+    color: rgba(255,255,255,0.85);
+    background: rgba(255,255,255,0.08);
+  }
+</style>
+</head>
+<body>
+
+<h1>palette preview — choice page</h1>
+<p class="lede">Sections A and B confirm what's currently rendering. Section C is the proposed fix for the night audio wave. Sections D–G are rainbow halo options for night — pick one (or ask for tweaks).</p>
+
+<h2>A — current DAYTIME audio wave (reference)</h2>
+<p class="lede">This should look correct. Pink → peach → yellow → mint. Stops: <code>#FF85C0 → #FFC4A8 → #FFE49B → #88E0B5</code></p>
+<div class="row">
+  <div class="card card--day card-day">
+    <div class="card-label">day theme — current</div>
+    <div class="wave-bubble">
+      <div class="wave-play">▶</div>
+      <svg class="wave-svg" viewBox="0 0 220 22" aria-hidden="true">
+        <defs>
+          <linearGradient id="grad-day" gradientTransform="rotate(0)">
+            <stop offset="0%"   stop-color="#FF85C0" />
+            <stop offset="35%"  stop-color="#FFC4A8" />
+            <stop offset="70%"  stop-color="#FFE49B" />
+            <stop offset="100%" stop-color="#88E0B5" />
+          </linearGradient>
+        </defs>
+        <g fill="url(#grad-day)" opacity="0.95">
+          <rect x="2"   y="6"  width="3" height="10" rx="1.5"/>
+          <rect x="9"   y="3"  width="3" height="16" rx="1.5"/>
+          <rect x="16"  y="7"  width="3" height="8"  rx="1.5"/>
+          <rect x="23"  y="2"  width="3" height="18" rx="1.5"/>
+          <rect x="30"  y="5"  width="3" height="12" rx="1.5"/>
+          <rect x="37"  y="8"  width="3" height="6"  rx="1.5"/>
+          <rect x="44"  y="3"  width="3" height="16" rx="1.5"/>
+          <rect x="51"  y="6"  width="3" height="10" rx="1.5"/>
+          <rect x="58"  y="1"  width="3" height="20" rx="1.5"/>
+          <rect x="65"  y="5"  width="3" height="12" rx="1.5"/>
+          <rect x="72"  y="7"  width="3" height="8"  rx="1.5"/>
+          <rect x="79"  y="3"  width="3" height="16" rx="1.5"/>
+          <rect x="86"  y="6"  width="3" height="10" rx="1.5"/>
+          <rect x="93"  y="2"  width="3" height="18" rx="1.5"/>
+          <rect x="100" y="8"  width="3" height="6"  rx="1.5"/>
+          <rect x="107" y="4"  width="3" height="14" rx="1.5"/>
+          <rect x="114" y="6"  width="3" height="10" rx="1.5"/>
+          <rect x="121" y="2"  width="3" height="18" rx="1.5"/>
+          <rect x="128" y="7"  width="3" height="8"  rx="1.5"/>
+          <rect x="135" y="3"  width="3" height="16" rx="1.5"/>
+          <rect x="142" y="6"  width="3" height="10" rx="1.5"/>
+          <rect x="149" y="5"  width="3" height="12" rx="1.5"/>
+          <rect x="156" y="8"  width="3" height="6"  rx="1.5"/>
+          <rect x="163" y="3"  width="3" height="16" rx="1.5"/>
+          <rect x="170" y="6"  width="3" height="10" rx="1.5"/>
+          <rect x="177" y="2"  width="3" height="18" rx="1.5"/>
+          <rect x="184" y="7"  width="3" height="8"  rx="1.5"/>
+          <rect x="191" y="4"  width="3" height="14" rx="1.5"/>
+          <rect x="198" y="6"  width="3" height="10" rx="1.5"/>
+          <rect x="205" y="3"  width="3" height="16" rx="1.5"/>
+          <rect x="212" y="7"  width="3" height="8"  rx="1.5"/>
+        </g>
+      </svg>
+      <span class="wave-duration">0:12</span>
+    </div>
+  </div>
+</div>
+
+<h2>B — current NIGHTTIME audio wave (the bug)</h2>
+<p class="lede">This is rendering with the DAY palette — same stops as A. That's what you're seeing on your phone.</p>
+<div class="row">
+  <div class="card card--night card-night">
+    <div class="card-label">night theme — what's currently rendering (WRONG)</div>
+    <div class="wave-bubble">
+      <div class="wave-play">▶</div>
+      <svg class="wave-svg" viewBox="0 0 220 22" aria-hidden="true">
+        <defs>
+          <linearGradient id="grad-night-buggy">
+            <stop offset="0%"   stop-color="#FF85C0" />
+            <stop offset="35%"  stop-color="#FFC4A8" />
+            <stop offset="70%"  stop-color="#FFE49B" />
+            <stop offset="100%" stop-color="#88E0B5" />
+          </linearGradient>
+        </defs>
+        <g fill="url(#grad-night-buggy)" opacity="0.95">
+          <rect x="2"   y="6"  width="3" height="10" rx="1.5"/>
+          <rect x="9"   y="3"  width="3" height="16" rx="1.5"/>
+          <rect x="16"  y="7"  width="3" height="8"  rx="1.5"/>
+          <rect x="23"  y="2"  width="3" height="18" rx="1.5"/>
+          <rect x="30"  y="5"  width="3" height="12" rx="1.5"/>
+          <rect x="37"  y="8"  width="3" height="6"  rx="1.5"/>
+          <rect x="44"  y="3"  width="3" height="16" rx="1.5"/>
+          <rect x="51"  y="6"  width="3" height="10" rx="1.5"/>
+          <rect x="58"  y="1"  width="3" height="20" rx="1.5"/>
+          <rect x="65"  y="5"  width="3" height="12" rx="1.5"/>
+          <rect x="72"  y="7"  width="3" height="8"  rx="1.5"/>
+          <rect x="79"  y="3"  width="3" height="16" rx="1.5"/>
+          <rect x="86"  y="6"  width="3" height="10" rx="1.5"/>
+          <rect x="93"  y="2"  width="3" height="18" rx="1.5"/>
+          <rect x="100" y="8"  width="3" height="6"  rx="1.5"/>
+          <rect x="107" y="4"  width="3" height="14" rx="1.5"/>
+          <rect x="114" y="6"  width="3" height="10" rx="1.5"/>
+          <rect x="121" y="2"  width="3" height="18" rx="1.5"/>
+          <rect x="128" y="7"  width="3" height="8"  rx="1.5"/>
+          <rect x="135" y="3"  width="3" height="16" rx="1.5"/>
+          <rect x="142" y="6"  width="3" height="10" rx="1.5"/>
+          <rect x="149" y="5"  width="3" height="12" rx="1.5"/>
+          <rect x="156" y="8"  width="3" height="6"  rx="1.5"/>
+          <rect x="163" y="3"  width="3" height="16" rx="1.5"/>
+          <rect x="170" y="6"  width="3" height="10" rx="1.5"/>
+          <rect x="177" y="2"  width="3" height="18" rx="1.5"/>
+          <rect x="184" y="7"  width="3" height="8"  rx="1.5"/>
+          <rect x="191" y="4"  width="3" height="14" rx="1.5"/>
+          <rect x="198" y="6"  width="3" height="10" rx="1.5"/>
+          <rect x="205" y="3"  width="3" height="16" rx="1.5"/>
+          <rect x="212" y="7"  width="3" height="8"  rx="1.5"/>
+        </g>
+      </svg>
+      <span class="wave-duration">0:12</span>
+    </div>
+  </div>
+</div>
+
+<h2>C — proposed NIGHTTIME audio wave fix (theme-matched)</h2>
+<p class="lede">Switches the stops to pink → light-purple → light-blue to match the night theme. Stops: <code>#FF85C0 → #C4A5FF → #8FB8FF</code></p>
+<div class="row">
+  <div class="card card--night card-night">
+    <div class="card-label">night theme — proposed (FIX)</div>
+    <div class="wave-bubble">
+      <div class="wave-play">▶</div>
+      <svg class="wave-svg" viewBox="0 0 220 22" aria-hidden="true">
+        <defs>
+          <linearGradient id="grad-night-fix">
+            <stop offset="0%"   stop-color="#FF85C0" />
+            <stop offset="50%"  stop-color="#C4A5FF" />
+            <stop offset="100%" stop-color="#8FB8FF" />
+          </linearGradient>
+        </defs>
+        <g fill="url(#grad-night-fix)" opacity="0.95">
+          <rect x="2"   y="6"  width="3" height="10" rx="1.5"/>
+          <rect x="9"   y="3"  width="3" height="16" rx="1.5"/>
+          <rect x="16"  y="7"  width="3" height="8"  rx="1.5"/>
+          <rect x="23"  y="2"  width="3" height="18" rx="1.5"/>
+          <rect x="30"  y="5"  width="3" height="12" rx="1.5"/>
+          <rect x="37"  y="8"  width="3" height="6"  rx="1.5"/>
+          <rect x="44"  y="3"  width="3" height="16" rx="1.5"/>
+          <rect x="51"  y="6"  width="3" height="10" rx="1.5"/>
+          <rect x="58"  y="1"  width="3" height="20" rx="1.5"/>
+          <rect x="65"  y="5"  width="3" height="12" rx="1.5"/>
+          <rect x="72"  y="7"  width="3" height="8"  rx="1.5"/>
+          <rect x="79"  y="3"  width="3" height="16" rx="1.5"/>
+          <rect x="86"  y="6"  width="3" height="10" rx="1.5"/>
+          <rect x="93"  y="2"  width="3" height="18" rx="1.5"/>
+          <rect x="100" y="8"  width="3" height="6"  rx="1.5"/>
+          <rect x="107" y="4"  width="3" height="14" rx="1.5"/>
+          <rect x="114" y="6"  width="3" height="10" rx="1.5"/>
+          <rect x="121" y="2"  width="3" height="18" rx="1.5"/>
+          <rect x="128" y="7"  width="3" height="8"  rx="1.5"/>
+          <rect x="135" y="3"  width="3" height="16" rx="1.5"/>
+          <rect x="142" y="6"  width="3" height="10" rx="1.5"/>
+          <rect x="149" y="5"  width="3" height="12" rx="1.5"/>
+          <rect x="156" y="8"  width="3" height="6"  rx="1.5"/>
+          <rect x="163" y="3"  width="3" height="16" rx="1.5"/>
+          <rect x="170" y="6"  width="3" height="10" rx="1.5"/>
+          <rect x="177" y="2"  width="3" height="18" rx="1.5"/>
+          <rect x="184" y="7"  width="3" height="8"  rx="1.5"/>
+          <rect x="191" y="4"  width="3" height="14" rx="1.5"/>
+          <rect x="198" y="6"  width="3" height="10" rx="1.5"/>
+          <rect x="205" y="3"  width="3" height="16" rx="1.5"/>
+          <rect x="212" y="7"  width="3" height="8"  rx="1.5"/>
+        </g>
+      </svg>
+      <span class="wave-duration">0:12</span>
+    </div>
+  </div>
+</div>
+
+<h2>D — halo reference: current DAY (keep)</h2>
+<p class="lede">Current day halo, your keeper. Stops: <code>#FF85C0 → #FFE49B → #88E0B5</code></p>
+<div class="row">
+  <div class="card card--day card-day">
+    <div class="card-label">day theme — current halo (keep)</div>
+    <div class="halo-bubble-wrap">
+      <div class="halo-bubble day-current">hi&nbsp;🖤<br/>привет</div>
+    </div>
+  </div>
+</div>
+
+<h2>E — halo reference: current NIGHT (3-stop pastel)</h2>
+<p class="lede">Current night halo. Stops: <code>#FF85C0 → #C4A5FF → #8FB8FF</code> — pink/purple/blue, 3 stops only. Not a rainbow.</p>
+<div class="row">
+  <div class="card card--night card-night">
+    <div class="card-label">night theme — current halo</div>
+    <div class="halo-bubble-wrap">
+      <div class="halo-bubble night-current">hi&nbsp;🖤<br/>привет</div>
+    </div>
+  </div>
+</div>
+
+<h2>F — RAINBOW HALO OPTIONS for night (pick one)</h2>
+<p class="lede">Four rainbow palette candidates. All keep the bubble itself translucent-white; only the surrounding halo changes.</p>
+<div class="row">
+  <div class="card card--night card-night">
+    <div class="card-label">OPTION 1 — pastel cycle (day + night merged, loops back to pink)</div>
+    <div class="halo-bubble-wrap">
+      <div class="halo-bubble opt1">hi&nbsp;🖤<br/>привет</div>
+    </div>
+    <div class="palette-strip" style="background: linear-gradient(135deg, #FF85C0 0%, #FFC4A8 18%, #FFE49B 36%, #88E0B5 54%, #8fb8ff 72%, #c4a5ff 90%, #FF85C0 100%);"></div>
+    <div class="card-note">Pink → peach → yellow → mint → blue → purple → pink. Soft, gentle, all-pastel.</div>
+  </div>
+  <div class="card card--night card-night">
+    <div class="card-label">OPTION 2 — saturated rainbow (full app colors)</div>
+    <div class="halo-bubble-wrap">
+      <div class="halo-bubble opt2">hi&nbsp;🖤<br/>привет</div>
+    </div>
+    <div class="palette-strip" style="background: linear-gradient(135deg, #FF66AC 0%, #FF9BB8 17%, #FFD66B 33%, #5FD2A0 50%, #58AEFF 67%, #A47BFF 83%, #FF66AC 100%);"></div>
+    <div class="card-note">Pink → coral → yellow → mint → blue → purple → pink. Brighter, more vivid, uses the saturated palette colors.</div>
+  </div>
+</div>
+<div class="row" style="margin-top: 16px;">
+  <div class="card card--night card-night">
+    <div class="card-label">OPTION 3 — pink → purple → blue → mint (cool diagonal)</div>
+    <div class="halo-bubble-wrap">
+      <div class="halo-bubble opt3">hi&nbsp;🖤<br/>привет</div>
+    </div>
+    <div class="palette-strip" style="background: linear-gradient(135deg, #FF66AC 0%, #FF85C0 25%, #A47BFF 50%, #58AEFF 75%, #88E0B5 100%);"></div>
+    <div class="card-note">Linear sweep, no wrap. Pink anchors top-left, mint tail bottom-right.</div>
+  </div>
+  <div class="card card--night card-night">
+    <div class="card-label">OPTION 4 — light pastel night (subtle)</div>
+    <div class="halo-bubble-wrap">
+      <div class="halo-bubble opt4">hi&nbsp;🖤<br/>привет</div>
+    </div>
+    <div class="palette-strip" style="background: linear-gradient(135deg, #FFB1D6 0%, #C9B3FF 33%, #9FD1FF 66%, #88E0B5 100%);"></div>
+    <div class="card-note">Light pink → light purple → light blue → light mint. The softest, most diffuse rainbow.</div>
+  </div>
+</div>
+
+</body>
+</html>
