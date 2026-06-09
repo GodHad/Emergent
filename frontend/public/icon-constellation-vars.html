@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>icon · balanced constellation variations</title>
+<style>
+  :root {
+    --c1: #FF0080;
+    --c2: #FFAA00;
+    --c3: #00DF6F;
+    --c1-light: #FF66A8;
+    --c2-light: #FFC840;
+    --c3-light: #4DE990;
+  }
+  body {
+    margin: 0; padding: 28px;
+    background: #0e0e0e;
+    font-family: Verdana, Geneva, Tahoma, sans-serif;
+    color: #fff;
+  }
+  h1 {
+    font-size: 20px; font-weight: 400; margin: 0 0 6px;
+    letter-spacing: -0.01em;
+  }
+  .lede {
+    color: rgba(255,255,255,0.65); font-size: 13px; margin: 0 0 24px;
+    max-width: 780px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+  }
+  .tile {
+    display: flex; flex-direction: column;
+    align-items: center; gap: 10px;
+  }
+  .icon {
+    width: 280px; height: 280px;
+    position: relative; overflow: hidden;
+    background:
+      radial-gradient(ellipse 90% 80% at 18% 16%, var(--c1-light) 0%, transparent 60%),
+      radial-gradient(ellipse 95% 85% at 84% 22%, var(--c2-light) 0%, transparent 60%),
+      radial-gradient(ellipse 110% 95% at 50% 92%, var(--c3-light) 0%, transparent 60%),
+      linear-gradient(135deg, var(--c1) 0%, var(--c2) 50%, var(--c3) 100%);
+    box-shadow: 0 18px 32px rgba(0,0,0,0.4);
+  }
+  .icon .heart {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    z-index: 2;
+  }
+  .icon .heart svg {
+    width: 58%; height: auto;
+    filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.18));
+  }
+  .icon .rain {
+    position: absolute; inset: 0;
+    z-index: 1;
+    pointer-events: none;
+  }
+  .name {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: rgba(255,255,255,0.85);
+    font-weight: 700;
+  }
+  .desc {
+    font-size: 11px;
+    color: rgba(255,255,255,0.55);
+    text-align: center;
+    line-height: 1.35;
+    max-width: 280px;
+  }
+</style>
+</head>
+<body>
+  <h1>balanced constellation variations</h1>
+  <p class="lede">Same option-5 neon, same heart, same total of 29 sparkles (5 large + 10 medium + 14 tiny). All four use a symmetric "constellation" treatment — the structure of the symmetry differs.</p>
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="sparkle" viewBox="-10 -10 20 20">
+        <path d="M 0 -10
+                 C 2 -2, 2 -2, 10 0
+                 C 2 2, 2 2, 0 10
+                 C -2 2, -2 2, -10 0
+                 C -2 -2, -2 -2, 0 -10 Z"
+              fill="#000" />
+      </symbol>
+    </defs>
+  </svg>
+
+  <div class="grid">
+
+    <!-- ============ D1 — MIRROR (left-right symmetry) ============ -->
+    <div class="tile">
+      <div class="icon">
+        <svg class="rain" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <!-- LARGE — strict mirror symmetry across vertical axis (x=50) -->
+          <use href="#sparkle" x="46" y="4"  width="8" height="8"/>
+          <use href="#sparkle" x="16" y="20" width="7" height="7"/>
+          <use href="#sparkle" x="77" y="20" width="7" height="7"/>
+          <use href="#sparkle" x="10" y="76" width="9" height="9"/>
+          <use href="#sparkle" x="81" y="76" width="9" height="9"/>
+          <!-- MEDIUM — also mirrored -->
+          <use href="#sparkle" x="26" y="4"  width="5" height="5"/>
+          <use href="#sparkle" x="69" y="4"  width="5" height="5"/>
+          <use href="#sparkle" x="2"  y="38" width="4" height="4"/>
+          <use href="#sparkle" x="94" y="38" width="4" height="4"/>
+          <use href="#sparkle" x="6"  y="56" width="5" height="5"/>
+          <use href="#sparkle" x="89" y="56" width="5" height="5"/>
+          <use href="#sparkle" x="32" y="92" width="4" height="4"/>
+          <use href="#sparkle" x="64" y="92" width="4" height="4"/>
+          <use href="#sparkle" x="46" y="76" width="5" height="5"/>
+          <use href="#sparkle" x="49" y="76" width="0" height="0"/>
+          <!-- TINY — symmetric accents -->
+          <use href="#sparkle" x="4"  y="10" width="2" height="2"/>
+          <use href="#sparkle" x="94" y="10" width="2" height="2"/>
+          <use href="#sparkle" x="38" y="14" width="2" height="2"/>
+          <use href="#sparkle" x="60" y="14" width="2" height="2"/>
+          <use href="#sparkle" x="10" y="34" width="2" height="2"/>
+          <use href="#sparkle" x="88" y="34" width="2" height="2"/>
+          <use href="#sparkle" x="14" y="60" width="2" height="2"/>
+          <use href="#sparkle" x="84" y="60" width="2" height="2"/>
+          <use href="#sparkle" x="24" y="86" width="2" height="2"/>
+          <use href="#sparkle" x="74" y="86" width="2" height="2"/>
+          <use href="#sparkle" x="48" y="40" width="2" height="2"/>
+          <use href="#sparkle" x="50" y="40" width="2" height="2"/>
+          <use href="#sparkle" x="48" y="96" width="3" height="3"/>
+          <use href="#sparkle" x="46" y="22" width="2" height="2"/>
+        </svg>
+        <div class="heart">
+          <svg viewBox="0 0 100 90" aria-hidden="true">
+            <path fill="#000" d="M50 88 L 8 46 C -2 30, 6 8, 26 6 C 38 5, 47 12, 50 24 C 53 12, 62 5, 74 6 C 94 8, 102 30, 92 46 L 50 88 Z" />
+          </svg>
+        </div>
+      </div>
+      <div class="name">D1 · mirror</div>
+      <div class="desc">strict left-right mirror across the vertical axis</div>
+    </div>
+
+    <!-- ============ D2 — CONCENTRIC RINGS ============ -->
+    <div class="tile">
+      <div class="icon">
+        <svg class="rain" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <!-- LARGE — outermost ring, at compass corners -->
+          <use href="#sparkle" x="6"  y="6"  width="8" height="8"/>
+          <use href="#sparkle" x="86" y="6"  width="8" height="8"/>
+          <use href="#sparkle" x="6"  y="86" width="8" height="8"/>
+          <use href="#sparkle" x="86" y="86" width="8" height="8"/>
+          <use href="#sparkle" x="47" y="2"  width="7" height="7"/>
+          <!-- MEDIUM — middle ring, at N/S/E/W edges -->
+          <use href="#sparkle" x="48" y="14" width="4" height="4"/>
+          <use href="#sparkle" x="14" y="48" width="4" height="4"/>
+          <use href="#sparkle" x="84" y="48" width="4" height="4"/>
+          <use href="#sparkle" x="48" y="84" width="4" height="4"/>
+          <use href="#sparkle" x="20" y="20" width="5" height="5"/>
+          <use href="#sparkle" x="76" y="20" width="5" height="5"/>
+          <use href="#sparkle" x="20" y="76" width="5" height="5"/>
+          <use href="#sparkle" x="76" y="76" width="5" height="5"/>
+          <use href="#sparkle" x="48" y="94" width="4" height="4"/>
+          <use href="#sparkle" x="2"  y="48" width="3" height="3"/>
+          <!-- TINY — inner ring closely around heart -->
+          <use href="#sparkle" x="30" y="30" width="2" height="2"/>
+          <use href="#sparkle" x="66" y="30" width="2" height="2"/>
+          <use href="#sparkle" x="30" y="66" width="2" height="2"/>
+          <use href="#sparkle" x="66" y="66" width="2" height="2"/>
+          <use href="#sparkle" x="48" y="28" width="2" height="2"/>
+          <use href="#sparkle" x="28" y="48" width="2" height="2"/>
+          <use href="#sparkle" x="68" y="48" width="2" height="2"/>
+          <use href="#sparkle" x="48" y="68" width="2" height="2"/>
+          <!-- TINY — extra ring of dust between outer and middle -->
+          <use href="#sparkle" x="38" y="8"  width="2" height="2"/>
+          <use href="#sparkle" x="60" y="8"  width="2" height="2"/>
+          <use href="#sparkle" x="8"  y="38" width="2" height="2"/>
+          <use href="#sparkle" x="90" y="38" width="2" height="2"/>
+          <use href="#sparkle" x="8"  y="62" width="2" height="2"/>
+          <use href="#sparkle" x="90" y="62" width="2" height="2"/>
+        </svg>
+        <div class="heart">
+          <svg viewBox="0 0 100 90" aria-hidden="true">
+            <path fill="#000" d="M50 88 L 8 46 C -2 30, 6 8, 26 6 C 38 5, 47 12, 50 24 C 53 12, 62 5, 74 6 C 94 8, 102 30, 92 46 L 50 88 Z" />
+          </svg>
+        </div>
+      </div>
+      <div class="name">D2 · concentric rings</div>
+      <div class="desc">large at corners, medium at edges, tiny ring close to heart</div>
+    </div>
+
+    <!-- ============ D3 — DIAMOND / CROSS ============ -->
+    <div class="tile">
+      <div class="icon">
+        <svg class="rain" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <!-- LARGE — N, S, E, W cardinal points + center top -->
+          <use href="#sparkle" x="47" y="4"  width="8" height="8"/>
+          <use href="#sparkle" x="6"  y="46" width="9" height="9"/>
+          <use href="#sparkle" x="85" y="46" width="9" height="9"/>
+          <use href="#sparkle" x="47" y="86" width="8" height="8"/>
+          <use href="#sparkle" x="46" y="44" width="7" height="7"/>
+          <!-- MEDIUM — NW, NE, SW, SE diagonals -->
+          <use href="#sparkle" x="22" y="22" width="5" height="5"/>
+          <use href="#sparkle" x="73" y="22" width="5" height="5"/>
+          <use href="#sparkle" x="22" y="73" width="5" height="5"/>
+          <use href="#sparkle" x="73" y="73" width="5" height="5"/>
+          <use href="#sparkle" x="34" y="34" width="4" height="4"/>
+          <use href="#sparkle" x="62" y="34" width="4" height="4"/>
+          <use href="#sparkle" x="34" y="62" width="4" height="4"/>
+          <use href="#sparkle" x="62" y="62" width="4" height="4"/>
+          <use href="#sparkle" x="48" y="18" width="4" height="4"/>
+          <use href="#sparkle" x="48" y="78" width="4" height="4"/>
+          <!-- TINY — accent dust on the cross arms -->
+          <use href="#sparkle" x="48" y="28" width="2" height="2"/>
+          <use href="#sparkle" x="48" y="68" width="2" height="2"/>
+          <use href="#sparkle" x="20" y="48" width="2" height="2"/>
+          <use href="#sparkle" x="78" y="48" width="2" height="2"/>
+          <use href="#sparkle" x="36" y="48" width="2" height="2"/>
+          <use href="#sparkle" x="62" y="48" width="2" height="2"/>
+          <use href="#sparkle" x="48" y="36" width="2" height="2"/>
+          <use href="#sparkle" x="48" y="60" width="2" height="2"/>
+          <use href="#sparkle" x="12" y="12" width="2" height="2"/>
+          <use href="#sparkle" x="84" y="12" width="2" height="2"/>
+          <use href="#sparkle" x="12" y="84" width="2" height="2"/>
+          <use href="#sparkle" x="84" y="84" width="2" height="2"/>
+          <use href="#sparkle" x="48" y="94" width="2" height="2"/>
+          <use href="#sparkle" x="48" y="2"  width="2" height="2"/>
+        </svg>
+        <div class="heart">
+          <svg viewBox="0 0 100 90" aria-hidden="true">
+            <path fill="#000" d="M50 88 L 8 46 C -2 30, 6 8, 26 6 C 38 5, 47 12, 50 24 C 53 12, 62 5, 74 6 C 94 8, 102 30, 92 46 L 50 88 Z" />
+          </svg>
+        </div>
+      </div>
+      <div class="name">D3 · diamond cross</div>
+      <div class="desc">cardinal points (N/S/E/W) anchor the layout · cross-aligned</div>
+    </div>
+
+    <!-- ============ D4 — RADIAL BURST ============ -->
+    <div class="tile">
+      <div class="icon">
+        <svg class="rain" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <!-- LARGE — at the OUTER tips of the radial rays -->
+          <use href="#sparkle" x="46" y="2"  width="8" height="8"/>
+          <use href="#sparkle" x="2"  y="46" width="8" height="8"/>
+          <use href="#sparkle" x="90" y="46" width="8" height="8"/>
+          <use href="#sparkle" x="8"  y="8"  width="7" height="7"/>
+          <use href="#sparkle" x="86" y="8"  width="7" height="7"/>
+          <!-- MEDIUM — mid-radius positions along the rays -->
+          <use href="#sparkle" x="48" y="14" width="5" height="5"/>
+          <use href="#sparkle" x="18" y="48" width="5" height="5"/>
+          <use href="#sparkle" x="78" y="48" width="5" height="5"/>
+          <use href="#sparkle" x="22" y="22" width="4" height="4"/>
+          <use href="#sparkle" x="73" y="22" width="4" height="4"/>
+          <use href="#sparkle" x="6"  y="86" width="4" height="4"/>
+          <use href="#sparkle" x="90" y="86" width="4" height="4"/>
+          <use href="#sparkle" x="22" y="74" width="4" height="4"/>
+          <use href="#sparkle" x="74" y="74" width="4" height="4"/>
+          <use href="#sparkle" x="48" y="92" width="4" height="4"/>
+          <!-- TINY — inner radius / starting points of rays -->
+          <use href="#sparkle" x="48" y="24" width="2" height="2"/>
+          <use href="#sparkle" x="28" y="48" width="2" height="2"/>
+          <use href="#sparkle" x="70" y="48" width="2" height="2"/>
+          <use href="#sparkle" x="32" y="32" width="2" height="2"/>
+          <use href="#sparkle" x="66" y="32" width="2" height="2"/>
+          <use href="#sparkle" x="32" y="66" width="2" height="2"/>
+          <use href="#sparkle" x="66" y="66" width="2" height="2"/>
+          <use href="#sparkle" x="48" y="82" width="2" height="2"/>
+          <use href="#sparkle" x="36" y="14" width="2" height="2"/>
+          <use href="#sparkle" x="60" y="14" width="2" height="2"/>
+          <use href="#sparkle" x="14" y="36" width="2" height="2"/>
+          <use href="#sparkle" x="84" y="36" width="2" height="2"/>
+          <use href="#sparkle" x="14" y="60" width="2" height="2"/>
+          <use href="#sparkle" x="84" y="60" width="2" height="2"/>
+        </svg>
+        <div class="heart">
+          <svg viewBox="0 0 100 90" aria-hidden="true">
+            <path fill="#000" d="M50 88 L 8 46 C -2 30, 6 8, 26 6 C 38 5, 47 12, 50 24 C 53 12, 62 5, 74 6 C 94 8, 102 30, 92 46 L 50 88 Z" />
+          </svg>
+        </div>
+      </div>
+      <div class="name">D4 · radial burst</div>
+      <div class="desc">tiny near the heart growing larger outward · light shining out</div>
+    </div>
+
+  </div>
+</body>
+</html>
