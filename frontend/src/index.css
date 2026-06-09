@@ -65,24 +65,25 @@
 :root,
 :root[data-theme="day"] {
   /* Background base colors used in the 135deg primary gradient.
-     LEVEL 0 (original soft pastels) per user choice, June 2026 — reverted
-     from the brief Level 2 (+30%) vibrancy experiment so the background
-     matches the soft-pastel app icon. */
-  --bg-1: #FF66AC;   /* neon-pastel pink   */
-  --bg-2: #FFD66B;   /* neon-pastel yellow */
-  --bg-3: #5FD2A0;   /* neon-pastel mint   */
+     LEVEL 2 vibrancy (+30% saturation) per user choice, June 2026.
+     Composition / radial-wash placement remains untouched — only the
+     hex values were re-saturated from the prior pastel set. */
+  --bg-1: #FF2E8F;   /* vivid pink   */
+  --bg-2: #FFBF26;   /* rich gold    */
+  --bg-3: #1FC97D;   /* deep mint    */
 
   /* RGB triplets for the base tokens (used by the .bg-stage blob radial
      gradients — same iOS-interpolation concern as the *-light tokens). */
-  --bg-1-rgb: 255, 102, 172;
-  --bg-2-rgb: 255, 214, 107;
-  --bg-3-rgb: 95, 210, 160;
+  --bg-1-rgb: 255, 46, 143;
+  --bg-2-rgb: 255, 191, 38;
+  --bg-3-rgb: 31, 201, 125;
 
   /* Lighter accents used in the radial wash layer (body::before,
-     .app-title::before, .bg-stage__floor). */
-  --bg-1-light: #ff9bc8;
-  --bg-2-light: #FFE49B;
-  --bg-3-light: #88E0B5;
+     .app-title::before, .bg-stage__floor). Re-saturated proportionally
+     to the LEVEL 2 base tokens above. */
+  --bg-1-light: #ff77b5;
+  --bg-2-light: #FFD361;
+  --bg-3-light: #4FD491;
 
   /* RGB triplets for the corresponding *-light tokens. These power the
      alpha-0 stops in radial gradients: using `rgba(<rgb>, 0)` instead of
@@ -92,19 +93,19 @@
      AND forces extra compositing work on every viewport change (keyboard
      show/hide). The fix matters for the composer-drift bug — the old
      `transparent` form was causing background re-paints during typing. */
-  --bg-1-light-rgb: 255, 155, 200;
-  --bg-2-light-rgb: 255, 228, 155;
-  --bg-3-light-rgb: 136, 224, 181;
+  --bg-1-light-rgb: 255, 119, 181;
+  --bg-2-light-rgb: 255, 211, 97;
+  --bg-3-light-rgb: 79, 212, 145;
 
   /* SVG icon gradient stops (composer paperclip / mic / send heart /
      audio wave inside the composer). Slightly more saturated than the
      bg tokens so the icon glyphs read crisp against the bubble bar. */
-  --c-icon-1: #FF66AC;
-  --c-icon-2: #FFE049;
-  --c-icon-3: #3FE2A5;
+  --c-icon-1: #FF2E8F;
+  --c-icon-2: #FFC840;
+  --c-icon-3: #1FD986;
 
   /* Composed gradients used directly in CSS. */
-  --bg-gradient: linear-gradient(135deg, #FF66AC 0%, #FFD66B 50%, #5FD2A0 100%);
+  --bg-gradient: linear-gradient(135deg, #FF2E8F 0%, #FFBF26 50%, #1FC97D 100%);
 
   /* Audio-wave (Waveform.js SVG) gradient stops for the DAY theme.
      Same 4-stop pink → peach → yellow → mint sequence the wave has
@@ -119,32 +120,32 @@
    pink / purple / blue (revived prior palette)
 --------------------------------------------------------------------- */
 :root[data-theme="night"] {
-  /* LEVEL 0 (original soft pastels) per user choice, June 2026 — reverted
-     from the brief Level 2 (+30%) vibrancy experiment so the background
-     matches the soft-pastel app icon. */
-  --bg-1: #FF66AC;   /* same pink anchor */
-  --bg-2: #A47BFF;   /* neon-pastel purple */
-  --bg-3: #58AEFF;   /* neon-pastel blue   */
+  /* LEVEL 2 vibrancy (+30% saturation) per user choice, June 2026.
+     Composition / radial-wash placement remains untouched — only the
+     hex values were re-saturated from the prior pastel set. */
+  --bg-1: #FF2E8F;   /* vivid pink anchor */
+  --bg-2: #7848FF;   /* rich purple       */
+  --bg-3: #1D8FFF;   /* electric blue     */
 
   /* RGB triplets for the base tokens (see day-block comment). */
-  --bg-1-rgb: 255, 102, 172;
-  --bg-2-rgb: 164, 123, 255;
-  --bg-3-rgb: 88, 174, 255;
+  --bg-1-rgb: 255, 46, 143;
+  --bg-2-rgb: 120, 72, 255;
+  --bg-3-rgb: 29, 143, 255;
 
-  --bg-1-light: #ffb1d6;
-  --bg-2-light: #c9b3ff;
-  --bg-3-light: #9fd1ff;
+  --bg-1-light: #ff7ab7;
+  --bg-2-light: #a285ff;
+  --bg-3-light: #5DA8FF;
 
   /* Matching RGB triplets for clean alpha-0 interpolation (see day block). */
-  --bg-1-light-rgb: 255, 177, 214;
-  --bg-2-light-rgb: 201, 179, 255;
-  --bg-3-light-rgb: 159, 209, 255;
+  --bg-1-light-rgb: 255, 122, 183;
+  --bg-2-light-rgb: 162, 133, 255;
+  --bg-3-light-rgb: 93, 168, 255;
 
-  --c-icon-1: #FF66AC;
-  --c-icon-2: #A47BFF;
-  --c-icon-3: #58AEFF;
+  --c-icon-1: #FF2E8F;
+  --c-icon-2: #7848FF;
+  --c-icon-3: #1D8FFF;
 
-  --bg-gradient: linear-gradient(135deg, #FF66AC 0%, #A47BFF 50%, #58AEFF 100%);
+  --bg-gradient: linear-gradient(135deg, #FF2E8F 0%, #7848FF 50%, #1D8FFF 100%);
 
   /* Audio-wave (Waveform.js SVG) gradient stops for the NIGHT theme.
      Per user choice (palette-preview C, June 2026): pink → light-purple
